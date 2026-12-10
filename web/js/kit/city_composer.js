@@ -173,6 +173,7 @@ export class SyndicateWorkbench {
     this.vehicles = [];
     this.drones = [];
     this.flyingAVs = [];
+    this.helicopters = [];
     this.searchlights = [];
     this.monorailTrain = null;
     this.monorailPos = -32.0;
@@ -331,6 +332,7 @@ export class SyndicateWorkbench {
     this.vehicles = [];
     this.drones = [];
     this.flyingAVs = [];
+    this.helicopters = [];
     this.searchlights = [];
     this.monorailTrain = null;
     this.spinners = [];
@@ -590,7 +592,14 @@ export class SyndicateWorkbench {
             const tw = this.kit.buildCorpoSkyscraper(4.6, 4.2, floors, idx + seed);
             tw.position.set(px, 0, pz);
             this.root.add(tw);
-            if ((c + r) % 3 === 0) {
+            // Park a stealth black extraction helicopter right on a Downtown helipad!
+            if (c === 3 && r === 0) {
+              const parkedChopper = this.kit.buildBlackHelicopter({ hasSpotlight: false, isParked: true });
+              const roofH = 1.45 + floors * 0.72 + 0.55;
+              parkedChopper.position.set(px, roofH, pz);
+              parkedChopper.rotation.y = Math.PI * 0.25;
+              this.root.add(parkedChopper);
+            } else if ((c + r) % 3 === 0) {
               const bb = this.kit.buildMegaBillboard(idx);
               bb.position.set(px, floors * 0.72 + 1.5, pz + 1.8);
               this.root.add(bb);
@@ -795,12 +804,22 @@ export class SyndicateWorkbench {
       this.drones.push({ mesh, ...dp });
     }
 
+    // 9b. STEALTH BLACK TACTICAL HELICOPTERS (Patrolling Downtown, Midtown & Harbor with Searchlights!)
+    const heliPatrols = [
+      { cx: 1.5, cz: 2.5, rx: 10.5, rz: 8.5, y: 7.4, speed: 0.32, phase: 0.4 },   // Midtown Nightclub & Market sweep!
+      { cx: -18.0, cz: -20.0, rx: 12.0, rz: 9.5, y: 11.4, speed: 0.26, phase: 2.1 }, // Corpo Twin-Tower patrol!
+      { cx: 22.0, cz: 10.0, rx: 9.0, rz: 13.0, y: 7.8, speed: 0.29, phase: 4.3 },  // Canal Harbor security sweep!
+    ];
+    for (const hp of heliPatrols) {
+      const mesh = this.kit.buildBlackHelicopter({ hasSpotlight: true, isParked: false });
+      this.root.add(mesh);
+      this.helicopters.push({ mesh, ...hp });
+    }
+
+    // Keep 2 sleek high-altitude Corporate Flying AVs cruising the Downtown sky-corridor
     const avRoutes = [
-      { axis: "x", lane: -24, y: 9.6, pos: -32, dir: 1, speed: 6.2, col: 0x22d3ee },
-      { axis: "x", lane: -12, y: 11.2, pos: 26, dir: -1, speed: 7.0, col: 0xf43f5e },
-      { axis: "z", lane: -18, y: 10.4, pos: -28, dir: 1, speed: 5.8, col: 0xf5b02e },
-      { axis: "z", lane: 4, y: 8.8, pos: 22, dir: -1, speed: 6.6, col: 0x22d3ee },
-      { axis: "x", lane: 10, y: 9.2, pos: -14, dir: 1, speed: 5.4, col: 0xc084fc },
+      { axis: "x", lane: -24, y: 10.2, pos: -30, dir: 1, speed: 6.4, col: 0x22d3ee },
+      { axis: "z", lane: -16, y: 11.4, pos: 20, dir: -1, speed: 6.0, col: 0xf43f5e },
     ];
     for (const av of avRoutes) {
       const mesh = this.kit.buildFlyingAV(av.col);
@@ -930,8 +949,9 @@ export class SyndicateWorkbench {
       { x: 3.2, z: 12.0, obj: this.kit.buildFreightBarge() },
       { x: 8.2, z: 10.5, obj: this.kit.buildNoodleStall(0xf97316) },
       { x: 11.4, z: 10.5, obj: this.kit.buildMegaBillboard(0) },
-      { x: 15.2, z: 10.5, obj: this.kit.buildPatrolDrone(0x22d3ee) },
-      { x: 17.8, z: 10.5, obj: this.kit.buildFlyingAV(0x22d3ee) },
+      { x: 14.4, z: 10.5, obj: this.kit.buildPatrolDrone(0x22d3ee) },
+      { x: 16.4, z: 10.5, obj: this.kit.buildFlyingAV(0x22d3ee) },
+      { x: 18.8, z: 10.5, obj: this.kit.buildBlackHelicopter({ hasSpotlight: false, isParked: true }) },
       { x: 8.6, z: 13.8, obj: this.kit.buildSpinnerCar(0x5c6d82, 0xf43f5e) },
       { x: 10.8, z: 13.8, obj: this.kit.buildLightCycle(0x22d3ee, true) },
       { x: 12.6, z: 13.8, obj: this.kit.buildArmoredAPC(true) },
@@ -941,7 +961,7 @@ export class SyndicateWorkbench {
       { x: 19.0, z: 13.8, obj: this.kit.buildPerson({ coatHex: 0x5c4738, isAgent: false }) },
     ];
     for (const item of items) {
-      const yOff = item.x >= 15 && item.z === 10.5 ? 2.4 : 0;
+      const yOff = item.x >= 14 && item.x <= 17 && item.z === 10.5 ? 2.4 : 0;
       item.obj.position.set(item.x, yOff, item.z);
       this.root.add(item.obj);
     }
@@ -1014,6 +1034,21 @@ export class SyndicateWorkbench {
       const dz = Math.cos(ang) * d.rz;
       d.mesh.position.set(nx, d.y + Math.sin(t * 2.4 + d.phase) * 0.16, nz);
       d.mesh.rotation.y = Math.atan2(dx, dz);
+    }
+
+    // High-altitude Stealth Black Helicopters (spinning rotors, banking smoothly, strobing!)
+    for (const h of this.helicopters) {
+      const ang = t * h.speed + h.phase;
+      const nx = h.cx + Math.cos(ang) * h.rx;
+      const nz = h.cz + Math.sin(ang) * h.rz;
+      const dx = -Math.sin(ang) * h.rx;
+      const dz = Math.cos(ang) * h.rz;
+      h.mesh.position.set(nx, h.y + Math.sin(t * 1.9 + h.phase) * 0.18, nz);
+      h.mesh.rotation.y = Math.atan2(dx, dz);
+      h.mesh.rotation.x = 0.08; // Slight forward pitch while flying!
+      if (h.mesh.userData.mainRotor) h.mesh.userData.mainRotor.rotation.y += dt * 24.0;
+      if (h.mesh.userData.tailRotor) h.mesh.userData.tailRotor.rotation.x += dt * 32.0;
+      if (h.mesh.userData.tailStrobe) h.mesh.userData.tailStrobe.visible = Math.floor(t * 4 + h.phase) % 2 === 0;
     }
 
     // High-altitude Flying Corporate AVs

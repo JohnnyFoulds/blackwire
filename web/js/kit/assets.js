@@ -2242,6 +2242,136 @@ export function createAssetKit(tex) {
     return g;
   }
 
+  /** 38b. STEALTH BLACK TACTICAL HELICOPTER (Spinning Rotors, Skids, Nav Beacons & Searchlight!) */
+  function buildBlackHelicopter({ hasSpotlight = true, isParked = false } = {}) {
+    const g = new THREE.Group();
+    const matStealth = new THREE.MeshStandardMaterial({ color: 0x181d28, roughness: 0.36, metalness: 0.66 });
+    const matEdge = new THREE.MeshStandardMaterial({ color: 0x2b3446, roughness: 0.42, metalness: 0.58 });
+
+    // Faceted stealth fuselage + sloped armored nose + tinted canopy
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.54, 1.85), matStealth);
+    body.position.set(0, 0.52, 0.05);
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.36, 0.72), matStealth);
+    nose.position.set(0, 0.44, 1.15);
+    nose.rotation.x = 0.24;
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.32, 0.84), matCockpit);
+    canopy.position.set(0, 0.64, 0.72);
+    canopy.rotation.x = 0.28;
+    const engineDeck = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.22, 1.12), matEdge);
+    engineDeck.position.set(0, 0.86, -0.12);
+    g.add(body, nose, canopy, engineDeck);
+
+    // Side tactical sensor/weapon stub-wings + FLIR chin gimbal turret
+    const stub = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.10, 0.44), matEdge);
+    stub.position.set(0, 0.52, 0.10);
+    const flir = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), matDarkSteel);
+    flir.position.set(0, 0.28, 1.28);
+    g.add(stub, flir);
+
+    // Tapered stealth tail boom + swept vertical stabilizer + horizontal tailplane
+    const boom = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.26, 1.95), matStealth);
+    boom.position.set(0, 0.62, -1.68);
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.72, 0.46), matStealth);
+    fin.position.set(0, 0.88, -2.55);
+    fin.rotation.x = -0.22;
+    const hStab = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.06, 0.26), matEdge);
+    hStab.position.set(0, 0.66, -2.32);
+    g.add(boom, fin, hStab);
+
+    // Twin tubular landing skids & cross-struts (grounded at y = 0 for helipad landing!)
+    for (const sx of [-0.46, 0.46]) {
+      const skid = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 1.85), matDarkSteel);
+      skid.position.set(sx, 0.04, 0.18);
+      for (const sz of [-0.32, 0.62]) {
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.30, 0.05), matDarkSteel);
+        strut.position.set(sx * 0.88, 0.18, sz);
+        strut.rotation.z = sx > 0 ? 0.26 : -0.26;
+        g.add(strut);
+      }
+      g.add(skid);
+    }
+
+    // Main Rotor Mast + 4-Blade Stealth Rotor + Airborne Motion Blur Disc!
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 0.28, 8), matDarkSteel);
+    mast.position.set(0, 1.06, 0.02);
+    g.add(mast);
+
+    const mainRotor = new THREE.Group();
+    mainRotor.position.set(0, 1.20, 0.02);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.08, 10), matEdge);
+    mainRotor.add(hub);
+    for (let b = 0; b < 4; b++) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.025, 3.65), matStealth);
+      blade.rotation.y = (b * Math.PI) / 4;
+      mainRotor.add(blade);
+    }
+    if (!isParked) {
+      const blurDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(1.88, 24),
+        new THREE.MeshBasicMaterial({
+          color: 0x64748b,
+          transparent: true,
+          opacity: 0.18,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      );
+      blurDisc.rotation.x = -Math.PI / 2;
+      blurDisc.userData.noShadow = true;
+      mainRotor.add(blurDisc);
+    }
+    g.userData.mainRotor = mainRotor;
+    g.add(mainRotor);
+
+    // Spinning Tail Rotor
+    const tailRotor = new THREE.Group();
+    tailRotor.position.set(0.10, 0.96, -2.58);
+    for (let b = 0; b < 2; b++) {
+      const tb = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.66, 0.07), matEdge);
+      tb.rotation.x = (b * Math.PI) / 2;
+      tailRotor.add(tb);
+    }
+    g.userData.tailRotor = tailRotor;
+    g.add(tailRotor);
+
+    // Aviation Nav Strobes (red port, green starboard, red tail beacon!)
+    const navL = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), new THREE.MeshBasicMaterial({ color: 0xff2244 }));
+    navL.position.set(-0.88, 0.52, 0.10);
+    navL.userData.noShadow = true;
+    const navR = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+    navR.position.set(0.88, 0.52, 0.10);
+    navR.userData.noShadow = true;
+    const tailStrobe = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), new THREE.MeshBasicMaterial({ color: 0xff2244 }));
+    tailStrobe.position.set(0, 1.26, -2.62);
+    tailStrobe.userData.noShadow = true;
+    g.userData.tailStrobe = tailStrobe;
+    g.add(navL, navR, tailStrobe);
+
+    // Tactical Downward Angled Volumetric Searchlight Cone!
+    if (hasSpotlight && !isParked) {
+      const lampLens = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), matWarmGlow);
+      lampLens.position.set(0, 0.25, 1.38);
+      lampLens.userData.noShadow = true;
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(1.75, 6.2, 16, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: 0xdbeafe,
+          transparent: true,
+          opacity: 0.15,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        })
+      );
+      cone.position.set(0, -2.65, 2.55);
+      cone.rotation.x = -0.38;
+      cone.userData.noShadow = true;
+      g.add(lampLens, cone);
+    }
+
+    return shadowify(g);
+  }
+
   /** 39. SWEEPING SKYLINE LIGHT-SHOW SEARCHLIGHT BEAM */
   function buildSearchlightBeam(colorHex = 0x22d3ee, height = 13.0, phase = 0) {
     const pivot = new THREE.Group();
@@ -2335,6 +2465,7 @@ export function createAssetKit(tex) {
     buildFreightBarge,
     buildPatrolDrone,
     buildFlyingAV,
+    buildBlackHelicopter,
     buildSearchlightBeam,
     buildPoliceRoadblock,
   };
