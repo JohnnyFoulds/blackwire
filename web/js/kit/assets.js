@@ -1027,7 +1027,7 @@ export function createAssetKit(tex) {
   }
 
   /** 16b. TRON CYBERPUNK LIGHT CYCLE (Hubless Glowing Wheels, Crouched Rider & Neon Light-Ribbon Trail!) */
-  function buildLightCycle(neonHex = 0x22d3ee, withTrail = true) {
+  function buildLightCycle(neonHex = 0x22d3ee, withTrail = false) {
     const g = new THREE.Group();
     const hullMat = new THREE.MeshStandardMaterial({ color: 0x161b26, roughness: 0.24, metalness: 0.82 });
     const neonMat = new THREE.MeshBasicMaterial({ color: neonHex });

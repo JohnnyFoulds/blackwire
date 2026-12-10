@@ -847,12 +847,12 @@ export class SyndicateWorkbench {
       { axis: "z", lane: 20 + 0.64, pos: -8, dir: -1, speed: 2.8, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x708299, 0x22d3ee) },
       { axis: "z", lane: 30 - 0.64, pos: 14, dir: 1, speed: 2.3, max: 39.0, min: -39, mesh: this.kit.buildCargoHauler() },
       // High-speed TRON LIGHT CYCLES streaking down the neon avenues & across the canal bridge!
-      { axis: "x", lane: -20 - 0.64, pos: -22, dir: -1, speed: 6.4, max: 19.5, min: -39, mesh: this.kit.buildLightCycle(0x22d3ee, true) },
-      { axis: "x", lane: 0 - 0.64, pos: 12, dir: -1, speed: 5.8, max: 19.5, min: -39, mesh: this.kit.buildLightCycle(0xf43f5e, true) },
-      { axis: "x", lane: -10 + 0.64, pos: 18, dir: 1, speed: 6.2, max: 39.0, min: -39, mesh: this.kit.buildLightCycle(0x22d3ee, true) },
-      { axis: "z", lane: -10 + 0.64, pos: 4, dir: -1, speed: 6.0, max: 39.0, min: -39, mesh: this.kit.buildLightCycle(0xf5b02e, true) },
-      { axis: "z", lane: 10 - 0.64, pos: 12, dir: 1, speed: 5.9, max: 39.0, min: -39, mesh: this.kit.buildLightCycle(0xc084fc, true) },
-      { axis: "x", lane: 10 + 0.64, pos: -6, dir: 1, speed: 5.6, max: 19.5, min: -39, mesh: this.kit.buildLightCycle(0x22d3ee, true) },
+      { axis: "x", lane: -20 - 0.64, pos: -22, dir: -1, speed: 6.4, max: 19.5, min: -39, mesh: this.kit.buildLightCycle(0x22d3ee, false) },
+      { axis: "x", lane: 0 - 0.64, pos: 12, dir: -1, speed: 5.8, max: 19.5, min: -39, mesh: this.kit.buildLightCycle(0xf43f5e, false) },
+      { axis: "x", lane: -10 + 0.64, pos: 18, dir: 1, speed: 6.2, max: 39.0, min: -39, mesh: this.kit.buildLightCycle(0x22d3ee, false) },
+      { axis: "z", lane: -10 + 0.64, pos: 4, dir: -1, speed: 6.0, max: 39.0, min: -39, mesh: this.kit.buildLightCycle(0xf5b02e, false) },
+      { axis: "z", lane: 10 - 0.64, pos: 12, dir: 1, speed: 5.9, max: 39.0, min: -39, mesh: this.kit.buildLightCycle(0xc084fc, false) },
+      { axis: "x", lane: 10 + 0.64, pos: -6, dir: 1, speed: 5.6, max: 19.5, min: -39, mesh: this.kit.buildLightCycle(0x22d3ee, false) },
     ];
     for (const vc of vConfigs) {
       this.root.add(vc.mesh);
@@ -953,7 +953,7 @@ export class SyndicateWorkbench {
       { x: 16.4, z: 10.5, obj: this.kit.buildFlyingAV(0x22d3ee) },
       { x: 18.8, z: 10.5, obj: this.kit.buildBlackHelicopter({ hasSpotlight: false, isParked: true }) },
       { x: 8.6, z: 13.8, obj: this.kit.buildSpinnerCar(0x5c6d82, 0xf43f5e) },
-      { x: 10.8, z: 13.8, obj: this.kit.buildLightCycle(0x22d3ee, true) },
+      { x: 10.8, z: 13.8, obj: this.kit.buildLightCycle(0x22d3ee, false) },
       { x: 12.6, z: 13.8, obj: this.kit.buildArmoredAPC(true) },
       { x: 14.8, z: 13.8, obj: this.kit.buildCargoHauler() },
       { x: 16.8, z: 13.8, obj: this.kit.buildPoliceRoadblock() },
