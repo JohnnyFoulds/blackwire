@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BLACKWIRE — 1993 Syndicate 3D Asset Kit & Street Workbench</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@600;700&display=swap">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #141214;
+      color: #f1e6d2;
+      font-family: "JetBrains Mono", monospace;
+    }
+    #stage { position: fixed; inset: 0; }
+    .bar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 14px;
+      background: rgba(18, 16, 18, 0.86);
+      border: 1px solid rgba(226, 166, 43, 0.45);
+      border-radius: 6px;
+      backdrop-filter: blur(8px);
+      z-index: 10;
+    }
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-family: "Rajdhani", sans-serif;
+      font-size: 22px;
+      letter-spacing: 0.14em;
+      color: #f5b02e;
+    }
+    .brand span { font-size: 11px; color: #b8aa96; }
+    .controls { display: flex; gap: 6px; flex-wrap: wrap; }
+    button {
+      background: rgba(34, 30, 32, 0.9);
+      border: 1px solid rgba(184, 170, 150, 0.32);
+      color: #e6dcc8;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    button:hover { border-color: #f5b02e; color: #fff; }
+    button.is-active {
+      background: rgba(245, 176, 46, 0.22);
+      border-color: #f5b02e;
+      color: #fde68a;
+    }
+    .hint {
+      position: fixed;
+      bottom: 14px;
+      left: 14px;
+      padding: 7px 12px;
+      background: rgba(18, 16, 18, 0.86);
+      border: 1px solid rgba(226, 166, 43, 0.35);
+      border-radius: 5px;
+      font-size: 11px;
+      color: #d6c8b0;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+
+  <header class="bar">
+    <div class="brand" style="white-space:nowrap">
+      <h1>SYNDICATE CITY</h1>
+      <span id="status-txt">METROPOLIS SKYLINE · SEED 2077</span>
+    </div>
+    <div class="controls" style="flex-wrap:nowrap">
+      <button class="view-btn is-active" id="btn-city" data-preset="city">CITY</button>
+      <button class="view-btn" id="btn-corpo" data-preset="corpo">CORPO</button>
+      <button class="view-btn" id="btn-midtown" data-preset="midtown">MIDTOWN</button>
+      <button class="view-btn" id="btn-hab" data-preset="residential">HAB-ZONE</button>
+      <button class="view-btn" id="btn-ind" data-preset="industrial">INDUST</button>
+      <button class="view-btn" id="btn-gallery">KIT</button>
+      <button id="btn-seed">SEED</button>
+      <span style="width:1px;background:rgba(226,166,43,0.3);margin:0 2px;"></span>
+      <button class="mood-btn is-active" data-mood="sodium">SODIUM</button>
+      <button class="mood-btn" data-mood="industrial">GREEN</button>
+      <button class="mood-btn" data-mood="daylight">DAY</button>
+    </div>
+  </header>
+
+  <div class="hint" id="hint">
+    Drag / WASD to explore 4 districts · Scroll to zoom · <strong>Click any street/sidewalk</strong> to walk your 4-Agent Squad
+  </div>
+
+  <script type="module">
+    import { SyndicateWorkbench } from "./js/kit/city_composer.js";
+
+    let seed = 2077;
+    const statusEl = document.getElementById("status-txt");
+    const wb = new SyndicateWorkbench(document.getElementById("stage"), ({ label, seed: s, mood }) => {
+      statusEl.textContent = `${label} · SEED ${s} · ${mood.toUpperCase()}`;
+    });
+
+    const viewBtns = document.querySelectorAll(".view-btn");
+    const setActiveView = (el) => {
+      viewBtns.forEach((b) => b.classList.remove("is-active"));
+      el.classList.add("is-active");
+    };
+
+    document.querySelectorAll(".view-btn[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setActiveView(btn);
+        wb.setCameraPreset(btn.dataset.preset);
+      });
+    });
+
+    document.getElementById("btn-gallery").addEventListener("click", (e) => {
+      setActiveView(e.currentTarget);
+      wb.buildGallery();
+    });
+
+    document.getElementById("btn-seed").addEventListener("click", () => {
+      seed = Math.floor(1000 + Math.random() * 9000);
+      wb.buildCity(seed);
+      if (wb.mode !== "city") setActiveView(document.getElementById("btn-city"));
+    });
+
+    document.querySelectorAll(".mood-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".mood-btn").forEach((b) => b.classList.remove("is-active"));
+        btn.classList.add("is-active");
+        wb.setMood(btn.dataset.mood);
+      });
+    });
+  </script>
+</body>
+</html>
