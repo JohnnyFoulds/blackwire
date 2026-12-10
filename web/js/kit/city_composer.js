@@ -827,6 +827,13 @@ export class SyndicateWorkbench {
       { axis: "z", lane: 10 + 0.64, pos: 8, dir: -1, speed: 3.1, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x4b6b5c, 0xf43f5e) },
       { axis: "z", lane: 20 + 0.64, pos: -8, dir: -1, speed: 2.8, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x708299, 0x22d3ee) },
       { axis: "z", lane: 30 - 0.64, pos: 14, dir: 1, speed: 2.3, max: 39.0, min: -39, mesh: this.kit.buildCargoHauler() },
+      // High-speed TRON LIGHT CYCLES streaking down the neon avenues & across the canal bridge!
+      { axis: "x", lane: -20 - 0.64, pos: -22, dir: -1, speed: 6.4, max: 19.5, min: -39, mesh: this.kit.buildLightCycle(0x22d3ee, true) },
+      { axis: "x", lane: 0 - 0.64, pos: 12, dir: -1, speed: 5.8, max: 19.5, min: -39, mesh: this.kit.buildLightCycle(0xf43f5e, true) },
+      { axis: "x", lane: -10 + 0.64, pos: 18, dir: 1, speed: 6.2, max: 39.0, min: -39, mesh: this.kit.buildLightCycle(0x22d3ee, true) },
+      { axis: "z", lane: -10 + 0.64, pos: 4, dir: -1, speed: 6.0, max: 39.0, min: -39, mesh: this.kit.buildLightCycle(0xf5b02e, true) },
+      { axis: "z", lane: 10 - 0.64, pos: 12, dir: 1, speed: 5.9, max: 39.0, min: -39, mesh: this.kit.buildLightCycle(0xc084fc, true) },
+      { axis: "x", lane: 10 + 0.64, pos: -6, dir: 1, speed: 5.6, max: 19.5, min: -39, mesh: this.kit.buildLightCycle(0x22d3ee, true) },
     ];
     for (const vc of vConfigs) {
       this.root.add(vc.mesh);
@@ -926,11 +933,12 @@ export class SyndicateWorkbench {
       { x: 15.2, z: 10.5, obj: this.kit.buildPatrolDrone(0x22d3ee) },
       { x: 17.8, z: 10.5, obj: this.kit.buildFlyingAV(0x22d3ee) },
       { x: 8.6, z: 13.8, obj: this.kit.buildSpinnerCar(0x5c6d82, 0xf43f5e) },
-      { x: 11.0, z: 13.8, obj: this.kit.buildArmoredAPC(true) },
-      { x: 13.4, z: 13.8, obj: this.kit.buildCargoHauler() },
-      { x: 15.6, z: 13.8, obj: this.kit.buildPoliceRoadblock() },
-      { x: 17.6, z: 13.8, obj: this.kit.buildPerson({ isAgent: true }) },
-      { x: 18.6, z: 13.8, obj: this.kit.buildPerson({ coatHex: 0x5c4738, isAgent: false }) },
+      { x: 10.8, z: 13.8, obj: this.kit.buildLightCycle(0x22d3ee, true) },
+      { x: 12.6, z: 13.8, obj: this.kit.buildArmoredAPC(true) },
+      { x: 14.8, z: 13.8, obj: this.kit.buildCargoHauler() },
+      { x: 16.8, z: 13.8, obj: this.kit.buildPoliceRoadblock() },
+      { x: 18.2, z: 13.8, obj: this.kit.buildPerson({ isAgent: true }) },
+      { x: 19.0, z: 13.8, obj: this.kit.buildPerson({ coatHex: 0x5c4738, isAgent: false }) },
     ];
     for (const item of items) {
       const yOff = item.x >= 15 && item.z === 10.5 ? 2.4 : 0;

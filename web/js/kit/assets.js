@@ -1026,6 +1026,98 @@ export function createAssetKit(tex) {
     return shadowify(g);
   }
 
+  /** 16b. TRON CYBERPUNK LIGHT CYCLE (Hubless Glowing Wheels, Crouched Rider & Neon Light-Ribbon Trail!) */
+  function buildLightCycle(neonHex = 0x22d3ee, withTrail = true) {
+    const g = new THREE.Group();
+    const hullMat = new THREE.MeshStandardMaterial({ color: 0x161b26, roughness: 0.24, metalness: 0.82 });
+    const neonMat = new THREE.MeshBasicMaterial({ color: neonHex });
+
+    // Massive wide Tron-style hubless front & rear wheels with glowing neon rim rings on both sides!
+    const tireGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.22, 16);
+    tireGeo.rotateZ(Math.PI / 2);
+    const rimGeo = new THREE.TorusGeometry(0.17, 0.032, 8, 20);
+    rimGeo.rotateY(Math.PI / 2);
+    for (const wz of [0.54, -0.54]) {
+      const tire = new THREE.Mesh(tireGeo, matTire);
+      tire.position.set(0, 0.24, wz);
+      const rimL = new THREE.Mesh(rimGeo, neonMat);
+      rimL.position.set(-0.115, 0.24, wz);
+      rimL.userData.noShadow = true;
+      const rimR = new THREE.Mesh(rimGeo, neonMat);
+      rimR.position.set(0.115, 0.24, wz);
+      rimR.userData.noShadow = true;
+      g.add(tire, rimL, rimR);
+    }
+
+    // Sleek low-slung aerodynamic obsidian body chassis + arched canopy cowling
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.92), hullMat);
+    chassis.position.set(0, 0.30, 0.0);
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.20, 0.44), hullMat);
+    nose.position.set(0, 0.36, 0.46);
+    nose.rotation.x = 0.32;
+    const fairing = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.16, 0.48), matCockpit);
+    fairing.position.set(0, 0.48, 0.24);
+    fairing.rotation.x = 0.28;
+    // Razor-sharp glowing neon side strips running along the bike flank!
+    for (const sx of [-0.17, 0.17]) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 1.02), neonMat);
+      strip.position.set(sx, 0.34, 0.02);
+      strip.userData.noShadow = true;
+      g.add(strip);
+    }
+    const headLight = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.06), neonMat);
+    headLight.position.set(0, 0.36, 0.72);
+    headLight.userData.noShadow = true;
+    g.add(chassis, nose, fairing, headLight);
+
+    // Forward-leaning cyberpunk rider in dark armored suit + glowing neon helmet visor!
+    const riderBack = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.36), hullMat);
+    riderBack.position.set(0, 0.56, -0.06);
+    riderBack.rotation.x = 0.48;
+    const spineGlow = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.30), neonMat);
+    spineGlow.position.set(0, 0.64, -0.08);
+    spineGlow.rotation.x = 0.48;
+    spineGlow.userData.noShadow = true;
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), hullMat);
+    helmet.position.set(0, 0.66, 0.14);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.10), neonMat);
+    visor.position.set(0, 0.66, 0.21);
+    visor.userData.noShadow = true;
+    g.add(riderBack, spineGlow, helmet, visor);
+
+    // Iconic glowing translucent Tron Light-Ribbon Wall trailing behind the rear wheel!
+    if (withTrail) {
+      const trailCore = new THREE.Mesh(
+        new THREE.BoxGeometry(0.045, 0.38, 2.85),
+        new THREE.MeshBasicMaterial({
+          color: neonHex,
+          transparent: true,
+          opacity: 0.48,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        })
+      );
+      trailCore.position.set(0, 0.24, -2.12);
+      trailCore.userData.noShadow = true;
+
+      const trailTop = new THREE.Mesh(
+        new THREE.BoxGeometry(0.07, 0.05, 2.85),
+        new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.72,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        })
+      );
+      trailTop.position.set(0, 0.43, -2.12);
+      trailTop.userData.noShadow = true;
+      g.add(trailCore, trailTop);
+    }
+
+    return shadowify(g);
+  }
+
   // =========================================================================
   // REDESIGNED PROPORTIONED HUMANOID CHARACTERS (No more snowman cones!)
   // =========================================================================
@@ -2218,6 +2310,7 @@ export function createAssetKit(tex) {
     buildSpinnerCar,
     buildArmoredAPC,
     buildCargoHauler,
+    buildLightCycle,
     buildPerson,
     buildCyberKiosk,
     buildTransitShelter,
