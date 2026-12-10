@@ -28,61 +28,61 @@
     #stage { position: fixed; inset: 0; }
     .bar {
       position: fixed;
-      top: 12px;
-      left: 12px;
-      right: 12px;
+      top: 10px;
+      left: 10px;
+      right: 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 8px 14px;
-      background: rgba(18, 16, 18, 0.86);
-      border: 1px solid rgba(226, 166, 43, 0.45);
+      gap: 10px;
+      padding: 7px 12px;
+      background: rgba(11, 14, 25, 0.88);
+      border: 1px solid rgba(34, 211, 238, 0.42);
       border-radius: 6px;
-      backdrop-filter: blur(8px);
+      backdrop-filter: blur(10px);
       z-index: 10;
     }
     .brand {
       display: flex;
       align-items: baseline;
-      gap: 10px;
+      gap: 8px;
     }
     .brand h1 {
       margin: 0;
       font-family: "Rajdhani", sans-serif;
-      font-size: 22px;
+      font-size: 20px;
       letter-spacing: 0.14em;
-      color: #f5b02e;
+      color: #22d3ee;
     }
-    .brand span { font-size: 11px; color: #b8aa96; }
-    .controls { display: flex; gap: 6px; flex-wrap: wrap; }
+    .brand span { font-size: 10px; color: #94a3b8; }
+    .controls { display: flex; gap: 4px; flex-wrap: nowrap; }
     button {
-      background: rgba(34, 30, 32, 0.9);
-      border: 1px solid rgba(184, 170, 150, 0.32);
-      color: #e6dcc8;
+      background: rgba(20, 26, 42, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.30);
+      color: #e2e8f0;
       font-family: "JetBrains Mono", monospace;
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 600;
-      padding: 6px 10px;
+      padding: 5px 8px;
       border-radius: 4px;
       cursor: pointer;
     }
-    button:hover { border-color: #f5b02e; color: #fff; }
+    button:hover { border-color: #22d3ee; color: #fff; }
     button.is-active {
-      background: rgba(245, 176, 46, 0.22);
-      border-color: #f5b02e;
-      color: #fde68a;
+      background: rgba(34, 211, 238, 0.20);
+      border-color: #22d3ee;
+      color: #a5f3fc;
     }
     .hint {
       position: fixed;
-      bottom: 14px;
-      left: 14px;
-      padding: 7px 12px;
-      background: rgba(18, 16, 18, 0.86);
-      border: 1px solid rgba(226, 166, 43, 0.35);
+      bottom: 12px;
+      left: 12px;
+      padding: 6px 11px;
+      background: rgba(11, 14, 25, 0.86);
+      border: 1px solid rgba(34, 211, 238, 0.32);
       border-radius: 5px;
       font-size: 11px;
-      color: #d6c8b0;
+      color: #cbd5e1;
       z-index: 10;
     }
   </style>
@@ -92,26 +92,28 @@
 
   <header class="bar">
     <div class="brand" style="white-space:nowrap">
-      <h1>SYNDICATE CITY</h1>
-      <span id="status-txt">METROPOLIS SKYLINE · SEED 2077</span>
+      <h1>NEW MERIDIAN</h1>
+      <span id="status-txt">SKYLINE · SEED 2077</span>
     </div>
     <div class="controls" style="flex-wrap:nowrap">
       <button class="view-btn is-active" id="btn-city" data-preset="city">CITY</button>
       <button class="view-btn" id="btn-corpo" data-preset="corpo">CORPO</button>
       <button class="view-btn" id="btn-midtown" data-preset="midtown">MIDTOWN</button>
-      <button class="view-btn" id="btn-hab" data-preset="residential">HAB-ZONE</button>
-      <button class="view-btn" id="btn-ind" data-preset="industrial">INDUST</button>
+      <button class="view-btn" id="btn-hab" data-preset="residential">HAB</button>
+      <button class="view-btn" id="btn-harbor" data-preset="harbor">HARBOR</button>
       <button class="view-btn" id="btn-gallery">KIT</button>
       <button id="btn-seed">SEED</button>
-      <span style="width:1px;background:rgba(226,166,43,0.3);margin:0 2px;"></span>
-      <button class="mood-btn is-active" data-mood="sodium">SODIUM</button>
+      <button id="btn-rain" class="is-active">RAIN</button>
+      <span style="width:1px;background:rgba(34,211,238,0.3);margin:0 2px;"></span>
+      <button class="mood-btn is-active" data-mood="neon">NEON</button>
+      <button class="mood-btn" data-mood="sodium">SODIUM</button>
       <button class="mood-btn" data-mood="industrial">GREEN</button>
       <button class="mood-btn" data-mood="daylight">DAY</button>
     </div>
   </header>
 
   <div class="hint" id="hint">
-    Drag / WASD to explore 4 districts · Scroll to zoom · <strong>Click any street/sidewalk</strong> to walk your 4-Agent Squad
+    Drag / WASD across 8×8 metropolis · Scroll to zoom · <strong>Click any street/sidewalk</strong> to move your 4-Agent Squad
   </div>
 
   <script type="module">
@@ -120,7 +122,7 @@
     let seed = 2077;
     const statusEl = document.getElementById("status-txt");
     const wb = new SyndicateWorkbench(document.getElementById("stage"), ({ label, seed: s, mood }) => {
-      statusEl.textContent = `${label} · SEED ${s} · ${mood.toUpperCase()}`;
+      statusEl.textContent = `${label} · ${s} · ${mood.toUpperCase()}`;
     });
 
     const viewBtns = document.querySelectorAll(".view-btn");
@@ -145,6 +147,11 @@
       seed = Math.floor(1000 + Math.random() * 9000);
       wb.buildCity(seed);
       if (wb.mode !== "city") setActiveView(document.getElementById("btn-city"));
+    });
+
+    document.getElementById("btn-rain").addEventListener("click", (e) => {
+      const on = wb.toggleRain();
+      e.currentTarget.classList.toggle("is-active", on);
     });
 
     document.querySelectorAll(".mood-btn").forEach((btn) => {

@@ -431,18 +431,127 @@ export function createSyndicateTextures() {
 
   const corpoSigns = [
     makeSignTex("#111926", "#f5b02e", "EUROCORP", "#fde68a", false),
-    makeSignTex("#121f26", "#38bdf8", "KINETIX", "#e0f2fe", false),
-    makeSignTex("#21141a", "#fb7185", "OMNITECH", "#ffe4e6", false),
+    makeSignTex("#121f26", "#22d3ee", "KINETIX", "#cffafe", false),
+    makeSignTex("#21121c", "#f43f5e", "OMNITECH", "#ffe4e6", false),
+    makeSignTex("#151126", "#c084fc", "BLACKWIRE", "#f3e8ff", false),
   ];
   const shopSigns = [
     makeSignTex("#261214", "#f97316", "RAMEN", "#fed7aa", true),
     makeSignTex("#0e2229", "#22d3ee", "CLINIC", "#cffafe", true),
     makeSignTex("#221226", "#e879f9", "ARCADE", "#fae8ff", true),
     makeSignTex("#1f1a10", "#facc15", "BAR24H", "#fef08a", true),
+    makeSignTex("#121a2b", "#38bdf8", "SYNTH", "#e0f2fe", true),
   ];
   const parkingSign = makeSignTex("#10223b", "#60a5fa", "P  PARK", "#dbeafe", false);
+  const clinicSign = makeSignTex("#0b242c", "#22d3ee", "+ CYBERMED", "#a5f3fc", false);
+  const clubSign = makeSignTex("#260c24", "#f43f5e", "NEON PULSE", "#f9a8d4", false);
+  const policeSign = makeSignTex("#0e1c36", "#38bdf8", "NMPD HQ", "#bae6fd", false);
 
-  // 14. Soft Light Pools
+  // 14. Clean Wet Urban Asphalt Road (Downtown / Midtown / Residential — breaks repetitive ribbed-steel grid!)
+  const [cAsph, ctxA] = makeCanvas(512, 512);
+  ctxA.fillStyle = "#262b35";
+  ctxA.fillRect(0, 0, 512, 512);
+  // Subtle concrete curbs (clean slate-grey, not red/white industrial!)
+  ctxA.fillStyle = "#6c727c";
+  ctxA.fillRect(0, 0, 512, 22);
+  ctxA.fillRect(0, 490, 512, 22);
+  ctxA.fillStyle = "#161a21";
+  ctxA.fillRect(0, 22, 512, 5);
+  ctxA.fillRect(0, 485, 512, 5);
+  // Subtle tire tracks & wet sheen
+  ctxA.fillStyle = "rgba(10,14,20,0.34)";
+  ctxA.fillRect(0, 88, 512, 74);
+  ctxA.fillRect(0, 350, 512, 74);
+  // Crisp dashed white center divider
+  ctxA.fillStyle = "#d8dee9";
+  for (let x = 24; x < 512; x += 96) {
+    ctxA.fillRect(x, 250, 52, 12);
+  }
+  addNoise(ctxA, 512, 512, 0.04, 0.05);
+
+  // 15. Clean Urban Zebra Crosswalk Intersection (Midtown / Downtown / Residential!)
+  const [cZebra, ctxZ] = makeCanvas(512, 512);
+  ctxZ.fillStyle = "#262b35";
+  ctxZ.fillRect(0, 0, 512, 512);
+  // Crisp white zebra crosswalk stripes on all 4 edges
+  ctxZ.fillStyle = "#d8dee9";
+  for (let i = 64; i <= 424; i += 44) {
+    ctxZ.fillRect(i, 18, 22, 56);
+    ctxZ.fillRect(i, 438, 22, 56);
+    ctxZ.fillRect(18, i, 56, 22);
+    ctxZ.fillRect(438, i, 56, 22);
+  }
+  // Subtle intersection box markings
+  ctxZ.strokeStyle = "rgba(148, 163, 184, 0.30)";
+  ctxZ.lineWidth = 4;
+  ctxZ.strokeRect(86, 86, 340, 340);
+  addNoise(ctxZ, 512, 512, 0.03, 0.05);
+
+  // 16. Downtown Grand Boulevard (sleek dark wet asphalt with glowing cyan-amber center guide strip!)
+  const [cBlvd, ctxBv] = makeCanvas(512, 512);
+  ctxBv.fillStyle = "#1f2530";
+  ctxBv.fillRect(0, 0, 512, 512);
+  ctxBv.fillStyle = "#7c8594";
+  ctxBv.fillRect(0, 0, 512, 24);
+  ctxBv.fillRect(0, 488, 512, 24);
+  // Twin glowing cyan cyber-lane guide dots + amber median strip
+  ctxBv.fillStyle = "#38bdf8";
+  for (let x = 16; x < 512; x += 64) {
+    ctxBv.fillRect(x, 124, 28, 6);
+    ctxBv.fillRect(x, 382, 28, 6);
+  }
+  ctxBv.fillStyle = "#f5b02e";
+  ctxBv.fillRect(0, 244, 512, 8);
+  ctxBv.fillRect(0, 260, 512, 8);
+  addNoise(ctxBv, 512, 512, 0.03, 0.05);
+
+  // 17. Dark Rippled Cyberpunk Canal Water
+  const [cWater, ctxW] = makeCanvas(256, 256);
+  ctxW.fillStyle = "#0b1a28";
+  ctxW.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 8) {
+    for (let x = 0; x < 256; x += 28) {
+      const off = (y * 13) % 28;
+      ctxW.fillStyle = (x + y) % 16 === 0 ? "rgba(56, 189, 248, 0.24)" : "rgba(244, 114, 182, 0.10)";
+      ctxW.fillRect((x + off) % 256, y, 16, 3);
+    }
+  }
+
+  // 18. Rooftop Mega-Billboards (Neon Night City Ads!)
+  const makeMegaAd = (bg, accent1, accent2, title, sub) => {
+    const [c, ctx] = makeCanvas(384, 160);
+    const g = ctx.createLinearGradient(0, 0, 384, 160);
+    g.addColorStop(0, bg);
+    g.addColorStop(1, "#0b101d");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 384, 160);
+    ctx.strokeStyle = accent1;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, 372, 148);
+    // Abstract geometric cyber graphic on left
+    ctx.fillStyle = accent2;
+    ctx.beginPath();
+    ctx.arc(64, 80, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = accent1;
+    ctx.lineWidth = 5;
+    ctx.strokeRect(36, 52, 56, 56);
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 40px monospace";
+    ctx.textAlign = "left";
+    ctx.fillText(title, 122, 76);
+    ctx.fillStyle = accent1;
+    ctx.font = "bold 18px monospace";
+    ctx.fillText(sub, 124, 112);
+    return toTex(c, true);
+  };
+  const megaBillboards = [
+    makeMegaAd("#17122b", "#22d3ee", "#f43f5e", "BLACKWIRE", "NEURAL UPLINK // 2077"),
+    makeMegaAd("#261218", "#f5b02e", "#e11d48", "SYNTH-X", "PURE ADRENALINE"),
+    makeMegaAd("#0d1e2b", "#38bdf8", "#a855f7", "KINETIX", "CYBERWARE AUGMENTS"),
+  ];
+
+  // 19. Soft Light Pools (Warm Sodium, Industrial Green, Cyber Cyan, Neon Magenta!)
   const makePool = (r, g, b) => {
     const [c, ctx] = makeCanvas(128, 128);
     const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
@@ -461,6 +570,10 @@ export function createSyndicateTextures() {
     roadH: toTex(cRoad, true),
     roadBump: toTex(cRoadB, false),
     roadInter: toTex(cInter, true),
+    roadAsphalt: toTex(cAsph, true),
+    interZebra: toTex(cZebra, true),
+    roadBoulevard: toTex(cBlvd, true),
+    canalWater: toTex(cWater, true),
     brickWall: toTex(cBrick, true),
     brickBump: toTex(cBrickB, false),
     concreteWall: toTex(cConcWall, true),
@@ -478,8 +591,14 @@ export function createSyndicateTextures() {
     helipad: toTex(cHeli, true),
     corpoSigns,
     shopSigns,
+    megaBillboards,
     parkingSign,
+    clinicSign,
+    clubSign,
+    policeSign,
     poolWarm: makePool(255, 200, 96),
     poolGreen: makePool(198, 245, 140),
+    poolCyan: makePool(56, 189, 248),
+    poolMagenta: makePool(244, 63, 94),
   };
 }

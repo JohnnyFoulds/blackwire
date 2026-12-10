@@ -85,7 +85,18 @@ export function createAssetKit(tex) {
   const matHelipad = new THREE.MeshStandardMaterial({ map: tex.helipad, roughness: 0.65, metalness: 0.2 });
   const matCorpoSigns = tex.corpoSigns.map((t) => new THREE.MeshBasicMaterial({ map: t }));
   const matShopSigns = tex.shopSigns.map((t) => new THREE.MeshBasicMaterial({ map: t }));
+  const matMegaBillboards = tex.megaBillboards.map((t) => new THREE.MeshBasicMaterial({ map: t }));
   const matParkingSign = new THREE.MeshBasicMaterial({ map: tex.parkingSign });
+  const matClinicSign = new THREE.MeshBasicMaterial({ map: tex.clinicSign });
+  const matClubSign = new THREE.MeshBasicMaterial({ map: tex.clubSign });
+  const matPoliceSign = new THREE.MeshBasicMaterial({ map: tex.policeSign });
+  const matNeonCyan = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+  const matNeonMagenta = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+  const matNeonViolet = new THREE.MeshBasicMaterial({ color: 0xc084fc });
+  const matNeonAmber = new THREE.MeshBasicMaterial({ color: 0xf5b02e });
+  const matPoolCyan = new THREE.MeshBasicMaterial({ map: tex.poolCyan, transparent: true, depthWrite: false });
+  const matPoolMagenta = new THREE.MeshBasicMaterial({ map: tex.poolMagenta, transparent: true, depthWrite: false });
+  const matBaseAO = new THREE.MeshBasicMaterial({ color: 0x090b10, transparent: true, opacity: 0.36, depthWrite: false });
   const matRoof = new THREE.MeshStandardMaterial({
     map: tex.roofGrid,
     bumpMap: tex.roofBump,
@@ -132,12 +143,34 @@ export function createAssetKit(tex) {
 
   function shadowify(group) {
     group.traverse((obj) => {
-      if (obj.isMesh) {
+      if (obj.isMesh && !obj.userData.noShadow) {
         obj.castShadow = true;
         obj.receiveShadow = true;
       }
     });
     return group;
+  }
+
+  /** Crisp 4-edge perimeter neon roof border (keeps dark steel roof deck visible inside!) */
+  function addNeonRoofTrim(parent, w, d, y, mat) {
+    const t = 0.11;
+    const h = 0.08;
+    const f = new THREE.Mesh(new THREE.BoxGeometry(w + t, h, t), mat);
+    f.position.set(0, y, d / 2);
+    const b = f.clone(); b.position.z = -d / 2;
+    const l = new THREE.Mesh(new THREE.BoxGeometry(t, h, d + t), mat);
+    l.position.set(-w / 2, y, 0);
+    const r = l.clone(); r.position.x = w / 2;
+    for (const m of [f, b, l, r]) { m.userData.noShadow = true; parent.add(m); }
+  }
+
+  /** Subtle grounded contact-shadow skirt where walls meet concrete sidewalks */
+  function addBaseAO(parent, w, d) {
+    const ao = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.55, d + 0.55), matBaseAO);
+    ao.rotation.x = -Math.PI / 2;
+    ao.position.y = 0.018;
+    ao.userData.noShadow = true;
+    parent.add(ao);
   }
 
   function makeLatticePillar(height = 2.6, width = 0.62, mat = matDarkSteel) {
@@ -1192,13 +1225,16 @@ export function createAssetKit(tex) {
     signX.position.set(topW / 2 + 0.08, topBase + topH - 0.28, 0);
     g.add(signZ, signX);
 
-    // Rooftop Helipad ("H") + Aviation Beacon Spire!
+    // Rooftop Helipad ("H") + Crisp Perimeter Neon Rim + Aviation Beacon Spire!
     const roofY = topBase + topH;
     const roofDeck = new THREE.Mesh(new THREE.BoxGeometry(topW + 0.14, 0.14, topD + 0.14), matRoof);
     roofDeck.position.y = roofY + 0.07;
+    const neonRimMat = [matNeonCyan, matNeonMagenta, matNeonAmber, matNeonViolet][variant % 4];
+    addNeonRoofTrim(g, topW + 0.16, topD + 0.16, roofY + 0.15, neonRimMat);
     const heli = new THREE.Mesh(new THREE.BoxGeometry(topW * 0.76, 0.06, topD * 0.76), matHelipad);
     heli.position.set(0, roofY + 0.17, 0);
     g.add(roofDeck, heli);
+    addBaseAO(g, w, d);
 
     const spireBase = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), matDarkSteel);
     spireBase.position.set(-topW * 0.32, roofY + 0.32, -topD * 0.32);
@@ -1681,6 +1717,478 @@ export function createAssetKit(tex) {
     return shadowify(g);
   }
 
+  // =========================================================================
+  // NEW MODERN CYBERPUNK LANDMARKS, WATERFRONT, DRONES, AVs & LIGHT-SHOWS (v5)
+  // =========================================================================
+
+  /** 28. MEGACORP TWIN-TOWER CAMPUS (2x1 Super-Block w/ High Skyway, Floating Holo-Ring & Sky-Beams!) */
+  function buildTwinTowerCampus(spinners = [], searchlights = []) {
+    const g = new THREE.Group();
+    // Grand 2x1 stone podium spanning across two city plots (14.4 x 4.8)
+    const pod = new THREE.Mesh(new THREE.BoxGeometry(14.4, 1.35, 4.8), matSlateWall);
+    pod.position.y = 0.675;
+    addBaseAO(g, 14.4, 4.8);
+    g.add(pod);
+
+    // Central illuminated grand plaza arch under the skyway
+    const archGlass = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.95, 4.92), matCoolWin);
+    archGlass.position.set(0, 0.52, 0);
+    const archTrim = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.10, 5.0), matNeonCyan);
+    archTrim.position.set(0, 1.38, 0);
+    archTrim.userData.noShadow = true;
+    g.add(archGlass, archTrim);
+
+    // Twin towering 9-story megacorp monoliths flanking the skyway
+    for (const [tx, varIdx] of [[-4.4, 0], [4.4, 3]]) {
+      const tw = buildCorpoSkyscraper(4.8, 4.4, 9, varIdx);
+      tw.position.set(tx, 0.9, 0);
+      g.add(tw);
+    }
+
+    // Iconic 6th-Floor Glowing Glass Skyway Bridge uniting both towers!
+    const skyway = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.95, 1.65), matCoolWin);
+    skyway.position.set(0, 5.4, 0);
+    const skyTop = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.16, 1.82), matDarkSteel);
+    skyTop.position.set(0, 5.92, 0);
+    const skyBot = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.16, 1.82), matDarkSteel);
+    skyBot.position.set(0, 4.88, 0);
+    const skyNeon = new THREE.Mesh(new THREE.BoxGeometry(5.85, 0.08, 1.88), matNeonCyan);
+    skyNeon.position.set(0, 5.98, 0);
+    skyNeon.userData.noShadow = true;
+    g.add(skyway, skyTop, skyBot, skyNeon);
+
+    // Floating Rotating Holographic Neon Ring crowning the skyway!
+    const holoRing = new THREE.Group();
+    holoRing.position.set(0, 7.6, 0);
+    const torus1 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.45, 0.055, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.85 })
+    );
+    torus1.rotation.x = Math.PI / 2;
+    torus1.userData.noShadow = true;
+    const torus2 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.05, 0.04, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.78 })
+    );
+    torus2.rotation.x = Math.PI / 3;
+    torus2.userData.noShadow = true;
+    holoRing.add(torus1, torus2);
+    spinners.push(holoRing);
+    g.add(holoRing);
+
+    // Twin Sweeping Cyberpunk Light-Show Searchlight Beams from the roof!
+    for (const [bx, col, phase] of [[-4.4, 0x22d3ee, 0.2], [4.4, 0xf43f5e, 2.1]]) {
+      const beam = buildSearchlightBeam(col, 14.0, phase);
+      beam.position.set(bx, 9.2, 0);
+      searchlights.push(beam);
+      g.add(beam);
+    }
+
+    return shadowify(g);
+  }
+
+  /** 29. CYBER-CLINIC / BIO-RIPPERDOC HOSPITAL (Glowing Teal Cross + Ambulance Bay + Med-Pad!) */
+  function buildCyberClinic(w = 4.6, d = 3.8) {
+    const g = new THREE.Group();
+    const matClinic = new THREE.MeshStandardMaterial({ color: 0xbec7d1, roughness: 0.48, metalness: 0.25 });
+    const h = 2.65;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), matClinic);
+    body.position.y = h / 2;
+    g.add(body);
+    addBaseAO(g, w, d);
+    add3DWindowBand(g, w, d, 1.48, 0.42, matCoolWin);
+    add3DWindowBand(g, w, d, 2.18, 0.36, matBrightWin);
+
+    // Glowing Cyan Medical Cross on front & side!
+    const crossMat = matNeonCyan;
+    const cV = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.86, 0.10), crossMat);
+    cV.position.set(-1.35, 0.62, d / 2 + 0.06);
+    const cH = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.24, 0.10), crossMat);
+    cH.position.set(-1.35, 0.62, d / 2 + 0.06);
+    cV.userData.noShadow = true;
+    cH.userData.noShadow = true;
+
+    // Illuminated Ambulance Bay + +CYBERMED Banner + Cyan Sidewalk Pool
+    const bay = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.85, 0.12), matObsidian);
+    bay.position.set(0.8, 0.44, d / 2 + 0.02);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.44, 0.10), matClinicSign);
+    sign.position.set(0.45, h + 0.32, d / 2 - 0.1);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, 0.14, d + 0.14), matRoof);
+    roof.position.y = h + 0.07;
+    const heli = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.06, 2.1), matHelipad);
+    heli.position.set(-0.6, h + 0.16, -0.2);
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.8), matPoolCyan);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(0, 0.024, d / 2 + 0.85);
+    pool.userData.noShadow = true;
+    g.add(cV, cH, bay, sign, roof, heli, pool);
+
+    return shadowify(g);
+  }
+
+  /** 30. NMPD POLICE PRECINCT HQ (Armored Fortress + APC Garage + Blue/Red Strobe Tower!) */
+  function buildPolicePrecinct(w = 4.8, d = 4.0) {
+    const g = new THREE.Group();
+    const h = 2.45;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), matSlateWall);
+    body.position.y = h / 2;
+    g.add(body);
+    addBaseAO(g, w, d);
+    add3DWindowBand(g, w, d, 1.65, 0.40, matCoolWin);
+
+    // Armored corner buttresses & twin APC garage bay doors
+    for (const sx of [-w / 2, w / 2]) {
+      for (const sz of [-d / 2, d / 2]) {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.42, h + 0.12, 0.42), matDarkSteel);
+        b.position.set(sx, h / 2, sz);
+        g.add(b);
+      }
+    }
+    for (const gx of [-1.1, 1.1]) {
+      const door = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.92, 0.12), matObsidian);
+      door.position.set(gx, 0.46, d / 2 + 0.03);
+      const haz = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.14, 0.16), matHazard);
+      haz.position.set(gx, 0.98, d / 2 + 0.05);
+      g.add(door, haz);
+    }
+
+    // NMPD Sign + Rooftop Crisp Cyan Perimeter Rim & Radar
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, 0.16, d + 0.14), matRoof);
+    roof.position.y = h + 0.08;
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.52, 0.10), matPoliceSign);
+    sign.position.set(0, h + 0.42, d / 2 - 0.1);
+    addNeonRoofTrim(g, w + 0.16, d + 0.16, h + 0.17, matNeonCyan);
+    const dish = makeRadarDish(0.55);
+    dish.position.set(1.2, h + 0.16, -0.8);
+    g.add(roof, sign, dish);
+
+    return shadowify(g);
+  }
+
+  /** 31. MIDTOWN NIGHTCLUB / NEON PULSE LOUNGE (Magenta/Cyan Marquee + Sweeping Light-Show Beams!) */
+  function buildNightclub(w = 4.6, d = 3.6, searchlights = []) {
+    const g = new THREE.Group();
+    const h = 2.35;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), matObsidian);
+    body.position.y = h / 2;
+    g.add(body);
+    addBaseAO(g, w, d);
+
+    // Vibrant Magenta & Cyan horizontal perimeter neon accent strips (keeps dark roof deck visible!)
+    addNeonRoofTrim(g, w + 0.08, d + 0.08, 0.96, matNeonMagenta);
+    addNeonRoofTrim(g, w + 0.08, d + 0.08, 1.66, matNeonCyan);
+    addNeonRoofTrim(g, w + 0.14, d + 0.14, h + 0.15, matNeonMagenta);
+
+    // Glowing Marquee Overhang + NEON PULSE Sign + Warm/Magenta Entrance Glow!
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.22, 0.95), matDarkSteel);
+    canopy.position.set(0, 1.12, d / 2 + 0.42);
+    const marquee = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.55, 0.12), matClubSign);
+    marquee.position.set(0, 1.52, d / 2 + 0.85);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.92, 0.10), matNeonMagenta);
+    door.position.set(0, 0.46, d / 2 + 0.03);
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.2), matPoolMagenta);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(0, 0.025, d / 2 + 1.0);
+    pool.userData.noShadow = true;
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.14, d + 0.12), matRoof);
+    roof.position.y = h + 0.07;
+    g.add(canopy, marquee, door, pool, roof);
+
+    // Twin Sweeping Rooftop Party Light-Show Searchlights!
+    for (const [bx, col, ph] of [[-1.3, 0xf43f5e, 0.6], [1.3, 0x22d3ee, 2.8]]) {
+      const beam = buildSearchlightBeam(col, 11.5, ph);
+      beam.position.set(bx, h + 0.2, 0);
+      searchlights.push(beam);
+      g.add(beam);
+    }
+
+    return shadowify(g);
+  }
+
+  /** 32. POWER SUBSTATION & COOLING TOWER (Glowing High-Voltage Coils + Steam Stack!) */
+  function buildPowerSubstation(w = 4.6, d = 4.0) {
+    const g = new THREE.Group();
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, d), matConcrete);
+    pad.position.y = 0.08;
+    g.add(pad);
+    // Hyperbolic-style tapered cooling stack
+    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.15, 2.8, 16), matConcWall);
+    stack.position.set(-1.0, 1.56, -0.45);
+    const stackRing = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.07, 8, 16), matHazard);
+    stackRing.rotation.x = Math.PI / 2;
+    stackRing.position.set(-1.0, 2.92, -0.45);
+    g.add(stack, stackRing);
+
+    // 3 Glowing Cyan High-Voltage Transformer Coils
+    for (const tz of [-1.0, 0.0, 1.0]) {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.85, 0.68), matDarkSteel);
+      box.position.set(1.1, 0.58, tz);
+      const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.72, 10), matNeonCyan);
+      coil.position.set(1.1, 1.32, tz);
+      coil.userData.noShadow = true;
+      g.add(box, coil);
+    }
+    const fence = makeRailing(w, 0.48);
+    fence.position.set(0, 0.16, d / 2 - 0.08);
+    g.add(fence);
+    return shadowify(g);
+  }
+
+  /** 33. STREET-FOOD NOODLE STALL & CAR-FREE MARKET PROMENADE (Overhead Neon Lantern Cables!) */
+  function buildNoodleStall(colorHex = 0xf97316) {
+    const g = new THREE.Group();
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.48, 0.72), matRust);
+    counter.position.y = 0.24;
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.10, 0.96), new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.6 }));
+    roof.position.y = 1.18;
+    roof.rotation.x = 0.12;
+    for (const sx of [-0.72, 0.72]) {
+      for (const sz of [-0.32, 0.32]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.16, 0.05), matDarkSteel);
+        post.position.set(sx, 0.58, sz);
+        g.add(post);
+      }
+    }
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.12, 0.08), matWarmGlow);
+    glow.position.set(0, 1.06, 0.35);
+    glow.userData.noShadow = true;
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.6), matPoolWarm);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(0, 0.025, 0.45);
+    pool.userData.noShadow = true;
+    g.add(counter, roof, glow, pool);
+    return shadowify(g);
+  }
+
+  /** Overhead glowing neon festival/market lantern string spanning a car-free alley! */
+  function buildAlleyNeonString(span = 4.4, colorHex = 0xf43f5e) {
+    const g = new THREE.Group();
+    const wire = new THREE.Mesh(new THREE.BoxGeometry(span, 0.03, 0.03), matDarkSteel);
+    wire.position.y = 2.15;
+    wire.userData.noShadow = true;
+    g.add(wire);
+    const bulbMat = new THREE.MeshBasicMaterial({ color: colorHex });
+    for (let x = -span / 2 + 0.55; x <= span / 2 - 0.55; x += 0.72) {
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), bulbMat);
+      lamp.position.set(x, 2.02, 0);
+      lamp.userData.noShadow = true;
+      g.add(lamp);
+    }
+    return g;
+  }
+
+  /** 34. ROOFTOP TRUSS MEGA-BILLBOARD */
+  function buildMegaBillboard(variant = 0) {
+    const g = new THREE.Group();
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.48, 0.16), matDarkSteel);
+    frame.position.y = 1.35;
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(3.25, 1.34), matMegaBillboards[variant % matMegaBillboards.length]);
+    screen.position.set(0, 1.35, 0.09);
+    screen.userData.noShadow = true;
+    for (const sx of [-1.2, 0, 1.2]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.95, 0.10), matDarkSteel);
+      leg.position.set(sx, 0.48, 0);
+      g.add(leg);
+    }
+    g.add(frame, screen);
+    return shadowify(g);
+  }
+
+  /** 35. CANAL WATERFRONT BRIDGE, DOCK CARGO CRANE & FREIGHT BARGE */
+  function buildCanalBridge(spanX = 8.4, widthZ = 3.2) {
+    const g = new THREE.Group();
+    // Deck slab + glowing neon-accent bridge arch ribs!
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(spanX, 0.28, widthZ), matConcWall);
+    deck.position.y = 0.04;
+    g.add(deck);
+    for (const sz of [-widthZ / 2 + 0.12, widthZ / 2 - 0.12]) {
+      const rail = makeRailing(spanX, 0.46);
+      rail.position.set(0, 0.18, sz);
+      const arch = new THREE.Mesh(
+        new THREE.TorusGeometry(spanX * 0.36, 0.12, 8, 18, Math.PI),
+        matDarkSteel
+      );
+      arch.position.set(0, 0.18, sz);
+      const glow = new THREE.Mesh(new THREE.BoxGeometry(spanX * 0.92, 0.06, 0.06), matNeonCyan);
+      glow.position.set(0, 0.56, sz);
+      glow.userData.noShadow = true;
+      g.add(rail, arch, glow);
+    }
+    return shadowify(g);
+  }
+
+  function buildCargoCrane() {
+    const g = new THREE.Group();
+    const matYellow = new THREE.MeshStandardMaterial({ color: 0xd99b26, roughness: 0.48, metalness: 0.45 });
+    for (const sz of [-1.05, 1.05]) {
+      const leg = makeLatticePillar(4.2, 0.52, matYellow);
+      leg.position.set(0, 0, sz);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.28, 0.76), matHazard);
+      foot.position.set(0, 0.14, sz);
+      g.add(leg, foot);
+    }
+    const cross = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.52, 2.8), matYellow);
+    cross.position.set(0, 4.25, 0);
+    const boom = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.36, 0.52), matYellow);
+    boom.position.set(1.4, 4.65, 0);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.65, 0.75), matObsidian);
+    cab.position.set(1.2, 3.85, 0);
+    const cabWin = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.28, 0.55), matWarmGlow);
+    cabWin.position.set(1.2, 3.92, 0);
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), matNeonMagenta);
+    beacon.position.set(4.75, 4.92, 0);
+    beacon.userData.noShadow = true;
+    g.add(cross, boom, cab, cabWin, beacon);
+    return shadowify(g);
+  }
+
+  function buildFreightBarge() {
+    const g = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.65, 6.2), matRust);
+    hull.position.y = 0.05;
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.12, 5.7), matDarkSteel);
+    deck.position.y = 0.40;
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.85, 1.1), matConcWall);
+    bridge.position.set(0, 0.85, -2.1);
+    const bWin = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.26, 1.14), matWarmGlow);
+    bWin.position.set(0, 1.02, -2.1);
+    g.add(hull, deck, bridge, bWin);
+    const cColors = [0x9f2c24, 0x1e5a6b, 0x5c6d82, 0x7c4a1e];
+    for (let i = 0; i < 3; i++) {
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(1.55, 0.72, 1.15),
+        new THREE.MeshStandardMaterial({ color: cColors[i % cColors.length], roughness: 0.65 })
+      );
+      box.position.set(0, 0.82, -0.4 + i * 1.32);
+      g.add(box);
+    }
+    return shadowify(g);
+  }
+
+  /** 36. ELEVATED MONORAIL STATION PLATFORM */
+  function buildMonorailStation() {
+    const g = new THREE.Group();
+    const platY = 3.22;
+    const plat = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.24, 2.2), matConcWall);
+    plat.position.set(0, platY, 1.35);
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.14, 2.5), matRoof);
+    canopy.position.set(0, platY + 1.25, 1.35);
+    const neon = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.07, 0.08), matNeonCyan);
+    neon.position.set(0, platY + 1.18, 2.58);
+    neon.userData.noShadow = true;
+    for (const sx of [-2.8, 0, 2.8]) {
+      const col = makeLatticePillar(platY - 0.1, 0.46, matDarkSteel);
+      col.position.set(sx, 0, 1.75);
+      const topPost = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.25, 0.10), matDarkSteel);
+      topPost.position.set(sx, platY + 0.62, 2.35);
+      g.add(col, topPost);
+    }
+    const r = makeRailing(6.8, 0.34);
+    r.position.set(0, platY + 0.12, 2.40);
+    g.add(plat, canopy, neon, r);
+    return shadowify(g);
+  }
+
+  /** 37. MODERN CYBERPUNK PATROL DRONE (Quad-Rotor + Downward Volumetric Scanning Spotlight Cone!) */
+  function buildPatrolDrone(colorHex = 0x22d3ee) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.48), matDarkSteel);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshBasicMaterial({ color: colorHex }));
+    eye.position.set(0, -0.05, 0.22);
+    eye.userData.noShadow = true;
+    g.add(body, eye);
+    for (const [rx, rz] of [[-0.32, -0.30], [0.32, -0.30], [-0.32, 0.30], [0.32, 0.30]]) {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.03, 0.04), matPipe);
+      arm.position.set(rx * 0.6, 0.04, rz * 0.6);
+      arm.rotation.y = Math.atan2(rx, rz);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.025, 6, 12), matObsidian);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(rx, 0.06, rz);
+      g.add(arm, ring);
+    }
+    // Downward translucent volumetric scanning spotlight cone!
+    const cone = new THREE.Mesh(
+      new THREE.ConeGeometry(1.15, 3.2, 14, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.14,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    cone.position.set(0, -1.68, 0.18);
+    cone.userData.noShadow = true;
+    g.add(cone);
+    return shadowify(g);
+  }
+
+  /** 38. FLYING CORPORATE AV / AERODYNE SPINNER (High-Altitude Skyline Traffic!) */
+  function buildFlyingAV(accentHex = 0x22d3ee) {
+    const g = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.34, 2.2), matSlateWall);
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.24, 0.95), matCockpit);
+    canopy.position.set(0, 0.20, 0.35);
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.20, 0.65), matDarkSteel);
+    nose.position.set(0, -0.02, 1.25);
+    const accent = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.07, 1.85), new THREE.MeshBasicMaterial({ color: accentHex }));
+    accent.userData.noShadow = true;
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.08, 0.08), matNeonMagenta);
+    tail.position.set(0, 0.04, -1.12);
+    tail.userData.noShadow = true;
+    g.add(hull, canopy, nose, accent, tail);
+    // 4 Glowing underside hover-thruster nacelles
+    for (const [nx, nz] of [[-0.64, 0.65], [0.64, 0.65], [-0.64, -0.65], [0.64, -0.65]]) {
+      const pod = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.56), matObsidian);
+      pod.position.set(nx, -0.04, nz);
+      const thrust = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.16, 0.12, 8), matNeonCyan);
+      thrust.position.set(nx, -0.18, nz);
+      thrust.userData.noShadow = true;
+      g.add(pod, thrust);
+    }
+    return g;
+  }
+
+  /** 39. SWEEPING SKYLINE LIGHT-SHOW SEARCHLIGHT BEAM */
+  function buildSearchlightBeam(colorHex = 0x22d3ee, height = 13.0, phase = 0) {
+    const pivot = new THREE.Group();
+    const emitter = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 0.28, 10), matDarkSteel);
+    pivot.add(emitter);
+    const beam = new THREE.Mesh(
+      new THREE.ConeGeometry(1.35, height, 14, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.13,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    // Flip cone so narrow tip starts at emitter and flares upward into the night sky!
+    beam.rotation.x = Math.PI;
+    beam.position.y = height / 2 + 0.15;
+    beam.userData.noShadow = true;
+    pivot.add(beam);
+    pivot.userData.phase = phase;
+    return pivot;
+  }
+
+  /** 40. POLICE ROADBLOCK BARRICADE */
+  function buildPoliceRoadblock() {
+    const g = new THREE.Group();
+    for (const bx of [-0.65, 0.65]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.42, 0.18), matHazard);
+      bar.position.set(bx, 0.24, 0);
+      const flash = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), matNeonCyan);
+      flash.position.set(bx, 0.50, 0);
+      flash.userData.noShadow = true;
+      g.add(bar, flash);
+    }
+    return shadowify(g);
+  }
+
   return {
     buildCorporateBlock,
     buildCorpoSkyscraper,
@@ -1705,6 +2213,7 @@ export function createAssetKit(tex) {
     buildSkybridge,
     buildMonorailTrack,
     buildMonorailTrain,
+    buildMonorailStation,
     buildPipeTrench,
     buildSpinnerCar,
     buildArmoredAPC,
@@ -1720,5 +2229,20 @@ export function createAssetKit(tex) {
     buildBench,
     buildPlanter,
     buildVendingMachine,
+    buildTwinTowerCampus,
+    buildCyberClinic,
+    buildPolicePrecinct,
+    buildNightclub,
+    buildPowerSubstation,
+    buildNoodleStall,
+    buildAlleyNeonString,
+    buildMegaBillboard,
+    buildCanalBridge,
+    buildCargoCrane,
+    buildFreightBarge,
+    buildPatrolDrone,
+    buildFlyingAV,
+    buildSearchlightBeam,
+    buildPoliceRoadblock,
   };
 }

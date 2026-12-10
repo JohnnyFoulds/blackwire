@@ -3,14 +3,18 @@ import { createSyndicateTextures } from "./textures.js";
 import { createAssetKit } from "./assets.js";
 
 /**
- * Large 5x5 Zoned Procedural Cyberpunk Metropolis Composer & 26-Piece Asset Kit Gallery (v4).
+ * Large 8x8 Non-Grid Cyberpunk Metropolis Composer & 36-Piece Asset Kit Gallery (v5).
  *
- * Combines 1993 Bullfrog Syndicate's gritty isometric architectural DNA with Night City's
- * distinct living urban zoning across 25 city blocks (54x54 world units, 8 avenues, 16 intersections):
- *  - ZONE 1: CORPO DOWNTOWN  (6–9 story high-rises, helipads, glass-elevator offices, fountain plaza)
- *  - ZONE 2: MIDTOWN MARKET  (shops with hanging neon blade signs, Grand Concourse, parking garage, skybridge)
- *  - ZONE 3: HAB-RESIDENTIAL (balcony megablock apartments, urban rowhouses, parks with paths & benches)
- *  - ZONE 4: INDUSTRIAL CORE (radar comms HQ, silo refinery, pyramid vault, checkpoint gate, pipe banks)
+ * Breaks uniform checkerboard grids with:
+ *  - 8x8 Metropolis Scale (84x84 playable world + distant fog-faded skyline rim)
+ *  - Industrial Waterfront Canal slicing the east edge w/ 2 glowing Arch Bridges, Cargo Cranes & Barges
+ *  - 2x1 Super-Blocks absorbing roads (Megacorp Twin-Tower Campus w/ floating holo-ring + Central Civic Park)
+ *  - Car-Free Midtown Night Market Alley (noodle stalls + overhead neon lantern strings!)
+ *  - 4 Distinct Road Styles (Downtown Grand Boulevard, Wet Asphalt + Zebra Crosswalks, Car-Free Alley,
+ *    and classic 1993 Bullfrog Ribbed-Steel Hazard Roads exclusively in Industrial/Harbor!)
+ *  - Modern Tech: Hovering Patrol Drones w/ volumetric spotlight cones, Flying Corporate AVs,
+ *    Sweeping Skyline Light-Show Searchlight Beams, Elevated Monorail + Station, and Toggleable Rain!
+ *  - Default NEON NIGHT mood inspired by Final Step 66 (plus SODIUM, GREEN, and DAY!)
  */
 
 function mulberry32(seed) {
@@ -25,11 +29,26 @@ function mulberry32(seed) {
 }
 
 const MOODS = {
+  neon: {
+    bg: 0x0b0e19,
+    fog: 0x0b0e19,
+    fogDensity: 0.0042,
+    hemiSky: 0x8cc9f5,
+    hemiGround: 0x241733,
+    hemiInt: 0.98,
+    sunColor: 0xffcfa3,
+    sunInt: 1.48,
+    rimColor: 0x22d3ee,
+    rimInt: 0.92,
+    warmPylons: true,
+  },
   sodium: {
-    bg: 0x141114,
+    bg: 0x151114,
+    fog: 0x151114,
+    fogDensity: 0.0038,
     hemiSky: 0xffd6a3,
     hemiGround: 0x2c2220,
-    hemiInt: 0.94,
+    hemiInt: 0.95,
     sunColor: 0xffca8a,
     sunInt: 1.62,
     rimColor: 0x7ab4e6,
@@ -37,7 +56,9 @@ const MOODS = {
     warmPylons: true,
   },
   industrial: {
-    bg: 0x111513,
+    bg: 0x101513,
+    fog: 0x101513,
+    fogDensity: 0.0040,
     hemiSky: 0xd4edc2,
     hemiGround: 0x1d231d,
     hemiInt: 0.96,
@@ -48,12 +69,14 @@ const MOODS = {
     warmPylons: false,
   },
   daylight: {
-    bg: 0x1a2028,
+    bg: 0x1b232e,
+    fog: 0x1b232e,
+    fogDensity: 0.0028,
     hemiSky: 0xf5ebd8,
     hemiGround: 0x3b342c,
-    hemiInt: 1.12,
+    hemiInt: 1.15,
     sunColor: 0xfff5e0,
-    sunInt: 1.72,
+    sunInt: 1.74,
     rimColor: 0x89a8c9,
     rimInt: 0.58,
     warmPylons: true,
@@ -61,11 +84,11 @@ const MOODS = {
 };
 
 export const CAMERA_PRESETS = {
-  city: { target: [-3.2, 2.0, -3.2], frustum: 35.5, label: "METROPOLIS SKYLINE" },
-  corpo: { target: [-10.0, 2.4, -10.0], frustum: 14.5, label: "CORPO DOWNTOWN" },
-  midtown: { target: [3.2, 0.2, 1.8], frustum: 10.6, label: "MIDTOWN COMMERCIAL" },
-  residential: { target: [-14.0, 0.5, 11.5], frustum: 11.8, label: "HAB-RESIDENTIAL" },
-  industrial: { target: [13.5, 0.2, 11.5], frustum: 11.4, label: "INDUSTRIAL SECTOR" },
+  city: { target: [-5.8, 2.5, -5.2], frustum: 48.5, label: "NEW MERIDIAN SKYLINE" },
+  corpo: { target: [-18.5, 3.2, -23.0], frustum: 18.5, label: "CORPO TWIN-TOWERS" },
+  midtown: { target: [1.2, 0.4, 3.8], frustum: 12.2, label: "MIDTOWN NEON MARKET" },
+  residential: { target: [-19.5, 0.5, 8.0], frustum: 15.0, label: "HAB-BLOCKS & PARK" },
+  harbor: { target: [23.5, 0.6, 12.5], frustum: 16.5, label: "CANAL HARBOR & INDUSTRIAL" },
 };
 
 export class SyndicateWorkbench {
@@ -74,22 +97,23 @@ export class SyndicateWorkbench {
     this.onHudUpdate = onHudUpdate;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(MOODS.sodium.bg);
+    this.scene.background = new THREE.Color(MOODS.neon.bg);
+    this.scene.fog = new THREE.FogExp2(MOODS.neon.fog, MOODS.neon.fogDensity);
 
     const w = container.clientWidth || window.innerWidth;
     const h = container.clientHeight || window.innerHeight;
     this.aspect = w / h;
 
     this.frustum = CAMERA_PRESETS.city.frustum;
-    this.minFrustum = 5.0;
-    this.maxFrustum = 40.0;
+    this.minFrustum = 5.5;
+    this.maxFrustum = 58.0;
     this.camera = new THREE.OrthographicCamera(
       (-this.frustum * this.aspect) / 2,
       (this.frustum * this.aspect) / 2,
       this.frustum / 2,
       -this.frustum / 2,
-      -120,
-      220
+      -180,
+      320
     );
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -98,30 +122,35 @@ export class SyndicateWorkbench {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.14;
     container.appendChild(this.renderer.domElement);
 
-    this.hemi = new THREE.HemisphereLight(0xffd6a3, 0x2c2220, 0.94);
+    this.hemi = new THREE.HemisphereLight(0x8cc9f5, 0x241733, 0.98);
     this.scene.add(this.hemi);
 
     const maxTex = this.renderer.capabilities.maxTextureSize || 2048;
     const shadowRes = maxTex >= 4096 ? 4096 : 2048;
-    this.sun = new THREE.DirectionalLight(0xffca8a, 1.62);
-    this.sun.position.set(-28, 46, 22);
+    this.sun = new THREE.DirectionalLight(0xffcfa3, 1.48);
+    this.sun.position.set(-42, 68, 34);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(shadowRes, shadowRes);
-    this.sun.shadow.camera.left = -44;
-    this.sun.shadow.camera.right = 44;
-    this.sun.shadow.camera.top = 44;
-    this.sun.shadow.camera.bottom = -44;
+    this.sun.shadow.camera.left = -64;
+    this.sun.shadow.camera.right = 64;
+    this.sun.shadow.camera.top = 64;
+    this.sun.shadow.camera.bottom = -64;
     this.sun.shadow.camera.near = 2;
-    this.sun.shadow.camera.far = 140;
+    this.sun.shadow.camera.far = 200;
     this.sun.shadow.bias = -0.0005;
     this.scene.add(this.sun);
 
-    this.rim = new THREE.DirectionalLight(0x7ab4e6, 0.65);
-    this.rim.position.set(30, 18, -28);
+    this.rim = new THREE.DirectionalLight(0x22d3ee, 0.92);
+    this.rim.position.set(42, 24, -38);
     this.scene.add(this.rim);
+
+    // Subtle secondary magenta cyberpunk rim bounce (kept light so wet asphalt stays cool slate!)
+    this.magentaFill = new THREE.DirectionalLight(0xf43f5e, 0.14);
+    this.magentaFill.position.set(-34, 16, -28);
+    this.scene.add(this.magentaFill);
 
     this.tex = createSyndicateTextures();
     this.kit = createAssetKit(this.tex);
@@ -131,8 +160,9 @@ export class SyndicateWorkbench {
 
     this.mode = "city";
     this.activePreset = "city";
-    this.mood = "sodium";
+    this.mood = "neon";
     this.seed = 2077;
+    this.rainEnabled = true;
 
     this.target = new THREE.Vector3(...CAMERA_PRESETS.city.target);
     this.dragging = false;
@@ -141,23 +171,61 @@ export class SyndicateWorkbench {
     this.keys = new Set();
 
     this.vehicles = [];
+    this.drones = [];
+    this.flyingAVs = [];
+    this.searchlights = [];
     this.monorailTrain = null;
-    this.monorailPos = -22.0;
+    this.monorailPos = -32.0;
     this.spinners = [];
     this.agents = [];
-    this.agentDest = new THREE.Vector3(-2.6, 0, 2.8);
+    this.agentDest = new THREE.Vector3(-2.8, 0, 2.8);
     this.walkGrounds = [];
     this.civilians = [];
     this.waypointRing = null;
+    this.canalMat = null;
+    this.rainLines = null;
+    this.rainDrops = [];
 
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
     this.clock = new THREE.Clock();
 
     this._bindEvents();
-    this.setMood("sodium");
+    this._initRain();
+    this.setMood("neon");
     this.buildCity(this.seed);
     this._animate();
+  }
+
+  _initRain() {
+    const count = 420;
+    const positions = new Float32Array(count * 6);
+    this.rainDrops = [];
+    for (let i = 0; i < count; i++) {
+      const x = (Math.random() - 0.5) * 86;
+      const y = Math.random() * 24;
+      const z = (Math.random() - 0.5) * 86;
+      const speed = 15 + Math.random() * 9;
+      this.rainDrops.push({ x, y, z, speed });
+      positions[i * 6 + 0] = x;
+      positions[i * 6 + 1] = y;
+      positions[i * 6 + 2] = z;
+      positions[i * 6 + 3] = x + 0.14;
+      positions[i * 6 + 4] = y - 0.85;
+      positions[i * 6 + 5] = z + 0.14;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.LineBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.28 });
+    this.rainLines = new THREE.LineSegments(geo, mat);
+    this.rainLines.frustumCulled = false;
+    this.scene.add(this.rainLines);
+  }
+
+  toggleRain() {
+    this.rainEnabled = !this.rainEnabled;
+    if (this.rainLines) this.rainLines.visible = this.rainEnabled && this.mode === "city";
+    return this.rainEnabled;
   }
 
   _bindEvents() {
@@ -165,8 +233,8 @@ export class SyndicateWorkbench {
     window.addEventListener("resize", () => this.resize());
     window.addEventListener("keydown", (e) => {
       this.keys.add(e.key.toLowerCase());
-      if (e.key === "+" || e.key === "=") this._setFrustum(this.frustum - 1.5);
-      if (e.key === "-" || e.key === "_") this._setFrustum(this.frustum + 1.5);
+      if (e.key === "+" || e.key === "=") this._setFrustum(this.frustum - 1.8);
+      if (e.key === "-" || e.key === "_") this._setFrustum(this.frustum + 1.8);
     });
     window.addEventListener("keyup", (e) => this.keys.delete(e.key.toLowerCase()));
 
@@ -185,8 +253,8 @@ export class SyndicateWorkbench {
       const cos = Math.SQRT1_2;
       this.target.x -= (dx * cos + dy * cos * 1.45) * scale;
       this.target.z -= (-dx * cos + dy * cos * 1.45) * scale;
-      this.target.x = Math.max(-25, Math.min(25, this.target.x));
-      this.target.z = Math.max(-25, Math.min(25, this.target.z));
+      this.target.x = Math.max(-38, Math.min(38, this.target.x));
+      this.target.z = Math.max(-38, Math.min(38, this.target.z));
     });
     window.addEventListener("pointerup", (e) => {
       if (this.dragging && !this.dragMoved && e.target === dom && this.mode === "city") {
@@ -198,7 +266,7 @@ export class SyndicateWorkbench {
       "wheel",
       (e) => {
         e.preventDefault();
-        this._setFrustum(this.frustum + Math.sign(e.deltaY) * 1.4);
+        this._setFrustum(this.frustum + Math.sign(e.deltaY) * 1.6);
       },
       { passive: false }
     );
@@ -233,9 +301,10 @@ export class SyndicateWorkbench {
   }
 
   setMood(moodKey) {
-    const m = MOODS[moodKey] || MOODS.sodium;
+    const m = MOODS[moodKey] || MOODS.neon;
     this.mood = moodKey;
     this.scene.background = new THREE.Color(m.bg);
+    this.scene.fog = new THREE.FogExp2(m.fog, m.fogDensity);
     this.hemi.color.setHex(m.hemiSky);
     this.hemi.groundColor.setHex(m.hemiGround);
     this.hemi.intensity = m.hemiInt;
@@ -243,6 +312,7 @@ export class SyndicateWorkbench {
     this.sun.intensity = m.sunInt;
     this.rim.color.setHex(m.rimColor);
     this.rim.intensity = m.rimInt;
+    this.magentaFill.intensity = moodKey === "neon" ? 0.14 : 0.05;
     if (this.mode === "city") this.buildCity(this.seed);
     else this.buildGallery();
   }
@@ -259,144 +329,308 @@ export class SyndicateWorkbench {
       });
     }
     this.vehicles = [];
+    this.drones = [];
+    this.flyingAVs = [];
+    this.searchlights = [];
     this.monorailTrain = null;
     this.spinners = [];
     this.agents = [];
     this.civilians = [];
     this.walkGrounds = [];
     this.waypointRing = null;
+    this.canalMat = null;
   }
 
   /**
-   * 5x5 ZONED PROCEDURAL METROPOLIS (25 City Blocks, 4 Distinct Urban Districts!)
-   * Block centers: {-20, -10, 0, +10, +20}  |  Avenues: {-15, -5, +5, +15}
+   * 8x8 NON-GRID CYBERPUNK METROPOLIS (84x84 Playable World + Canal Waterfront + Distant Rim!)
+   * Cell centers: {-35, -25, -15, -5, +5, +15, +25 (CANAL!), +35 (EAST HARBOR DOCKS!)}
+   * Road corridors: {-30, -20, -10, 0, +10, +20, +30}
    */
   buildCity(seed) {
     this.mode = "city";
     this.seed = seed;
     this._clearRoot();
+    if (this.rainLines) this.rainLines.visible = this.rainEnabled;
     const rng = mulberry32(seed);
     const warmPylons = MOODS[this.mood].warmPylons;
 
-    // 1. Metropolis Concrete Deck (54 x 54 world units)
-    const size = 54;
-    const pMap = this.tex.plaza.clone(); pMap.repeat.set(14, 14); pMap.needsUpdate = true;
-    const pBump = this.tex.plazaBump.clone(); pBump.repeat.set(14, 14); pBump.needsUpdate = true;
-    const pRough = this.tex.plazaRough.clone(); pRough.repeat.set(14, 14); pRough.needsUpdate = true;
-
+    // 1. SPLIT CONCRETE METROPOLIS DECK + SUNKEN INDUSTRIAL WATERFRONT CANAL (col 6 = x +21.2..+28.8)
+    const pMapMain = this.tex.plaza.clone(); pMapMain.repeat.set(16, 21); pMapMain.needsUpdate = true;
+    const pBumpMain = this.tex.plazaBump.clone(); pBumpMain.repeat.set(16, 21); pBumpMain.needsUpdate = true;
+    const pRoughMain = this.tex.plazaRough.clone(); pRoughMain.repeat.set(16, 21); pRoughMain.needsUpdate = true;
     const plazaMat = new THREE.MeshStandardMaterial({
-      map: pMap,
-      bumpMap: pBump,
+      map: pMapMain,
+      bumpMap: pBumpMain,
       bumpScale: 0.04,
-      roughnessMap: pRough,
-      roughness: 0.9,
-      metalness: 0.12,
+      roughnessMap: pRoughMain,
+      roughness: this.rainEnabled ? 0.62 : 0.88,
+      metalness: 0.16,
     });
-    const ground = new THREE.Mesh(new THREE.BoxGeometry(size, 0.5, size), plazaMat);
-    ground.position.set(0, -0.25, 0);
-    ground.receiveShadow = true;
-    this.root.add(ground);
-    this.walkGrounds.push(ground);
 
-    // 2. 4x4 Ribbed Steel Avenue Grid (8 Boulevards + 16 Glowing Hazard Intersections!)
+    // Main West Metropolis Deck: x = -42 to +21.2 (width 63.2), z = -42 to +42 (depth 84)
+    const westDeck = new THREE.Mesh(new THREE.BoxGeometry(63.2, 1.0, 84), plazaMat);
+    westDeck.position.set(-10.4, -0.5, 0);
+    westDeck.receiveShadow = true;
+    this.root.add(westDeck);
+    this.walkGrounds.push(westDeck);
+
+    // East Harbor Docklands Pier: x = +28.8 to +42 (width 13.2), z = -42 to +42
+    const pMapEast = this.tex.plaza.clone(); pMapEast.repeat.set(4, 21); pMapEast.needsUpdate = true;
+    const eastMat = new THREE.MeshStandardMaterial({ map: pMapEast, roughness: 0.78, metalness: 0.18 });
+    const eastDeck = new THREE.Mesh(new THREE.BoxGeometry(13.2, 1.0, 84), eastMat);
+    eastDeck.position.set(35.4, -0.5, 0);
+    eastDeck.receiveShadow = true;
+    this.root.add(eastDeck);
+    this.walkGrounds.push(eastDeck);
+
+    // Sunken Reflective Cyberpunk Canal Water Strip (x = +25.0, width 8.4, full depth 86)
+    const wTex = this.tex.canalWater.clone();
+    wTex.repeat.set(3, 18);
+    wTex.needsUpdate = true;
+    this.canalMat = new THREE.MeshStandardMaterial({
+      map: wTex,
+      emissive: 0x0a2538,
+      emissiveIntensity: 0.55,
+      roughness: 0.12,
+      metalness: 0.78,
+    });
+    const canal = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 86), this.canalMat);
+    canal.rotation.x = -Math.PI / 2;
+    canal.position.set(25.0, -0.58, 0);
+    this.root.add(canal);
+
+    // Concrete Canal Seawall Embankments + Safety Guardrails
+    const wallMat = new THREE.MeshStandardMaterial({ map: this.tex.concreteWall, roughness: 0.85 });
+    for (const wx of [21.1, 28.9]) {
+      const seaWall = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.9, 84), wallMat);
+      seaWall.position.set(wx, -0.35, 0);
+      this.root.add(seaWall);
+    }
+
+    // 2. FOUR DISTINCT ROAD STYLES + NON-GRID CLOSURES (No More Identical Checkerboard!)
     const roadW = 2.6;
-    const roadLines = [-15.0, -5.0, 5.0, 15.0];
-    const roadHMat = new THREE.MeshStandardMaterial({ map: this.tex.roadH, bumpMap: this.tex.roadBump, bumpScale: 0.045, roughness: 0.44, metalness: 0.52 });
-    const rVMap = this.tex.roadH.clone(); rVMap.center.set(0.5, 0.5); rVMap.rotation = Math.PI / 2; rVMap.needsUpdate = true;
-    const rVBump = this.tex.roadBump.clone(); rVBump.center.set(0.5, 0.5); rVBump.rotation = Math.PI / 2; rVBump.needsUpdate = true;
-    const roadVMat = new THREE.MeshStandardMaterial({ map: rVMap, bumpMap: rVBump, bumpScale: 0.045, roughness: 0.44, metalness: 0.52 });
-    const interMat = new THREE.MeshStandardMaterial({
+    const roadLines = [-30, -20, -10, 0, 10, 20, 30];
+
+    const makeRotMat = (tex, rot, rough = 0.36, metal = 0.42, bump = null) => {
+      const m = tex.clone();
+      m.center.set(0.5, 0.5);
+      m.rotation = rot;
+      m.needsUpdate = true;
+      const opts = { map: m, roughness: rough, metalness: metal };
+      if (bump) {
+        const bm = bump.clone();
+        bm.center.set(0.5, 0.5);
+        bm.rotation = rot;
+        bm.needsUpdate = true;
+        opts.bumpMap = bm;
+        opts.bumpScale = 0.04;
+      }
+      return new THREE.MeshStandardMaterial(opts);
+    };
+
+    const matIndH = makeRotMat(this.tex.roadH, 0, 0.46, 0.48, this.tex.roadBump);
+    const matIndV = makeRotMat(this.tex.roadH, Math.PI / 2, 0.46, 0.48, this.tex.roadBump);
+    const matAsphH = makeRotMat(this.tex.roadAsphalt, 0, 0.42, 0.22);
+    const matAsphV = makeRotMat(this.tex.roadAsphalt, Math.PI / 2, 0.42, 0.22);
+    const matBlvdH = makeRotMat(this.tex.roadBoulevard, 0, 0.38, 0.28);
+    const matBlvdV = makeRotMat(this.tex.roadBoulevard, Math.PI / 2, 0.38, 0.28);
+
+    const matInterInd = new THREE.MeshStandardMaterial({
       map: this.tex.roadInter,
       emissiveMap: this.tex.roadInter,
       emissive: new THREE.Color(0x523a14),
-      emissiveIntensity: 0.48,
-      roughness: 0.42,
-      metalness: 0.5,
+      emissiveIntensity: 0.46,
+      roughness: 0.40,
+      metalness: 0.50,
+    });
+    const matInterZebra = new THREE.MeshStandardMaterial({
+      map: this.tex.interZebra,
+      roughness: 0.32,
+      metalness: 0.35,
     });
 
+    const isIndustrialRoad = (x, z) => x >= 10 && z >= 10;
+    const isBlvd = (x, z) => (Math.abs(z - -20) < 1.5 && x < 20) || (Math.abs(x - -10) < 1.5 && z < 10);
+    // Absorbed road segments: Twin-Tower Campus (x=-20, z=-30..-20), Central Park (x=-20, z=0..+10),
+    // Car-Free Midtown Night Market (x=0, z=0..+10), and the Waterfront Canal (x=21..29 except bridges at z=-10 & z=+20!)
+    const isClosedVertical = (rx, z) => {
+      if (rx === -20 && z > -30 && z < -20) return true; // Twin-Tower Super-Block!
+      if (rx === -20 && z > 0 && z < 10) return true;    // Central Park Super-Block!
+      if (rx === 0 && z > 0 && z < 10) return true;      // Car-Free Midtown Noodle Market Alley!
+      if (rx === 20 || rx === 30) return false;
+      return false;
+    };
+    const isCanalSpan = (x, rz) => x > 21.0 && x < 29.0 && rz !== -10 && rz !== 20;
+
+    // Horizontal avenues
     for (const rz of roadLines) {
-      for (let x = -25.0; x <= 25.0; x += 2.5) {
+      for (let x = -40.0; x <= 40.0; x += 2.5) {
         if (roadLines.some((rx) => Math.abs(x - rx) < 1.3)) continue;
-        const seg = new THREE.Mesh(new THREE.PlaneGeometry(2.54, roadW), roadHMat);
+        if (isCanalSpan(x, rz)) continue;
+        const mat = isIndustrialRoad(x, rz) ? matIndH : isBlvd(x, rz) ? matBlvdH : matAsphH;
+        const seg = new THREE.Mesh(new THREE.PlaneGeometry(2.55, roadW), mat);
         seg.rotation.x = -Math.PI / 2;
-        seg.position.set(x, 0.012, rz);
+        seg.position.set(x, 0.015, rz);
         seg.receiveShadow = true;
         this.root.add(seg);
       }
     }
+    // Vertical avenues (skipping x=+20..+30 canal water & absorbed super-block segments!)
     for (const rx of roadLines) {
-      for (let z = -25.0; z <= 25.0; z += 2.5) {
+      if (rx === 25) continue;
+      for (let z = -40.0; z <= 40.0; z += 2.5) {
         if (roadLines.some((rz) => Math.abs(z - rz) < 1.3)) continue;
-        const seg = new THREE.Mesh(new THREE.PlaneGeometry(roadW, 2.54), roadVMat);
+        if (isClosedVertical(rx, z)) continue;
+        const mat = isIndustrialRoad(rx, z) ? matIndV : isBlvd(rx, z) ? matBlvdV : matAsphV;
+        const seg = new THREE.Mesh(new THREE.PlaneGeometry(roadW, 2.55), mat);
         seg.rotation.x = -Math.PI / 2;
-        seg.position.set(rx, 0.012, z);
+        seg.position.set(rx, 0.015, z);
         seg.receiveShadow = true;
         this.root.add(seg);
       }
     }
+    // Intersections (Zebra Crosswalks in City, Glowing Amber Hazard Hubs in Industrial!)
     for (const rx of roadLines) {
       for (const rz of roadLines) {
-        const inter = new THREE.Mesh(new THREE.PlaneGeometry(roadW + 0.08, roadW + 0.08), interMat);
+        const inter = new THREE.Mesh(
+          new THREE.PlaneGeometry(roadW + 0.08, roadW + 0.08),
+          isIndustrialRoad(rx, rz) ? matInterInd : matInterZebra
+        );
         inter.rotation.x = -Math.PI / 2;
-        inter.position.set(rx, 0.016, rz);
+        inter.position.set(rx, 0.020, rz);
         inter.receiveShadow = true;
         this.root.add(inter);
       }
     }
 
-    // 3. DISTRICT ZONING RULES FOR THE 5x5 CITY GRID (col 0..4 = X -20..+20, row 0..4 = Z -20..+20)
-    // Tall Corpo Skyscrapers sit in the NW/North background so they create an epic Night-City skyline
-    // without occluding the Midtown, Residential, and Industrial streets in the foreground!
-    const coords = [-20, -10, 0, 10, 20];
+    // 3. WATERFRONT BRIDGES, CARGO CRANES & FREIGHT BARGES
+    for (const bz of [-10, 20]) {
+      const bridge = this.kit.buildCanalBridge(8.2, 3.2);
+      bridge.position.set(25.0, 0.0, bz);
+      this.root.add(bridge);
+    }
+    for (const cz of [-25, 5]) {
+      const crane = this.kit.buildCargoCrane();
+      crane.position.set(29.8, 0, cz);
+      crane.rotation.y = Math.PI; // boom extends west out over the canal!
+      this.root.add(crane);
+    }
+    for (const bz of [-26, 4, 31]) {
+      const barge = this.kit.buildFreightBarge();
+      barge.position.set(25.0, -0.52, bz);
+      this.root.add(barge);
+    }
+
+    // 4. CAR-FREE MIDTOWN NIGHT MARKET ALLEY (x = 0, z = +1.5..+8.5 — Noodle Stalls & Neon Lantern Cables!)
+    const stallColors = [0xf97316, 0xe11d48, 0x0891b2, 0x9333ea];
+    for (let i = 0; i < 4; i++) {
+      const sz = 2.0 + i * 2.0;
+      const side = i % 2 === 0 ? -1.45 : 1.45;
+      const stall = this.kit.buildNoodleStall(stallColors[i]);
+      stall.position.set(side, 0, sz);
+      stall.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+      this.root.add(stall);
+      const str = this.kit.buildAlleyNeonString(4.6, i % 2 === 0 ? 0xf43f5e : 0x22d3ee);
+      str.position.set(0, 0, sz);
+      this.root.add(str);
+    }
+
+    // 5. PLACE 2x1 SUPER-BLOCKS FIRST (Absorbing Two Cells Each!)
+    const occupied = new Set();
+    // Super-Block A: Megacorp Twin-Tower Campus (col 1..2, row 1 -> centered at x=-20, z=-25)
+    const campus = this.kit.buildTwinTowerCampus(this.spinners, this.searchlights);
+    campus.position.set(-20, 0, -25);
+    this.root.add(campus);
+    occupied.add("1,1");
+    occupied.add("2,1");
+
+    // Super-Block B: Central Civic Park & Fountain Promenade (col 1..2, row 4 -> centered at x=-20, z=+5)
+    const centralPlaza = this.kit.buildCivicPlaza(6.2, 5.4);
+    centralPlaza.position.set(-15, 0, 5);
+    const centralPark = this.kit.buildUrbanPark(6.4, 5.6, seed + 7);
+    centralPark.position.set(-25, 0, 5);
+    // Connecting stone promenade & lamps spanning the closed x=-20 road
+    const prom = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.14, 4.4), new THREE.MeshStandardMaterial({ map: this.tex.plaza, roughness: 0.8 }));
+    prom.position.set(-20, 0.07, 5);
+    this.root.add(centralPlaza, centralPark, prom);
+    occupied.add("1,4");
+    occupied.add("2,4");
+
+    // 6. FILL ALL 8x8 METROPOLIS DISTRICT PLOTS (cols 0..7, rows 0..7; col 6 is the Canal!)
+    const coords = [-35, -25, -15, -5, 5, 15, 25, 35];
+    const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+
     const zoneAt = (c, r) => {
-      if (r <= 1 && c <= 2) return "corpo";
-      if (r === 0 && c === 3) return "corpo";
-      if (c <= 1 && r >= 2) return "residential";
-      if ((c === 2 && r >= 2 && r <= 3) || (c === 3 && r >= 1 && r <= 2) || (c === 2 && r === 1)) return "midtown";
+      if (c === 6) return "canal";
+      if (c === 7) return "harbor";
+      if (r <= 2 && c <= 3) return "corpo";
+      if (r <= 1 && c === 4) return "corpo";
+      if (c <= 2 && r >= 3) return "residential";
+      if (c >= 3 && c <= 5 && r >= 2 && r <= 4) return "midtown";
+      if (r === 2 && c === 4) return "midtown";
       return "industrial";
     };
 
-    const pick = (arr) => arr[Math.floor(rng() * arr.length)];
-
-    for (let r = 0; r < 5; r++) {
-      for (let c = 0; c < 5; c++) {
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        if (occupied.has(`${c},${r}`)) continue;
+        const zone = zoneAt(c, r);
+        if (zone === "canal") continue;
         const px = coords[c];
         const pz = coords[r];
-        const zone = zoneAt(c, r);
-        const idx = r * 5 + c;
+        const idx = r * 8 + c;
 
         if (zone === "corpo") {
-          // Landmark Civic Fountain Plaza right in the heart of Downtown (c=1, r=1)
-          if (c === 1 && r === 1) {
-            const plaza = this.kit.buildCivicPlaza(5.4, 5.2);
+          if (c === 3 && r === 2) {
+            const plaza = this.kit.buildCivicPlaza(5.2, 5.0);
             plaza.position.set(px, 0, pz);
             this.root.add(plaza);
-          } else if ((c === 0 && r === 0) || (c === 1 && r === 0) || (c === 2 && r === 0) || (c === 0 && r === 1)) {
+          } else if (r === 0 || (c <= 1 && r <= 2)) {
             const floors = r === 0 ? 7 + Math.floor(rng() * 3) : 6 + Math.floor(rng() * 2);
-            const tower = this.kit.buildCorpoSkyscraper(4.6, 4.2, floors, idx + seed);
-            tower.position.set(px, 0, pz);
-            this.root.add(tower);
+            const tw = this.kit.buildCorpoSkyscraper(4.6, 4.2, floors, idx + seed);
+            tw.position.set(px, 0, pz);
+            this.root.add(tw);
+            if ((c + r) % 3 === 0) {
+              const bb = this.kit.buildMegaBillboard(idx);
+              bb.position.set(px, floors * 0.72 + 1.5, pz + 1.8);
+              this.root.add(bb);
+            }
           } else {
-            const office = this.kit.buildOfficeTower(4.5, 3.8, 4 + Math.floor(rng() * 2), idx + seed);
-            office.position.set(px, 0, pz);
-            this.root.add(office);
+            const off = this.kit.buildOfficeTower(4.6, 3.8, 4 + (idx % 2), idx + seed);
+            off.position.set(px, 0, pz);
+            this.root.add(off);
           }
-          // Corporate plaza planters & curbside streetlamps
           const lamp = this.kit.buildStreetLamp(warmPylons);
           lamp.position.set(px + 3.2, 0, pz + 3.2);
           lamp.rotation.y = Math.PI;
           this.root.add(lamp);
         } else if (zone === "midtown") {
-          // Hero Midtown Landmarks + Mixed-Use Neon Commercial Storefronts!
-          if (c === 2 && r === 2) {
-            const concourse = this.kit.buildGrandConcourse(5.0, 3.8);
-            concourse.position.set(px, 0, pz);
-            this.root.add(concourse);
-          } else if (c === 3 && r === 2) {
-            const garage = this.kit.buildParkingGarage(4.8, 3.8);
-            garage.position.set(px, 0, pz);
-            this.root.add(garage);
-          } else if (c === 2 && r === 3) {
+          // Signature Gameplay & Living Midtown Landmarks!
+          if (c === 3 && r === 4) {
+            const club = this.kit.buildNightclub(4.8, 3.8, this.searchlights);
+            club.position.set(px, 0, pz);
+            this.root.add(club);
+          } else if (c === 4 && r === 3) {
+            const conc = this.kit.buildGrandConcourse(5.0, 3.8);
+            conc.position.set(px, 0, pz);
+            this.root.add(conc);
+          } else if (c === 5 && r === 3) {
+            const gar = this.kit.buildParkingGarage(4.8, 3.8);
+            gar.position.set(px, 0, pz);
+            this.root.add(gar);
+          } else if (c === 4 && r === 2) {
+            const clinic = this.kit.buildCyberClinic(4.6, 3.8);
+            clinic.position.set(px, 0, pz);
+            this.root.add(clinic);
+          } else if (c === 3 && r === 3) {
+            const precinct = this.kit.buildPolicePrecinct(4.8, 4.0);
+            precinct.position.set(px, 0, pz);
+            this.root.add(precinct);
+            const apc = this.kit.buildArmoredAPC(true);
+            apc.position.set(px - 1.4, 0.02, pz + 3.05);
+            apc.rotation.y = Math.PI / 2;
+            this.root.add(apc);
+          } else if (c === 4 && r === 4) {
             const hall = this.kit.buildSteppedTerraceHall(4.8, 3.4);
             hall.position.set(px, 0, pz);
             this.root.add(hall);
@@ -404,8 +638,12 @@ export class SyndicateWorkbench {
             const shop = this.kit.buildCommercialBlock(4.6, 3.6, 3 + (idx % 2), idx + seed);
             shop.position.set(px, 0, pz);
             this.root.add(shop);
+            if (idx % 2 === 0) {
+              const bb = this.kit.buildMegaBillboard(idx);
+              bb.position.set(px, 3.0, pz - 0.6);
+              this.root.add(bb);
+            }
           }
-          // Lived-in Midtown sidewalk furniture: vending kiosk, bench, streetlamp, kiosk!
           const lamp = this.kit.buildStreetLamp(warmPylons);
           lamp.position.set(px - 3.2, 0, pz + 3.2);
           this.root.add(lamp);
@@ -413,16 +651,14 @@ export class SyndicateWorkbench {
           prop.position.set(px + 2.8, 0, pz + 2.8);
           this.root.add(prop);
         } else if (zone === "residential") {
-          // Neighborhood Park right between Hab-Towers & Rowhouses (c=1, r=3)
-          if (c === 1 && r === 3) {
-            const park = this.kit.buildUrbanPark(5.4, 5.0, seed + idx);
+          if (c === 0 && r === 5) {
+            const park = this.kit.buildUrbanPark(5.2, 4.8, seed + idx);
             park.position.set(px, 0, pz);
             this.root.add(park);
-          } else if (r === 4 || (c === 1 && r === 2)) {
+          } else if (r >= 6 || (c === 2 && r === 5)) {
             const row = this.kit.buildTownhouseRow(4.8, 3.2, seed + idx);
             row.position.set(px, 0, pz);
             this.root.add(row);
-            // Parked neighborhood Spinner coupe right along the front curb!
             const parked = this.kit.buildSpinnerCar(pick([0x5c6d82, 0x8a5b4a, 0x4b6b5c]), 0xf43f5e);
             parked.position.set(px - 1.4, 0.02, pz + 3.05);
             parked.rotation.y = Math.PI / 2;
@@ -431,120 +667,175 @@ export class SyndicateWorkbench {
             const hab = this.kit.buildHabTower(4.5, 3.5, 4 + (idx % 3), seed + idx);
             hab.position.set(px, 0, pz);
             this.root.add(hab);
-            const shelter = this.kit.buildTransitShelter();
-            shelter.position.set(px + 2.2, 0, pz + 3.0);
-            shelter.rotation.y = Math.PI;
-            this.root.add(shelter);
           }
           const lamp = this.kit.buildStreetLamp(warmPylons);
           lamp.position.set(px + 3.2, 0, pz + 3.2);
           lamp.rotation.y = Math.PI;
           this.root.add(lamp);
+        } else if (zone === "harbor") {
+          // East Docklands Pier along the canal: Warehouses, Silos, Power Plant, Radar HQ!
+          if (r === 1 || r === 5) {
+            const silo = this.kit.buildSiloRefinery(4.8, 4.0);
+            silo.position.set(px, 0, pz);
+            this.root.add(silo);
+          } else if (r === 3) {
+            const pwr = this.kit.buildPowerSubstation(4.8, 4.0);
+            pwr.position.set(px, 0, pz);
+            this.root.add(pwr);
+          } else if (r === 6) {
+            const pyr = this.kit.buildPyramidBunker(4.4, 3.6);
+            pyr.position.set(px, 0, pz);
+            this.root.add(pyr);
+          } else {
+            const ware = this.kit.buildWarehouseHall(4.6, 3.0);
+            ware.position.set(px, 0, pz);
+            this.root.add(ware);
+          }
         } else {
-          // ZONE 4: CLASSIC BULLFROG INDUSTRIAL & SECURITY SECTOR (East & SE!)
-          const indMap = {
-            "4,0": "corporate_corner",
-            "4,1": "silo_refinery",
-            "4,2": "radar_hq",
-            "3,3": "radar_hq",
-            "4,3": "pyramid_bunker",
-            "2,4": "atrium_block",
-            "3,4": "pipe_industrial",
-            "4,4": "warehouse_depot",
-          };
-          const key = `${c},${r}`;
-          const kind = indMap[key] || pick(["warehouse_depot", "atrium_block", "silo_refinery", "pipe_industrial"]);
-
+          // Industrial & Security Sector (South & South-East)
+          const indPool = ["radar_hq", "power", "silo", "pyramid", "pipes", "atrium", "warehouse", "corporate"];
+          const kind = indPool[(c * 3 + r * 5 + seed) % indPool.length];
           if (kind === "radar_hq") {
             const hq = this.kit.buildRadarCommsHQ(4.6, 3.8, this.spinners);
             hq.position.set(px, 0, pz);
             this.root.add(hq);
-          } else if (kind === "silo_refinery") {
-            const silo = this.kit.buildSiloRefinery(4.8, 4.0);
+          } else if (kind === "power") {
+            const pwr = this.kit.buildPowerSubstation(4.6, 3.8);
+            pwr.position.set(px, 0, pz);
+            this.root.add(pwr);
+          } else if (kind === "silo") {
+            const silo = this.kit.buildSiloRefinery(4.6, 3.8);
             silo.position.set(px, 0, pz);
             this.root.add(silo);
-          } else if (kind === "pyramid_bunker") {
+          } else if (kind === "pyramid") {
             const pyr = this.kit.buildPyramidBunker(4.4, 3.6);
             pyr.position.set(px, 0, pz);
             const wt = this.kit.buildWatchtower();
             wt.position.set(px + 2.7, 0, pz + 2.4);
             this.root.add(pyr, wt);
-          } else if (kind === "corporate_corner") {
+          } else if (kind === "pipes") {
+            const pipes = this.kit.buildTerracedPipes(4.6, 4.0);
+            pipes.position.set(px, 0, pz);
+            this.root.add(pipes);
+          } else if (kind === "atrium") {
+            const atr = this.kit.buildAtriumBunker(4.4, 3.2);
+            atr.position.set(px, 0, pz);
+            this.root.add(atr);
+          } else if (kind === "corporate") {
             const corp = this.kit.buildCorporateBlock(4.4, 3.4, this.spinners);
             corp.position.set(px, 0, pz);
             this.root.add(corp);
-          } else if (kind === "pipe_industrial") {
-            const pipes = this.kit.buildTerracedPipes(4.6, 4.2);
-            pipes.position.set(px, 0, pz);
-            const dump = this.kit.buildDumpster();
-            dump.position.set(px + 2.6, 0, pz + 2.4);
-            this.root.add(pipes, dump);
-          } else if (kind === "atrium_block") {
-            const atr = this.kit.buildAtriumBunker(4.4, 3.2);
-            atr.position.set(px, 0, pz);
-            const trench = this.kit.buildPipeTrench(2.2, 2.2);
-            trench.position.set(px + 2.4, 0, pz - 2.3);
-            this.root.add(atr, trench);
           } else {
             const ware = this.kit.buildWarehouseHall(4.4, 3.0);
             ware.position.set(px, 0, pz);
-            const pylon = this.kit.buildFloodlightPylon(warmPylons);
-            pylon.position.set(px - 2.4, 0, pz + 2.2);
-            this.root.add(ware, pylon);
+            const py = this.kit.buildFloodlightPylon(warmPylons);
+            py.position.set(px - 2.4, 0, pz + 2.2);
+            this.root.add(ware, py);
           }
         }
       }
     }
 
-    // 4. INTERSECTION TRAFFIC SIGNALS (Midtown & Downtown corners!)
-    for (const [ix, iz] of [[-5, -5], [5, -5], [-5, 5], [5, 5], [-15, 5], [15, 5]]) {
+    // 7. DISTANT ATMOSPHERIC PERIMETER SKYLINE RIM (Kills the "floating square board" look!)
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0x161b29, roughness: 0.75, metalness: 0.35 });
+    for (let i = 0; i < 28; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const along = -44 + (i * 3.4) % 88;
+      const bw = 4.5 + rng() * 5.0;
+      const bh = 5.0 + rng() * 14.0;
+      const bd = 4.5 + rng() * 4.5;
+      const sil = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), rimMat);
+      if (i < 14) sil.position.set(along, bh / 2 - 1.5, -50 - rng() * 6);
+      else sil.position.set(-50 - rng() * 6, bh / 2 - 1.5, along * side);
+      this.root.add(sil);
+    }
+
+    // 8. CITY INFRASTRUCTURE: Stepped-Stairs Skybridge, Checkpoint Gate, Roadblock, Traffic Signals & Monorail!
+    const bridge = this.kit.buildSkybridge(4.2, 1.8, true);
+    bridge.position.set(10.0, 0, -5.0);
+    this.root.add(bridge);
+
+    const gate = this.kit.buildCheckpointGate(3.2);
+    gate.position.set(10.0, 0, 15.0);
+    this.root.add(gate);
+
+    const roadblock = this.kit.buildPoliceRoadblock();
+    roadblock.position.set(-5.0, 0, 0.0);
+    this.root.add(roadblock);
+
+    for (const [ix, iz] of [[-10, -10], [0, -10], [10, -10], [-10, 0], [10, 0], [0, 10], [10, 10]]) {
       const sig = this.kit.buildTrafficSignal();
       sig.position.set(ix + 1.65, 0, iz + 1.65);
       this.root.add(sig);
     }
 
-    // 5. METROPOLIS INFRASTRUCTURE: Real-Stairs Pedestrian Skybridge, Checkpoint Gate & Elevated Monorail!
-    // Pedestrian Skybridge (with real stepped steel stairs!) connecting Grand Concourse & Parking Garage across x=+5
-    const bridge = this.kit.buildSkybridge(4.2, 1.8, true);
-    bridge.position.set(5.0, 0, -0.4);
-    this.root.add(bridge);
-
-    // Security Checkpoint Gatehouse guarding the Industrial Sector entrance along x=+5 (south)
-    const gate = this.kit.buildCheckpointGate(3.2);
-    gate.position.set(5.0, 0, 10.0);
-    this.root.add(gate);
-
-    // Elevated Monorail Corridor running right across the south Midtown boulevard (z = +13.3 pier line, track overhead!)
-    const monoTrack = this.kit.buildMonorailTrack(50);
-    monoTrack.position.set(0, 0, 13.35);
+    // Elevated Monorail Corridor + Commuter Station along z = +18.35 crossing high over the canal!
+    const monoTrack = this.kit.buildMonorailTrack(80);
+    monoTrack.position.set(0, 0, 18.35);
     this.root.add(monoTrack);
+    const station = this.kit.buildMonorailStation();
+    station.position.set(5.0, 0, 18.35);
+    this.root.add(station);
     this.monorailTrain = this.kit.buildMonorailTrain();
-    this.monorailTrain.position.set(-18, 3.50, 13.35);
+    this.monorailTrain.position.set(-28, 3.50, 18.35);
     this.root.add(this.monorailTrain);
 
-    // 6. METROPOLIS TRAFFIC: 12 Redesigned Spinners, Armored Police APCs & Cargo Haulers across all 8 avenues!
+    // 9. MODERN CYBERPUNK SKY-LIFE: 7 Patrol Drones (w/ Spotlight Cones!) & 5 Flying Corporate AVs!
+    const dronePatrols = [
+      { cx: 0, cz: 5, rx: 5.5, rz: 4.5, y: 3.3, speed: 0.55, col: 0x22d3ee, phase: 0.2 },
+      { cx: -15, cz: -15, rx: 7.0, rz: 6.0, y: 4.2, speed: 0.45, col: 0x22d3ee, phase: 1.5 },
+      { cx: 15, cz: 15, rx: 6.0, rz: 5.5, y: 3.5, speed: 0.60, col: 0xf43f5e, phase: 2.7 },
+      { cx: -20, cz: 15, rx: 6.5, rz: 5.0, y: 3.4, speed: 0.48, col: 0x22d3ee, phase: 4.1 },
+      { cx: 25, cz: -5, rx: 4.5, rz: 9.0, y: 3.8, speed: 0.42, col: 0xf5b02e, phase: 5.0 },
+      { cx: 5, cz: -20, rx: 6.0, rz: 4.5, y: 4.0, speed: 0.52, col: 0x22d3ee, phase: 0.9 },
+    ];
+    for (const dp of dronePatrols) {
+      const mesh = this.kit.buildPatrolDrone(dp.col);
+      this.root.add(mesh);
+      this.drones.push({ mesh, ...dp });
+    }
+
+    const avRoutes = [
+      { axis: "x", lane: -24, y: 9.6, pos: -32, dir: 1, speed: 6.2, col: 0x22d3ee },
+      { axis: "x", lane: -12, y: 11.2, pos: 26, dir: -1, speed: 7.0, col: 0xf43f5e },
+      { axis: "z", lane: -18, y: 10.4, pos: -28, dir: 1, speed: 5.8, col: 0xf5b02e },
+      { axis: "z", lane: 4, y: 8.8, pos: 22, dir: -1, speed: 6.6, col: 0x22d3ee },
+      { axis: "x", lane: 10, y: 9.2, pos: -14, dir: 1, speed: 5.4, col: 0xc084fc },
+    ];
+    for (const av of avRoutes) {
+      const mesh = this.kit.buildFlyingAV(av.col);
+      this.root.add(mesh);
+      this.flyingAVs.push({ mesh, ...av });
+    }
+
+    // 10. 18 SMART VEHICLES CRUISING THE OPEN AVENUES (Spinners, Armored Police APCs & Cargo Haulers!)
     const vConfigs = [
-      { axis: "x", lane: -15.0 + 0.64, pos: -18.0, dir: 1, speed: 3.1, mesh: this.kit.buildSpinnerCar(0x5c6d82, 0xf43f5e) },
-      { axis: "x", lane: -5.0 + 0.64, pos: -8.0, dir: 1, speed: 3.0, mesh: this.kit.buildSpinnerCar(0x708299, 0x38bdf8) },
-      { axis: "x", lane: -5.0 - 0.64, pos: 6.0, dir: -1, speed: 2.5, mesh: this.kit.buildArmoredAPC(true) },
-      { axis: "x", lane: 5.0 + 0.64, pos: -12.0, dir: 1, speed: 2.8, mesh: this.kit.buildSpinnerCar(0x8a5b4a, 0xf59e0b) },
-      { axis: "x", lane: 5.0 - 0.64, pos: 3.5, dir: -1, speed: 2.1, mesh: this.kit.buildCargoHauler() },
-      { axis: "x", lane: 15.0 + 0.64, pos: -4.0, dir: 1, speed: 2.7, mesh: this.kit.buildSpinnerCar(0x4b6b5c, 0x38bdf8) },
-      { axis: "z", lane: -15.0 - 0.64, pos: 6.0, dir: 1, speed: 2.6, mesh: this.kit.buildSpinnerCar(0x695a73, 0xe879f9) },
-      { axis: "z", lane: -5.0 - 0.64, pos: -2.0, dir: 1, speed: 2.9, mesh: this.kit.buildSpinnerCar(0x5c6d82, 0xf43f5e) },
-      { axis: "z", lane: -5.0 + 0.64, pos: 14.0, dir: -1, speed: 2.4, mesh: this.kit.buildArmoredAPC(true) },
-      { axis: "z", lane: 5.0 - 0.64, pos: -11.0, dir: 1, speed: 2.2, mesh: this.kit.buildCargoHauler() },
-      { axis: "z", lane: 5.0 + 0.64, pos: 8.0, dir: -1, speed: 2.8, mesh: this.kit.buildSpinnerCar(0x8a5b4a, 0xf59e0b) },
-      { axis: "z", lane: 15.0 + 0.64, pos: 12.0, dir: -1, speed: 2.5, mesh: this.kit.buildSpinnerCar(0x4b6b5c, 0xf43f5e) },
+      { axis: "x", lane: -30 + 0.64, pos: -28, dir: 1, speed: 3.4, max: 19.5, min: -39, mesh: this.kit.buildSpinnerCar(0x5c6d82, 0xf43f5e) },
+      { axis: "x", lane: -20 + 0.64, pos: -12, dir: 1, speed: 3.8, max: 19.5, min: -39, mesh: this.kit.buildSpinnerCar(0x708299, 0x22d3ee) },
+      { axis: "x", lane: -20 - 0.64, pos: 10, dir: -1, speed: 3.2, max: 19.5, min: -39, mesh: this.kit.buildArmoredAPC(true) },
+      { axis: "x", lane: -10 + 0.64, pos: -18, dir: 1, speed: 3.3, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x8a5b4a, 0xf59e0b) }, // Crosses North Canal Bridge!
+      { axis: "x", lane: -10 - 0.64, pos: 26, dir: -1, speed: 2.8, max: 39.0, min: -39, mesh: this.kit.buildCargoHauler() },
+      { axis: "x", lane: 0 + 0.64, pos: -6, dir: 1, speed: 3.0, max: 19.5, min: -39, mesh: this.kit.buildSpinnerCar(0x4b6b5c, 0x22d3ee) },
+      { axis: "x", lane: 10 - 0.64, pos: 8, dir: -1, speed: 2.6, max: 19.5, min: -39, mesh: this.kit.buildArmoredAPC(true) },
+      { axis: "x", lane: 20 + 0.64, pos: 12, dir: 1, speed: 2.5, max: 39.0, min: -39, mesh: this.kit.buildCargoHauler() }, // Crosses South Canal Bridge!
+      { axis: "x", lane: 20 - 0.64, pos: 30, dir: -1, speed: 3.1, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x695a73, 0xe879f9) },
+      { axis: "x", lane: 30 + 0.64, pos: -15, dir: 1, speed: 2.9, max: 19.5, min: -39, mesh: this.kit.buildSpinnerCar(0x5c6d82, 0xf43f5e) },
+      { axis: "z", lane: -30 - 0.64, pos: -14, dir: 1, speed: 3.0, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x5c6d82, 0x22d3ee) },
+      { axis: "z", lane: -10 - 0.64, pos: -6, dir: 1, speed: 3.5, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x8a5b4a, 0xf59e0b) },
+      { axis: "z", lane: -10 + 0.64, pos: 16, dir: -1, speed: 2.7, max: 39.0, min: -39, mesh: this.kit.buildArmoredAPC(true) },
+      { axis: "z", lane: 10 - 0.64, pos: -18, dir: 1, speed: 2.4, max: 39.0, min: -39, mesh: this.kit.buildCargoHauler() },
+      { axis: "z", lane: 10 + 0.64, pos: 8, dir: -1, speed: 3.1, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x4b6b5c, 0xf43f5e) },
+      { axis: "z", lane: 20 + 0.64, pos: -8, dir: -1, speed: 2.8, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x708299, 0x22d3ee) },
+      { axis: "z", lane: 30 - 0.64, pos: 14, dir: 1, speed: 2.3, max: 39.0, min: -39, mesh: this.kit.buildCargoHauler() },
     ];
     for (const vc of vConfigs) {
       this.root.add(vc.mesh);
       this.vehicles.push(vc);
     }
 
-    // 7. 4-AGENT SYNDICATE SQUAD (Midtown corner sidewalk — click anywhere in the city to walk them!)
+    // 11. 4-AGENT SYNDICATE SQUAD (Midtown corner beside the Night Market & Nightclub!)
     const offsets = [[-0.36, -0.34], [0.36, -0.34], [-0.36, 0.34], [0.36, 0.34]];
-    this.agentDest.set(-2.6, 0, 2.8);
+    this.agentDest.set(-2.5, 0, 2.5);
     offsets.forEach(([ox, oz], idx) => {
       const ag = this.kit.buildPerson({ coatHex: 0x1b2129, pantsHex: 0x12151a, hairHex: idx === 1 ? 0x6b4423 : 0x1a1410, isAgent: true });
       ag.position.set(this.agentDest.x + ox, 0, this.agentDest.z + oz);
@@ -552,23 +843,23 @@ export class SyndicateWorkbench {
       this.agents.push({ mesh: ag, ox, oz, bobPhase: idx * 1.4 });
     });
 
-    const wpGeo = new THREE.RingGeometry(0.30, 0.42, 24);
+    const wpGeo = new THREE.RingGeometry(0.32, 0.44, 24);
     wpGeo.rotateX(-Math.PI / 2);
     this.waypointRing = new THREE.Mesh(
       wpGeo,
-      new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.0, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.0, side: THREE.DoubleSide })
     );
-    this.waypointRing.position.set(this.agentDest.x, 0.03, this.agentDest.z);
+    this.waypointRing.position.set(this.agentDest.x, 0.04, this.agentDest.z);
     this.root.add(this.waypointRing);
 
-    // 8. 16 WALKING CITIZENS strolling sidewalks across Downtown, Midtown, Residential & Industrial!
+    // 12. 22 WALKING CITIZENS across all districts & the Car-Free Night Market Alley!
     const jackets = [0x5c4738, 0x3b4d5e, 0x54593e, 0x693a3a, 0x4b4861, 0x735b3a];
     const hairs = [0x1c1714, 0x6b4423, 0x8a6434, 0x3d281c, 0x141210];
-    const walkLines = [-13.2, -6.8, -3.2, 3.2, 6.8, 13.2];
-    for (let i = 0; i < 16; i++) {
+    const walkLines = [-18.2, -11.8, -8.2, -1.8, 1.8, 8.2, 11.8, 18.2];
+    for (let i = 0; i < 22; i++) {
       const axis = i % 2 === 0 ? "x" : "z";
       const fixed = walkLines[i % walkLines.length];
-      const pos = -20 + rng() * 40;
+      const pos = -28 + rng() * 44;
       const dir = i % 3 === 0 ? -1 : 1;
       const speed = 0.65 + rng() * 0.28;
       const mesh = this.kit.buildPerson({
@@ -578,7 +869,7 @@ export class SyndicateWorkbench {
         isAgent: false,
       });
       this.root.add(mesh);
-      this.civilians.push({ mesh, axis, fixed, pos, dir, speed });
+      this.civilians.push({ mesh, axis, fixed, pos, dir, speed, min: -32, max: 19.5 });
     }
 
     const preset = CAMERA_PRESETS[this.activePreset] || CAMERA_PRESETS.city;
@@ -587,15 +878,16 @@ export class SyndicateWorkbench {
     }
   }
 
-  /** EXPANDED 26-PIECE ASSET KIT GALLERY — All 4 City Zones + Vehicles + Props + People! */
+  /** FULL 36-PIECE CITY ASSET KIT GALLERY */
   buildGallery() {
     this.mode = "gallery";
     this._clearRoot();
+    if (this.rainLines) this.rainLines.visible = false;
     const warmPylons = MOODS[this.mood].warmPylons;
 
-    const pMap = this.tex.plaza.clone(); pMap.repeat.set(12, 10); pMap.needsUpdate = true;
+    const pMap = this.tex.plaza.clone(); pMap.repeat.set(14, 12); pMap.needsUpdate = true;
     const floor = new THREE.Mesh(
-      new THREE.BoxGeometry(38, 0.4, 30),
+      new THREE.BoxGeometry(44, 0.4, 36),
       new THREE.MeshStandardMaterial({ map: pMap, bumpMap: this.tex.plazaBump, bumpScale: 0.03, roughness: 0.85 })
     );
     floor.position.set(0, -0.2, 0);
@@ -603,48 +895,53 @@ export class SyndicateWorkbench {
     this.root.add(floor);
 
     const items = [
-      // Row 1 (Back): Downtown High-Rises & Civic Landmarks
-      { x: -13.5, z: -10.5, obj: this.kit.buildCorpoSkyscraper(4.2, 3.8, 7, 0) },
-      { x: -6.8, z: -10.5, obj: this.kit.buildOfficeTower(4.2, 3.5, 4, 1) },
-      { x: 0.2, z: -10.5, obj: this.kit.buildHabTower(4.2, 3.4, 5, 2) },
-      { x: 7.2, z: -10.5, obj: this.kit.buildCivicPlaza(4.6, 4.4) },
-      { x: 13.8, z: -10.5, obj: this.kit.buildCorporateBlock(3.8, 3.0, this.spinners) },
-      // Row 2: Midtown Commercial & Living City
-      { x: -13.5, z: -3.2, obj: this.kit.buildCommercialBlock(4.2, 3.2, 3, 0) },
-      { x: -6.8, z: -3.2, obj: this.kit.buildGrandConcourse(4.6, 3.4) },
-      { x: 0.2, z: -3.2, obj: this.kit.buildParkingGarage(4.4, 3.4) },
-      { x: 7.2, z: -3.2, obj: this.kit.buildSteppedTerraceHall(4.4, 3.0) },
-      { x: 13.8, z: -3.2, obj: this.kit.buildTownhouseRow(4.4, 2.8, 3) },
-      // Row 3: Industrial & Security Sector
-      { x: -13.5, z: 4.2, obj: this.kit.buildRadarCommsHQ(4.2, 3.4, this.spinners) },
-      { x: -6.8, z: 4.2, obj: this.kit.buildSiloRefinery(4.4, 3.6) },
-      { x: 0.2, z: 4.2, obj: this.kit.buildPyramidBunker(4.0, 3.2) },
-      { x: 7.2, z: 4.2, obj: this.kit.buildAtriumBunker(3.8, 2.8) },
-      { x: 13.8, z: 4.2, obj: this.kit.buildUrbanPark(4.6, 4.0, 2) },
-      // Row 4: Bridges, Security, Vehicles, Street Props & People
-      { x: -13.5, z: 11.2, obj: this.kit.buildSkybridge(4.6, 1.8, true) },
-      { x: -6.8, z: 11.2, obj: this.kit.buildCheckpointGate(3.0) },
-      { x: -1.0, z: 11.2, obj: this.kit.buildTerracedPipes(3.6, 3.2) },
-      { x: 3.4, z: 10.6, obj: this.kit.buildFloodlightPylon(warmPylons) },
-      { x: 5.8, z: 10.6, obj: this.kit.buildWatchtower() },
-      { x: 8.6, z: 10.2, obj: this.kit.buildSpinnerCar(0x5c6d82, 0xf43f5e) },
-      { x: 10.8, z: 10.2, obj: this.kit.buildArmoredAPC(true) },
-      { x: 13.2, z: 10.2, obj: this.kit.buildCargoHauler() },
-      { x: 8.6, z: 12.6, obj: this.kit.buildStreetLamp(warmPylons) },
-      { x: 10.2, z: 12.6, obj: this.kit.buildTrafficSignal() },
-      { x: 11.6, z: 12.6, obj: this.kit.buildVendingMachine() },
-      { x: 13.0, z: 12.6, obj: this.kit.buildPerson({ isAgent: true }) },
-      { x: 14.0, z: 12.6, obj: this.kit.buildPerson({ coatHex: 0x5c4738, isAgent: false }) },
+      // Row 1: Downtown & Signature Landmarks
+      { x: -16.5, z: -13.0, obj: this.kit.buildCorpoSkyscraper(4.2, 3.8, 6, 0) },
+      { x: -9.8, z: -13.0, obj: this.kit.buildOfficeTower(4.2, 3.5, 4, 1) },
+      { x: -2.8, z: -13.0, obj: this.kit.buildCyberClinic(4.4, 3.6) },
+      { x: 4.2, z: -13.0, obj: this.kit.buildPolicePrecinct(4.6, 3.8) },
+      { x: 11.2, z: -13.0, obj: this.kit.buildNightclub(4.4, 3.4, this.searchlights) },
+      { x: 17.6, z: -13.0, obj: this.kit.buildHabTower(4.2, 3.4, 5, 2) },
+      // Row 2: Midtown, Civic & Residential
+      { x: -16.5, z: -5.0, obj: this.kit.buildCommercialBlock(4.2, 3.2, 3, 0) },
+      { x: -9.8, z: -5.0, obj: this.kit.buildGrandConcourse(4.6, 3.4) },
+      { x: -2.8, z: -5.0, obj: this.kit.buildParkingGarage(4.4, 3.4) },
+      { x: 4.2, z: -5.0, obj: this.kit.buildSteppedTerraceHall(4.4, 3.0) },
+      { x: 11.2, z: -5.0, obj: this.kit.buildCivicPlaza(4.6, 4.4) },
+      { x: 17.6, z: -5.0, obj: this.kit.buildTownhouseRow(4.4, 2.8, 3) },
+      // Row 3: Industrial, Harbor & Security
+      { x: -16.5, z: 3.2, obj: this.kit.buildRadarCommsHQ(4.2, 3.4, this.spinners) },
+      { x: -9.8, z: 3.2, obj: this.kit.buildPowerSubstation(4.4, 3.6) },
+      { x: -2.8, z: 3.2, obj: this.kit.buildSiloRefinery(4.4, 3.6) },
+      { x: 4.2, z: 3.2, obj: this.kit.buildPyramidBunker(4.0, 3.2) },
+      { x: 11.2, z: 3.2, obj: this.kit.buildCargoCrane() },
+      { x: 17.6, z: 3.2, obj: this.kit.buildUrbanPark(4.6, 4.0, 2) },
+      // Row 4: Transit, Bridges, Drones, AVs, Vehicles, Market & People
+      { x: -16.5, z: 12.0, obj: this.kit.buildSkybridge(4.6, 1.8, true) },
+      { x: -9.8, z: 12.0, obj: this.kit.buildCheckpointGate(3.0) },
+      { x: -3.2, z: 12.0, obj: this.kit.buildCanalBridge(6.2, 2.6) },
+      { x: 3.2, z: 12.0, obj: this.kit.buildFreightBarge() },
+      { x: 8.2, z: 10.5, obj: this.kit.buildNoodleStall(0xf97316) },
+      { x: 11.4, z: 10.5, obj: this.kit.buildMegaBillboard(0) },
+      { x: 15.2, z: 10.5, obj: this.kit.buildPatrolDrone(0x22d3ee) },
+      { x: 17.8, z: 10.5, obj: this.kit.buildFlyingAV(0x22d3ee) },
+      { x: 8.6, z: 13.8, obj: this.kit.buildSpinnerCar(0x5c6d82, 0xf43f5e) },
+      { x: 11.0, z: 13.8, obj: this.kit.buildArmoredAPC(true) },
+      { x: 13.4, z: 13.8, obj: this.kit.buildCargoHauler() },
+      { x: 15.6, z: 13.8, obj: this.kit.buildPoliceRoadblock() },
+      { x: 17.6, z: 13.8, obj: this.kit.buildPerson({ isAgent: true }) },
+      { x: 18.6, z: 13.8, obj: this.kit.buildPerson({ coatHex: 0x5c4738, isAgent: false }) },
     ];
     for (const item of items) {
-      item.obj.position.set(item.x, 0, item.z);
+      const yOff = item.x >= 15 && item.z === 10.5 ? 2.4 : 0;
+      item.obj.position.set(item.x, yOff, item.z);
       this.root.add(item.obj);
     }
 
-    this.target.set(-1.4, 1.4, -1.4);
-    this._setFrustum(29.5);
+    this.target.set(-1.5, 1.4, -0.5);
+    this._setFrustum(33.0);
     if (this.onHudUpdate) {
-      this.onHudUpdate({ mode: "gallery", preset: "gallery", label: "28-PIECE CITY KIT GALLERY", seed: this.seed, mood: this.mood });
+      this.onHudUpdate({ mode: "gallery", preset: "gallery", label: "36-PIECE CITY KIT GALLERY", seed: this.seed, mood: this.mood });
     }
   }
 
@@ -656,7 +953,7 @@ export class SyndicateWorkbench {
     const hits = this.raycaster.intersectObjects(this.walkGrounds, false);
     if (hits.length > 0) {
       const pt = hits[0].point;
-      this.agentDest.set(Math.max(-24, Math.min(24, pt.x)), 0, Math.max(-24, Math.min(24, pt.z)));
+      this.agentDest.set(Math.max(-38, Math.min(38, pt.x)), 0, Math.max(-38, Math.min(38, pt.z)));
       if (this.waypointRing) {
         this.waypointRing.position.set(this.agentDest.x, 0.04, this.agentDest.z);
         this.waypointRing.material.opacity = 0.95;
@@ -682,27 +979,84 @@ export class SyndicateWorkbench {
       this.target.z += (-kx * cos + ky * cos) * pan;
     }
 
-    const dist = 48;
+    const dist = 62;
     this.camera.position.set(this.target.x + dist, this.target.y + dist * 0.82, this.target.z + dist);
     this.camera.lookAt(this.target);
 
-    for (const sp of this.spinners) sp.rotation.y += dt * 4.2;
+    for (const sp of this.spinners) sp.rotation.y += dt * 3.4;
+
+    // Slowly sweep skyline light-show searchlights!
+    for (const sl of this.searchlights) {
+      const ph = sl.userData.phase || 0;
+      sl.rotation.z = Math.sin(t * 0.65 + ph) * 0.34;
+      sl.rotation.x = Math.cos(t * 0.48 + ph) * 0.24;
+    }
+
+    // Subtle canal water shimmer
+    if (this.canalMat?.map) {
+      this.canalMat.map.offset.y = (t * 0.04) % 1;
+    }
+
+    // Animated Patrol Drones with sweeping spotlight cones
+    for (const d of this.drones) {
+      const ang = t * d.speed + d.phase;
+      const nx = d.cx + Math.cos(ang) * d.rx;
+      const nz = d.cz + Math.sin(ang) * d.rz;
+      const dx = -Math.sin(ang) * d.rx;
+      const dz = Math.cos(ang) * d.rz;
+      d.mesh.position.set(nx, d.y + Math.sin(t * 2.4 + d.phase) * 0.16, nz);
+      d.mesh.rotation.y = Math.atan2(dx, dz);
+    }
+
+    // High-altitude Flying Corporate AVs
+    for (const av of this.flyingAVs) {
+      av.pos += av.speed * av.dir * dt;
+      if (av.pos > 46) av.pos = -46;
+      if (av.pos < -46) av.pos = 46;
+      if (av.axis === "x") {
+        av.mesh.position.set(av.pos, av.y + Math.sin(t * 1.6 + av.lane) * 0.22, av.lane);
+        av.mesh.rotation.y = av.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+      } else {
+        av.mesh.position.set(av.lane, av.y + Math.sin(t * 1.6 + av.lane) * 0.22, av.pos);
+        av.mesh.rotation.y = av.dir > 0 ? 0 : Math.PI;
+      }
+    }
+
+    // Cyberpunk Rain Streaks
+    if (this.rainEnabled && this.rainLines && this.mode === "city") {
+      const posAttr = this.rainLines.geometry.attributes.position;
+      const arr = posAttr.array;
+      for (let i = 0; i < this.rainDrops.length; i++) {
+        const drop = this.rainDrops[i];
+        drop.y -= drop.speed * dt;
+        if (drop.y < 0) drop.y = 22 + Math.random() * 6;
+        const bx = this.target.x + drop.x * 0.65;
+        const bz = this.target.z + drop.z * 0.65;
+        arr[i * 6 + 0] = bx;
+        arr[i * 6 + 1] = drop.y;
+        arr[i * 6 + 2] = bz;
+        arr[i * 6 + 3] = bx + 0.15;
+        arr[i * 6 + 4] = drop.y - 0.92;
+        arr[i * 6 + 5] = bz + 0.15;
+      }
+      posAttr.needsUpdate = true;
+    }
 
     if (this.monorailTrain) {
-      this.monorailPos += dt * 4.4;
-      if (this.monorailPos > 27) this.monorailPos = -27;
+      this.monorailPos += dt * 5.2;
+      if (this.monorailPos > 42) this.monorailPos = -42;
       this.monorailTrain.position.x = this.monorailPos;
     }
 
     for (const v of this.vehicles) {
       v.pos += v.speed * v.dir * dt;
-      if (v.pos > 25.5) v.pos = -25.5;
-      if (v.pos < -25.5) v.pos = 25.5;
+      if (v.pos > v.max) v.pos = v.min;
+      if (v.pos < v.min) v.pos = v.max;
       if (v.axis === "x") {
-        v.mesh.position.set(v.pos, 0.02, v.lane);
+        v.mesh.position.set(v.pos, 0.025, v.lane);
         v.mesh.rotation.y = v.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
       } else {
-        v.mesh.position.set(v.lane, 0.02, v.pos);
+        v.mesh.position.set(v.lane, 0.025, v.pos);
         v.mesh.rotation.y = v.dir > 0 ? 0 : Math.PI;
       }
       if (v.mesh.userData.sirenRed) {
@@ -719,7 +1073,7 @@ export class SyndicateWorkbench {
       const dz = tz - a.mesh.position.z;
       const d = Math.hypot(dx, dz);
       if (d > 0.04) {
-        const step = Math.min(d, 2.5 * dt);
+        const step = Math.min(d, 2.7 * dt);
         a.mesh.position.x += (dx / d) * step;
         a.mesh.position.z += (dz / d) * step;
         a.mesh.rotation.y = Math.atan2(dx, dz);
@@ -740,8 +1094,8 @@ export class SyndicateWorkbench {
 
     for (const c of this.civilians) {
       c.pos += c.speed * c.dir * dt;
-      if (c.pos > 24.0) c.dir = -1;
-      if (c.pos < -24.0) c.dir = 1;
+      if (c.pos > c.max) c.dir = -1;
+      if (c.pos < c.min) c.dir = 1;
       const swing = Math.sin(t * 9) * 0.42;
       if (c.mesh.userData.legL) c.mesh.userData.legL.rotation.x = swing;
       if (c.mesh.userData.legR) c.mesh.userData.legR.rotation.x = -swing;
