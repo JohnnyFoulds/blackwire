@@ -1,0 +1,9 @@
+{
+  "about": "Drop Suno-generated cyberpunk instrumental MP3s into web/audio/ using the filenames below (prompts in docs/SUNO_AUDIO_BRIEF.md). Until MP3s are added, BLACKWIRE plays its live Web Audio analog noir synth & rain engine automatically.",
+  "tracks": [
+    { "file": "audio/neon-rain.mp3", "title": "Neon Rain", "state": "calm" },
+    { "file": "audio/signal-wire.mp3", "title": "Signal & Wire", "state": "intrigue" },
+    { "file": "audio/hostile-takeover.mp3", "title": "Hostile Takeover", "state": "war" },
+    { "file": "audio/orbital-ascent.mp3", "title": "Orbital Ascent", "state": "orbital" }
+  ]
+}

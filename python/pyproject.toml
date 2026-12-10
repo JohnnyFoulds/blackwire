@@ -1,0 +1,10 @@
+[project]
+name = "blackwire"
+version = "0.1.0"
+description = "BLACKWIRE — Neo-noir cyberpunk megacity strategy engine"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
