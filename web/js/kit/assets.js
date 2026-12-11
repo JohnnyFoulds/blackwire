@@ -872,6 +872,133 @@ export function createAssetKit(tex) {
     return shadowify(g);
   }
 
+  /** Sleek Closed-Loop Elevated Mag-Lev Circuit with smooth rounded corners & Tron Y-pylons! */
+  function buildMonorailLoop({ minX = -39.4, maxX = 39.4, minZ = -39.4, maxZ = 18.35, radius = 4.2, yH = 3.35, stationX = 5.0 } = {}) {
+    const g = new THREE.Group();
+    const pts = [];
+    const arcSegs = 8;
+    const addCornerArc = (cx, cz, startAng, endAng) => {
+      for (let i = 0; i <= arcSegs; i++) {
+        const a = startAng + ((endAng - startAng) * i) / arcSegs;
+        pts.push(new THREE.Vector3(cx + Math.cos(a) * radius, yH, cz + Math.sin(a) * radius));
+      }
+    };
+    // Clockwise closed loop: South (+Z, heading +X) -> East (+X, heading -Z) -> North (-Z, heading -X) -> West (-X, heading +Z)
+    addCornerArc(maxX - radius, maxZ - radius, Math.PI * 0.5, 0);              // SE corner
+    addCornerArc(maxX - radius, minZ + radius, 0, -Math.PI * 0.5);            // NE corner
+    addCornerArc(minX + radius, minZ + radius, -Math.PI * 0.5, -Math.PI);     // NW corner
+    addCornerArc(minX + radius, maxZ - radius, Math.PI, Math.PI * 0.5);       // SW corner
+
+    const curve = new THREE.CatmullRomCurve3(pts, true, "centripetal", 0.15);
+    const totalLen = curve.getLength();
+    const samples = Math.round(totalLen / 1.45);
+    const up = new THREE.Vector3(0, 1, 0);
+
+    // Continuous segmented dark-obsidian track beam + glowing cyan top & bottom levitation rails
+    for (let i = 0; i < samples; i++) {
+      const u0 = i / samples;
+      const u1 = ((i + 1) % samples) / samples;
+      const p0 = curve.getPointAt(u0);
+      const p1 = curve.getPointAt(u1);
+      const mid = new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5);
+      const segLen = p0.distanceTo(p1) + 0.08;
+      const yaw = Math.atan2(p1.x - p0.x, p1.z - p0.z);
+
+      const segGroup = new THREE.Group();
+      segGroup.position.copy(mid);
+      segGroup.rotation.y = yaw;
+
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.28, segLen), matObsidian);
+      const guide = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, segLen), matNeonCyan);
+      guide.position.y = 0.16;
+      guide.userData.noShadow = true;
+      const under = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.05, segLen), matNeonCyan);
+      under.position.y = -0.15;
+      under.userData.noShadow = true;
+      segGroup.add(beam, guide, under);
+      g.add(segGroup);
+    }
+
+    // Tron: Uprising angled Y-shaped skyway pylons spaced evenly around the full closed circuit!
+    const pylonCount = Math.floor(totalLen / 7.8);
+    for (let i = 0; i < pylonCount; i++) {
+      const u = i / pylonCount;
+      const p = curve.getPointAt(u);
+      const tan = curve.getTangentAt(u);
+      // Skip pylons inside the station platform or directly inside the sunken canal water channel
+      if (Math.abs(p.z - maxZ) < 1.2 && Math.abs(p.x - stationX) < 3.6) continue;
+      if (Math.abs(p.z - maxZ) < 1.2 && p.x > 21.4 && p.x < 28.6) continue;
+
+      const pg = new THREE.Group();
+      pg.position.set(p.x, 0, p.z);
+      pg.rotation.y = Math.atan2(tan.x, tan.z);
+
+      const stem = new THREE.Mesh(new THREE.BoxGeometry(0.32, yH * 0.56, 0.28), matDarkSteel);
+      stem.position.y = yH * 0.28;
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.16, 0.64), matObsidian);
+      foot.position.y = 0.08;
+      const footGlow = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.05, 0.68), matNeonCyan);
+      footGlow.position.y = 0.17;
+      footGlow.userData.noShadow = true;
+      for (const sz of [-1, 1]) {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.26, 1.82, 0.20), matDarkSteel);
+        arm.position.set(0, yH * 0.74, sz * 0.40);
+        arm.rotation.x = sz * 0.42;
+        pg.add(arm);
+      }
+      pg.add(stem, foot, footGlow);
+      g.add(pg);
+    }
+
+    // Find exact curve parameter u nearest the Midtown Commuter Station so train pauses smoothly there!
+    let stationU = 0;
+    let bestD = 999;
+    for (let i = 0; i < 400; i++) {
+      const u = i / 400;
+      const pt = curve.getPointAt(u);
+      const d = Math.hypot(pt.x - stationX, pt.z - maxZ);
+      if (d < bestD) { bestD = d; stationU = u; }
+    }
+
+    return { group: shadowify(g), curve, totalLen, stationU, up };
+  }
+
+  /** Single Articulated Mag-Lev Bullet Car ("lead" | "mid" | "tail") aligned along +Z for curve tangent tracking! */
+  function buildMonorailCar(role = "mid") {
+    const g = new THREE.Group();
+    const matShell = new THREE.MeshStandardMaterial({ color: 0x263144, roughness: 0.24, metalness: 0.85 });
+    const matTrim = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.22, metalness: 0.88 });
+    const car = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.54, 1.90), matShell);
+    car.position.set(0, 0.40, 0);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.81, 0.20, 1.66), matCoolWin);
+    win.position.set(0, 0.46, 0);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.08, 1.74), matTrim);
+    roof.position.set(0, 0.70, 0);
+    const magGlow = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.06, 1.84), matNeonCyan);
+    magGlow.position.set(0, 0.14, 0);
+    magGlow.userData.noShadow = true;
+    g.add(car, win, roof, magGlow);
+
+    if (role === "lead") {
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.36, 0.58), matShell);
+      nose.position.set(0, 0.32, 1.12);
+      nose.rotation.x = 0.35;
+      const headGlow = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.10), matNeonCyan);
+      headGlow.position.set(0, 0.26, 1.38);
+      headGlow.userData.noShadow = true;
+      g.add(nose, headGlow);
+    } else if (role === "tail") {
+      const tailNose = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.34, 0.42), matShell);
+      tailNose.position.set(0, 0.34, -1.04);
+      tailNose.rotation.x = -0.28;
+      const tailGlow = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.10), matNeonMagenta);
+      tailGlow.position.set(0, 0.34, -1.24);
+      tailGlow.userData.noShadow = true;
+      g.add(tailNose, tailGlow);
+    }
+    return shadowify(g);
+  }
+
   function buildMonorailTrain() {
     // Sleek Futuristic Mag-Lev Bullet Train with glowing cyan levitation rail & aerodynamic nose/tail!
     const g = new THREE.Group();
@@ -2686,6 +2813,8 @@ export function createAssetKit(tex) {
     buildFloodlightPylon,
     buildSkybridge,
     buildMonorailTrack,
+    buildMonorailLoop,
+    buildMonorailCar,
     buildMonorailTrain,
     buildMonorailStation,
     buildPipeTrench,

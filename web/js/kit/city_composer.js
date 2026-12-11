@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { createSyndicateTextures } from "./textures.js?v=10";
-import { createAssetKit } from "./assets.js?v=10";
+import { createSyndicateTextures } from "./textures.js?v=15";
+import { createAssetKit } from "./assets.js?v=15";
 
 /**
  * Large 8x8 Non-Grid Cyberpunk Metropolis Composer & 36-Piece Asset Kit Gallery (v5).
@@ -32,7 +32,7 @@ const MOODS = {
   neon: {
     bg: 0x050812,
     fog: 0x060a16,
-    fogDensity: 0.0040,
+    fogDensity: 0.0027,
     hemiSky: 0x7dd3fc,
     hemiGround: 0x10182b,
     hemiInt: 1.05,
@@ -106,14 +106,14 @@ export class SyndicateWorkbench {
 
     this.frustum = CAMERA_PRESETS.city.frustum;
     this.minFrustum = 5.5;
-    this.maxFrustum = 58.0;
+    this.maxFrustum = 64.0;
     this.camera = new THREE.OrthographicCamera(
       (-this.frustum * this.aspect) / 2,
       (this.frustum * this.aspect) / 2,
       this.frustum / 2,
       -this.frustum / 2,
-      -180,
-      320
+      -240,
+      460
     );
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -198,7 +198,17 @@ export class SyndicateWorkbench {
     this.titleOrbit = false;
     this.gameSnapshot = null;
     this.monorailTrain = null;
+    this.monorailCurve = null;
+    this.monorailLen = 1;
+    this.monorailStationU = 0;
+    this.monorailCars = [];
+    this.monorailU = 0.0;
+    this.monorailSpeed = 7.4;
+    this.monorailDwell = 0;
+    this.monorailStationCooldown = 0;
     this.monorailPos = -32.0;
+    this.outerTurbines = [];
+    this.oceanMat = null;
     this.spinners = [];
     this.agents = [];
     this.agentDest = new THREE.Vector3(-2.8, 0, 2.8);
@@ -380,6 +390,13 @@ export class SyndicateWorkbench {
     this.blockHitBoxes = [];
     this.heatRoadblocks = [];
     this.monorailTrain = null;
+    this.monorailCurve = null;
+    this.monorailCars = [];
+    this.monorailU = 0.0;
+    this.monorailDwell = 0;
+    this.monorailStationCooldown = 0;
+    this.outerTurbines = [];
+    this.oceanMat = null;
     this.spinners = [];
     this.agents = [];
     this.civilians = [];
@@ -797,19 +814,8 @@ export class SyndicateWorkbench {
       }
     }
 
-    // 7. DISTANT ATMOSPHERIC PERIMETER SKYLINE RIM (Kills the "floating square board" look!)
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0x161b29, roughness: 0.75, metalness: 0.35 });
-    for (let i = 0; i < 28; i++) {
-      const side = i % 2 === 0 ? -1 : 1;
-      const along = -44 + (i * 3.4) % 88;
-      const bw = 4.5 + rng() * 5.0;
-      const bh = 5.0 + rng() * 14.0;
-      const bd = 4.5 + rng() * 4.5;
-      const sil = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), rimMat);
-      if (i < 14) sil.position.set(along, bh / 2 - 1.5, -50 - rng() * 6);
-      else sil.position.set(-50 - rng() * 6, bh / 2 - 1.5, along * side);
-      this.root.add(sil);
-    }
+    // 7. SURROUNDING 360-DEGREE OUTER WORLD BIOMES (Ocean Bay, Obsidian Mountains, Pine Forest, Cyber-Farms & Desert Junkyards!)
+    this._buildOuterBiomes(rng);
 
     // 8. CITY INFRASTRUCTURE: Stepped-Stairs Skybridge, Checkpoint Gate, Roadblock, Traffic Signals & Monorail!
     const bridge = this.kit.buildSkybridge(4.2, 1.8, true);
@@ -887,16 +893,34 @@ export class SyndicateWorkbench {
       this.root.add(sig);
     }
 
-    // Elevated Monorail Corridor + Commuter Station along z = +18.35 crossing high over the canal!
-    const monoTrack = this.kit.buildMonorailTrack(80);
-    monoTrack.position.set(0, 0, 18.35);
-    this.root.add(monoTrack);
+    // TRUE CLOSED-LOOP ELEVATED MAG-LEV CIRCUIT (Never falls off — smooth rounded corners + articulated 3-car bullet train!)
+    const loopInfo = this.kit.buildMonorailLoop({
+      minX: -39.4,
+      maxX: 39.4,
+      minZ: -39.4,
+      maxZ: 18.35,
+      radius: 4.2,
+      yH: 3.35,
+      stationX: 5.0,
+    });
+    this.root.add(loopInfo.group);
+    this.monorailCurve = loopInfo.curve;
+    this.monorailLen = loopInfo.totalLen;
+    this.monorailStationU = loopInfo.stationU;
+    this.monorailU = (loopInfo.stationU - 0.10 + 1.0) % 1.0;
+
     const station = this.kit.buildMonorailStation();
     station.position.set(5.0, 0, 18.35);
     this.root.add(station);
-    this.monorailTrain = this.kit.buildMonorailTrain();
-    this.monorailTrain.position.set(-28, 3.50, 18.35);
-    this.root.add(this.monorailTrain);
+
+    this.monorailCars = [
+      this.kit.buildMonorailCar("lead"),
+      this.kit.buildMonorailCar("mid"),
+      this.kit.buildMonorailCar("tail"),
+    ];
+    for (const car of this.monorailCars) {
+      this.root.add(car);
+    }
 
     // 9. INTENTIONAL, MEANINGFUL SKY-LIFE (Quiet Opening -> Escalates with Security, Heat & City Evolution!)
     // Patrol drones are NOT random ambient noise: they are spawned dynamically in syncGameState()
@@ -1031,6 +1055,268 @@ export class SyndicateWorkbench {
     if (this.onHudUpdate) {
       this.onHudUpdate({ mode: "city", preset: this.activePreset, label: preset.label, seed, mood: this.mood });
     }
+  }
+
+  /**
+   * 360-DEGREE SURROUNDING OUTER BIOMES (Kills the floating-island void!)
+   *  - EAST (+X): Deep Cyberpunk Harbor Ocean Bay, seawall light-buoys, moored dark tankers & offshore wind turbines
+   *  - NORTH (-Z): Jagged Obsidian Mountain Range with aviation beacons behind Corpo Downtown
+   *  - WEST (-X): Nocturnal Evergreen Pine Forest + Agritech Cyber-Farmland, Glowing Hydroponic Greenhouses & Windmills
+   *  - SOUTH (+Z): Arid Badlands Desert Mesas, Scrap-Metal Junkyards & Solar Array Flats
+   */
+  _buildOuterBiomes(rng) {
+    const outer = new THREE.Group();
+
+    // 1. EAST: DEEP CYBERPUNK HARBOR OCEAN BAY (x = +42 .. +145, z = -140 .. +140)
+    const oTex = this.tex.canalWater.clone();
+    oTex.repeat.set(16, 36);
+    oTex.needsUpdate = true;
+    this.oceanMat = new THREE.MeshStandardMaterial({
+      map: oTex,
+      color: 0x0c243a,
+      emissive: 0x041526,
+      emissiveIntensity: 0.55,
+      roughness: 0.16,
+      metalness: 0.55,
+    });
+    const ocean = new THREE.Mesh(new THREE.PlaneGeometry(108, 280), this.oceanMat);
+    ocean.rotation.x = -Math.PI / 2;
+    ocean.position.set(96, -0.58, 0);
+    outer.add(ocean);
+
+    // Coastal seawall edge bumper along x = +42.1 + glowing harbor buoys!
+    const seawall = new THREE.Mesh(
+      new THREE.BoxGeometry(0.6, 0.75, 86),
+      new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.75 })
+    );
+    seawall.position.set(42.2, -0.22, 0);
+    const seaLight = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 84), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    seaLight.position.set(42.5, 0.18, 0);
+    outer.add(seawall, seaLight);
+
+    const buoyMatR = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+    const buoyMatC = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    for (const [bx, bz, c] of [[50, -32, 0], [54, -12, 1], [52, 12, 0], [58, 34, 1], [68, -22, 1], [72, 22, 0]]) {
+      const bBody = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.5, 8), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+      bBody.position.set(bx, -0.36, bz);
+      const bLamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), c ? buoyMatC : buoyMatR);
+      bLamp.position.set(bx, 0.12, bz);
+      outer.add(bBody, bLamp);
+    }
+
+    // Two moored dark cargo tankers + offshore industrial rig platform in the harbor!
+    for (const [tx, tz, rot] of [[62, -4, 0.12], [76, 40, -0.25]]) {
+      const ship = new THREE.Group();
+      ship.position.set(tx, -0.45, tz);
+      ship.rotation.y = rot;
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.4, 15.0), new THREE.MeshStandardMaterial({ color: 0x1b2434, roughness: 0.65, metalness: 0.45 }));
+      hull.position.y = 0.5;
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.4, 2.6), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55 }));
+      bridge.position.set(0, 2.2, -5.0);
+      const bWin = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.45, 0.2), new THREE.MeshBasicMaterial({ color: 0xfde68a }));
+      bWin.position.set(0, 2.8, -3.65);
+      ship.add(hull, bridge, bWin);
+      const cCols = [0x9f1239, 0x0e7490, 0xb45309, 0x334155];
+      for (let k = 0; k < 4; k++) {
+        const box = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 2.2), new THREE.MeshStandardMaterial({ color: cCols[k % cCols.length], roughness: 0.7 }));
+        box.position.set(0, 1.65, -1.6 + k * 2.5);
+        ship.add(box);
+      }
+      outer.add(ship);
+    }
+
+    // Helper: sleek white-slate wind turbine with spinning rotor blades!
+    const makeWindTurbine = (x, z, baseY = 0) => {
+      const tg = new THREE.Group();
+      tg.position.set(x, baseY, z);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.28, 8.6, 8), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.45, metalness: 0.5 }));
+      mast.position.y = 4.3;
+      const hub = new THREE.Group();
+      hub.position.set(0, 8.5, 0.28);
+      const rotorMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.45 });
+      for (let b = 0; b < 3; b++) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.9, 0.06), rotorMat);
+        blade.position.y = 1.45;
+        const arm = new THREE.Group();
+        arm.rotation.z = (b * Math.PI * 2) / 3;
+        arm.add(blade);
+        hub.add(arm);
+      }
+      const tipLight = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 6), buoyMatR);
+      tipLight.position.set(0, 8.85, 0);
+      tg.add(mast, hub, tipLight);
+      this.outerTurbines.push(hub);
+      return tg;
+    };
+    outer.add(makeWindTurbine(58, -42, -0.55));
+    outer.add(makeWindTurbine(70, -56, -0.55));
+    outer.add(makeWindTurbine(82, -32, -0.55));
+
+    // 2. NORTH: OBSIDIAN CYBERPUNK MOUNTAIN RANGE (z = -42 .. -135, x = -130 .. +42)
+    const mGround = new THREE.Mesh(
+      new THREE.PlaneGeometry(180, 96),
+      new THREE.MeshStandardMaterial({ color: 0x101724, roughness: 0.94, metalness: 0.08 })
+    );
+    mGround.rotation.x = -Math.PI / 2;
+    mGround.position.set(-46, -0.42, -90);
+    outer.add(mGround);
+
+    const rockMat1 = new THREE.MeshStandardMaterial({ color: 0x1a2436, roughness: 0.88, metalness: 0.16, flatShading: true });
+    const rockMat2 = new THREE.MeshStandardMaterial({ color: 0x141d2c, roughness: 0.92, metalness: 0.12, flatShading: true });
+    const peaks = [
+      [-86, -64, 24, 22], [-64, -58, 17, 16], [-44, -66, 26, 20], [-22, -59, 18, 15],
+      [-4, -72, 30, 24], [18, -60, 19, 16], [34, -74, 22, 18],
+      [-74, -92, 34, 28], [-32, -96, 38, 30], [8, -98, 32, 26],
+      [-108, -54, 22, 19], [-98, -82, 28, 24],
+    ];
+    peaks.forEach(([mx, mz, mh, mr], idx) => {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(mr, mh, 6), idx % 2 === 0 ? rockMat1 : rockMat2);
+      cone.position.set(mx, mh / 2 - 0.5, mz);
+      cone.rotation.y = idx * 0.7;
+      outer.add(cone);
+      if (mh >= 24) {
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 6), buoyMatR);
+        beacon.position.set(mx, mh - 0.3, mz);
+        outer.add(beacon);
+      }
+    });
+
+    // 3. WEST: NOCTURNAL PINE FOREST & AGRITECH CYBER-FARMLAND (x = -42 .. -135, z = -42 .. +44)
+    const westForestFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(96, 56),
+      new THREE.MeshStandardMaterial({ color: 0x112420, roughness: 0.96 })
+    );
+    westForestFloor.rotation.x = -Math.PI / 2;
+    westForestFloor.position.set(-90, -0.40, -14);
+    outer.add(westForestFloor);
+
+    const pineTrunkMat = new THREE.MeshStandardMaterial({ color: 0x26211f, roughness: 0.9 });
+    const pineLeafMats = [
+      new THREE.MeshStandardMaterial({ color: 0x123e36, roughness: 0.9, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: 0x0f322f, roughness: 0.9, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: 0x17483b, roughness: 0.9, flatShading: true }),
+    ];
+    for (let i = 0; i < 65; i++) {
+      const tx = -46 - rng() * 58;
+      const tz = -39 + rng() * 51;
+      const sc = 0.8 + rng() * 0.95;
+      const tr = new THREE.Group();
+      tr.position.set(tx, -0.40, tz);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * sc, 0.22 * sc, 1.2 * sc, 5), pineTrunkMat);
+      trunk.position.y = 0.6 * sc;
+      const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.05 * sc, 2.4 * sc, 6), pineLeafMats[i % 3]);
+      c1.position.y = 1.9 * sc;
+      const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.75 * sc, 1.8 * sc, 6), pineLeafMats[(i + 1) % 3]);
+      c2.position.y = 3.0 * sc;
+      tr.add(trunk, c1, c2);
+      outer.add(tr);
+    }
+
+    // Southwest-West Cyber-Farmland & Glowing Hydroponic Greenhouses (x = -42 .. -128, z = +14 .. +44)
+    const farmFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(92, 34),
+      new THREE.MeshStandardMaterial({ color: 0x1b241d, roughness: 0.95 })
+    );
+    farmFloor.rotation.x = -Math.PI / 2;
+    farmFloor.position.set(-88, -0.40, 31);
+    outer.add(farmFloor);
+
+    // Tilled dark crop strips + glowing magenta/cyan hydroponic greenhouses + grain silos + wind turbines!
+    const fieldMat1 = new THREE.MeshStandardMaterial({ color: 0x1e3326, roughness: 0.95 });
+    const fieldMat2 = new THREE.MeshStandardMaterial({ color: 0x263120, roughness: 0.95 });
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 4; col++) {
+        const fx = -52 - col * 14.5;
+        const fz = 18 + row * 7.2;
+        const patch = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.08, 5.4), (row + col) % 2 === 0 ? fieldMat1 : fieldMat2);
+        patch.position.set(fx, -0.36, fz);
+        outer.add(patch);
+      }
+    }
+    const ghGlassMat = new THREE.MeshStandardMaterial({
+      color: 0xc084fc,
+      emissive: 0x7e22ce,
+      emissiveIntensity: 0.65,
+      roughness: 0.25,
+      transparent: true,
+      opacity: 0.78,
+    });
+    const ghGlassCyan = new THREE.MeshStandardMaterial({
+      color: 0x67e8f9,
+      emissive: 0x0e7490,
+      emissiveIntensity: 0.55,
+      roughness: 0.25,
+      transparent: true,
+      opacity: 0.78,
+    });
+    for (let g = 0; g < 4; g++) {
+      const gx = -52 - (g % 2) * 14.5;
+      const gz = 18 + Math.floor(g / 2) * 14.4;
+      const dome = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.55, 9.6, 10, 1, false, 0, Math.PI), g % 2 === 0 ? ghGlassMat : ghGlassCyan);
+      dome.rotation.z = Math.PI / 2;
+      dome.position.set(gx, -0.32, gz);
+      outer.add(dome);
+    }
+    outer.add(makeWindTurbine(-68, 16, -0.4));
+    outer.add(makeWindTurbine(-84, 28, -0.4));
+    outer.add(makeWindTurbine(-96, 12, -0.4));
+
+    // 4. SOUTH: ARID DESERT BADLANDS, SCRAP JUNKYARDS & SOLAR ARRAY FLATS (z = +42 .. +135, x = -130 .. +42)
+    const desertFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(176, 94),
+      new THREE.MeshStandardMaterial({ color: 0x26211e, roughness: 0.96, metalness: 0.04 })
+    );
+    desertFloor.rotation.x = -Math.PI / 2;
+    desertFloor.position.set(-46, -0.42, 89);
+    outer.add(desertFloor);
+
+    // Stepped Desert Mesas
+    const mesaMat = new THREE.MeshStandardMaterial({ color: 0x352c26, roughness: 0.92, flatShading: true });
+    for (const [mx, mz, mr, mh] of [[-78, 86, 14, 7.5], [-26, 98, 18, 9.0], [18, 92, 15, 7.0], [-104, 68, 13, 6.5]]) {
+      const m1 = new THREE.Mesh(new THREE.CylinderGeometry(mr * 0.65, mr, mh, 7), mesaMat);
+      m1.position.set(mx, mh / 2 - 0.45, mz);
+      outer.add(m1);
+    }
+
+    // Cyber-Junkyard District (x = -24 .. +34, z = +47 .. +72): stacked crushed containers, scrap mounds & amber poles!
+    const scrapMats = [
+      new THREE.MeshStandardMaterial({ color: 0x4b3832, roughness: 0.86, metalness: 0.45 }),
+      new THREE.MeshStandardMaterial({ color: 0x363e4a, roughness: 0.82, metalness: 0.55 }),
+      new THREE.MeshStandardMaterial({ color: 0x6b3a2e, roughness: 0.88, metalness: 0.40 }),
+    ];
+    for (let j = 0; j < 26; j++) {
+      const jx = -22 + rng() * 54;
+      const jz = 47 + rng() * 24;
+      const jw = 1.6 + rng() * 2.8;
+      const jh = 0.8 + rng() * 2.2;
+      const jd = 1.4 + rng() * 2.4;
+      const pile = new THREE.Mesh(new THREE.BoxGeometry(jw, jh, jd), scrapMats[j % scrapMats.length]);
+      pile.position.set(jx, jh / 2 - 0.40, jz);
+      pile.rotation.y = rng() * Math.PI;
+      pile.rotation.z = (rng() - 0.5) * 0.22;
+      outer.add(pile);
+    }
+    const amberGlow = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+    for (const [lx, lz] of [[-12, 54], [6, 56], [24, 54]]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 4.6, 6), scrapMats[1]);
+      pole.position.set(lx, 1.9, lz);
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.16, 0.3), amberGlow);
+      lamp.position.set(lx, 4.2, lz);
+      outer.add(pole, lamp);
+    }
+
+    // Geometric Desert Solar Array Flats (x = -84 .. -34, z = +49 .. +76)
+    const solarMat = new THREE.MeshStandardMaterial({ color: 0x172554, emissive: 0x0c1b44, emissiveIntensity: 0.45, roughness: 0.22, metalness: 0.75 });
+    for (let sr = 0; sr < 4; sr++) {
+      for (let sc = 0; sc < 5; sc++) {
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.12, 3.2), solarMat);
+        panel.position.set(-40 - sc * 9.5, 0.65, 51 + sr * 6.4);
+        panel.rotation.x = 0.34;
+        outer.add(panel);
+      }
+    }
+
+    this.root.add(outer);
   }
 
   /** Attach live BLACKWIRE gameplay callbacks & render 3D territory markers on all 24 landmarks */
@@ -1784,9 +2070,16 @@ export class SyndicateWorkbench {
       sl.rotation.x = Math.cos(t * spd * 0.74 + ph) * 0.24;
     }
 
-    // Subtle canal water shimmer
+    // Subtle canal & outer ocean water shimmer + spinning outer agritech/offshore wind turbines!
     if (this.canalMat?.map) {
       this.canalMat.map.offset.y = (t * 0.04) % 1;
+    }
+    if (this.oceanMat?.map) {
+      this.oceanMat.map.offset.x = (t * 0.015) % 1;
+      this.oceanMat.map.offset.y = (t * 0.025) % 1;
+    }
+    for (const tb of this.outerTurbines) {
+      tb.rotation.z += dt * 1.15;
     }
 
     // Animated Block-Tied Security Drones (HQ, Fortified, NMPD Precinct — power down during EMP Blackouts!)
@@ -1852,7 +2145,36 @@ export class SyndicateWorkbench {
       posAttr.needsUpdate = true;
     }
 
-    if (this.monorailTrain) {
+    // Articulated 3-Car Closed-Loop Mag-Lev Bullet Train (smooth rounded corners + station boarding pause!)
+    if (this.monorailCurve && this.monorailCars.length > 0) {
+      this.monorailStationCooldown = Math.max(0, this.monorailStationCooldown - dt);
+      const distToStation = Math.min(
+        Math.abs(this.monorailU - this.monorailStationU),
+        1 - Math.abs(this.monorailU - this.monorailStationU)
+      );
+      if (this.monorailDwell > 0) {
+        this.monorailDwell -= dt;
+        this.monorailSpeed += (0 - this.monorailSpeed) * Math.min(1, dt * 8);
+      } else if (distToStation < 0.008 && this.monorailStationCooldown <= 0) {
+        this.monorailDwell = 2.4;
+        this.monorailStationCooldown = 14.0;
+      } else {
+        const approachFactor = distToStation < 0.04 && this.monorailStationCooldown <= 0 ? 0.38 : 1.0;
+        const targetSpd = 8.4 * approachFactor;
+        this.monorailSpeed += (targetSpd - this.monorailSpeed) * Math.min(1, dt * 3.8);
+      }
+
+      this.monorailU = (this.monorailU + (this.monorailSpeed * dt) / this.monorailLen) % 1.0;
+      const carGapU = 2.08 / this.monorailLen;
+      for (let ci = 0; ci < this.monorailCars.length; ci++) {
+        const u = (this.monorailU - ci * carGapU + 1.0) % 1.0;
+        const pt = this.monorailCurve.getPointAt(u);
+        const tan = this.monorailCurve.getTangentAt(u);
+        const car = this.monorailCars[ci];
+        car.position.set(pt.x, pt.y + 0.14, pt.z);
+        car.rotation.y = Math.atan2(tan.x, tan.z);
+      }
+    } else if (this.monorailTrain) {
       this.monorailPos += dt * 5.2;
       if (this.monorailPos > 42) this.monorailPos = -42;
       this.monorailTrain.position.x = this.monorailPos;
