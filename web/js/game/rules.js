@@ -41,6 +41,103 @@ export const AUGMENTS = [
   { id: "gauss", name: "Gauss Carbine", cost: 65, stat: "combat", bonus: 3, desc: "+3 COMBAT · Cracks Megacorp HQs" },
 ];
 
+export const SCENARIOS = {
+  freeplay: {
+    id: "freeplay",
+    kind: "freeplay",
+    title: "New Meridian Sandbox",
+    subtitle: "Full 24-landmark campaign against Kinetix Corp & Iron Veil.",
+    goalShort: "60% CITY · OR 3/3 HQs",
+    credits: 135,
+    intel: 20,
+    heat: 0,
+    winPct: 60,
+    winHQs: 3,
+    goldTurns: 11,
+    goldMaxHeat: 55,
+  },
+  tutorial: {
+    id: "tutorial",
+    kind: "tutorial",
+    title: "Operation: First Wire",
+    subtitle: "Guided interactive training mission with step-by-step tactical hints & 3D beacons.",
+    goalShort: "CLAIM 5 BLOCKS · OR 1 HQ",
+    credits: 210,
+    intel: 32,
+    heat: 0,
+    winBlocks: 5,
+    winHQs: 1,
+    goldTurns: 6,
+    goldMaxHeat: 45,
+  },
+  blackout_protocol: {
+    id: "blackout_protocol",
+    kind: "challenge",
+    title: "Blackout Protocol",
+    badge: "STEALTH RAID",
+    subtitle: "Kinetix holds all 3 Megacorp HQs. Use EMP blackouts & seize 2 HQs before Heat spirals.",
+    goalShort: "2/3 HQs · KEEP HEAT < 55%",
+    goldRule: "GOLD: ≤ 7 Turns & Peak Heat < 45%",
+    credits: 165,
+    intel: 45,
+    heat: 5,
+    winHQs: 2,
+    maxHeatFail: 65,
+    goldTurns: 7,
+    goldMaxHeat: 45,
+    allHQsTo: "rival_a",
+  },
+  ghost_grid: {
+    id: "ghost_grid",
+    kind: "challenge",
+    title: "Ghost in the Grid",
+    badge: "ZERO CRACKDOWN",
+    subtitle: "Flip 45% of New Meridian (11 blocks) without EVER triggering an NMPD Crackdown (70% Heat = instant fail).",
+    goalShort: "45% CITY · HEAT < 70% HARD CAP",
+    goldRule: "GOLD: ≤ 8 Turns & Peak Heat ≤ 35%",
+    credits: 155,
+    intel: 28,
+    heat: 0,
+    winPct: 45,
+    maxHeatFail: 70,
+    goldTurns: 8,
+    goldMaxHeat: 35,
+  },
+  hostile_takeover: {
+    id: "hostile_takeover",
+    kind: "challenge",
+    title: "Corporate Hostile Takeover",
+    badge: "BLITZ ASSAULT",
+    subtitle: "Armed with a ₵260 warchest, decapitate all 3 Downtown Megacorp HQ Towers in record turns.",
+    goalShort: "SEIZE 3/3 MEGACORP HQs",
+    goldRule: "GOLD: ≤ 9 Turns & 0 Agents Downed",
+    credits: 260,
+    intel: 35,
+    heat: 10,
+    winHQs: 3,
+    goldTurns: 9,
+    goldMaxHeat: 75,
+    goldZeroDowned: true,
+  },
+  iron_rain: {
+    id: "iron_rain",
+    kind: "challenge",
+    title: "Iron Rain",
+    badge: "HARDCORE",
+    subtitle: "Start at 40% Police Heat with entrenched rivals closing in. Break their hegemony and take 55% of the city.",
+    goalShort: "55% CITY · SURVIVE RIVAL SIEGE",
+    goldRule: "GOLD: ≤ 11 Turns & 0 Agents Downed",
+    credits: 185,
+    intel: 30,
+    heat: 40,
+    winPct: 55,
+    goldTurns: 11,
+    goldMaxHeat: 85,
+    goldZeroDowned: true,
+    entrenchedRivals: true,
+  },
+};
+
 /**
  * 24 Canonical Playable Landmarks mapped to exact (col, row) and world (x, z) coordinates
  * in our 8x8 New Meridian 3D Metropolis (coords = [-35, -25, -15, -5, +5, +15, +25, +35]).
@@ -80,19 +177,29 @@ export const LANDMARK_SPECS = [
 ];
 
 export class BlackwireGame {
-  constructor(seed = 2077) {
+  constructor(seed = 2077, scenarioId = "freeplay") {
+    this.scenarioId = SCENARIOS[scenarioId] ? scenarioId : "freeplay";
+    this.scenario = SCENARIOS[this.scenarioId];
     this.seed = seed;
     this.rng = mulberry32(seed);
     this.turn = 1;
     this.opsLeft = 2;
     this.maxOps = 2;
     this.augsThisTurn = 0;
-    this.credits = 135;
-    this.intel = 20;
-    this.heat = 0; // 0..100
-    this.outcome = null; // null | { status: "victory"|"defeat", reason, turn }
+    this.credits = this.scenario.credits ?? 135;
+    this.intel = this.scenario.intel ?? 20;
+    this.heat = this.scenario.heat ?? 0; // 0..100
+    this.outcome = null; // null | { status: "victory"|"defeat", reason, turn, score, medal }
+    this.metrics = {
+      peakHeat: this.heat,
+      opsRun: 0,
+      opsSucceeded: 0,
+      blackoutsTriggered: 0,
+      augsInstalled: 0,
+      agentsDowned: 0,
+    };
     this.log = [
-      { turn: 1, tag: "SYS", text: "Safehouse online at Grand Concourse. Flip 60% of New Meridian or seize all 3 Megacorp HQs." },
+      { turn: 1, tag: "SYS", text: `${this.scenario.title}: ${this.scenario.goalShort}` },
     ];
 
     this.agents = [
@@ -102,20 +209,28 @@ export class BlackwireGame {
       { id: "nyx", name: "NYX", role: "Fixer", hp: 100, maxHp: 100, combat: 1, net: 2, persuade: 3, augments: [] },
     ];
 
-    this.blocks = LANDMARK_SPECS.map((s) => ({
-      ...s,
-      owner: s.initial,
-      baseSec: s.sec,
-      fortified: Boolean(s.fortified),
-      safehouse: Boolean(s.safehouse),
-      blackoutTurns: 0,
-      lockdownTurns: 0,
-      capturedTurn: 0,
-      recon: s.initial === "player",
-    }));
+    this.blocks = LANDMARK_SPECS.map((s) => {
+      let owner = s.initial;
+      if (this.scenario.allHQsTo && s.isHQ) owner = this.scenario.allHQsTo;
+      if (this.scenario.entrenchedRivals && owner === "neutral") {
+        if (s.id === "omnitech_block" || s.id === "midtown_garage") owner = "rival_a";
+        if (s.id === "canal_docks" || s.id === "power_west") owner = "rival_b";
+      }
+      return {
+        ...s,
+        owner,
+        baseSec: s.sec,
+        fortified: Boolean(s.fortified),
+        safehouse: Boolean(s.safehouse),
+        blackoutTurns: 0,
+        lockdownTurns: 0,
+        capturedTurn: 0,
+        recon: owner === "player",
+      };
+    });
 
     this.squadBlockId = "grand_concourse";
-    this.selectedBlockId = "neon_pulse";
+    this.selectedBlockId = this.scenarioId === "tutorial" ? "grand_concourse" : "neon_pulse";
     this.rivalIntents = {};
     this._computeRivalIntents();
   }
@@ -421,8 +536,11 @@ export class BlackwireGame {
     this.selectedBlockId = b.id;
 
     const roll = this.rng() * 100;
-    const success = roll <= op.odds;
+    const success = this.scenarioId === "tutorial" && this.turn <= 2 ? true : roll <= op.odds;
     this.heat = Math.max(0, Math.min(100, this.heat + op.heat));
+    this.metrics.opsRun += 1;
+    if (success) this.metrics.opsSucceeded += 1;
+    if (this.heat > this.metrics.peakHeat) this.metrics.peakHeat = this.heat;
 
     let summary = "";
     const affectedIds = [b.id];
@@ -439,6 +557,7 @@ export class BlackwireGame {
         this.credits += loot;
         summary = `Captured ${b.name} from ${prev}! (+₵${loot} loot, +₵${b.cr}/t)`;
       } else if (op.id === "blackout") {
+        this.metrics.blackoutsTriggered += 1;
         const nearby = this.getNeighbors(b.id, 26);
         b.blackoutTurns = 2;
         for (const n of nearby) {
@@ -482,11 +601,14 @@ export class BlackwireGame {
       const alive = this.agents.filter((a) => a.hp > 0);
       if (alive.length > 0) {
         const victim = alive[Math.floor(this.rng() * alive.length)];
+        const wasAlive = victim.hp > 0;
         victim.hp = Math.max(0, victim.hp - dmg);
+        if (wasAlive && victim.hp === 0) this.metrics.agentsDowned += 1;
         summary = `${op.label} at ${b.name} repelled! ${victim.name} took -${dmg} HP (security mapped for retry).`;
       } else {
         summary = `${op.label} at ${b.name} failed.`;
       }
+      if (this.heat > this.metrics.peakHeat) this.metrics.peakHeat = this.heat;
     }
 
     this._addLog(success ? "OP" : "WARN", summary);
@@ -511,6 +633,7 @@ export class BlackwireGame {
 
     this.credits -= price;
     this.augsThisTurn += 1;
+    this.metrics.augsInstalled += 1;
     agent.augments.push(augId);
     agent[aug.stat] += aug.bonus;
     agent.hp = Math.min(agent.maxHp, agent.hp + 20);
@@ -581,9 +704,9 @@ export class BlackwireGame {
       if (b.lockdownTurns > 0) b.lockdownTurns--;
     }
 
-    // 3. Rival Syndicate AI Turns (1 move per rival, plus a Megacorp Counter-Surge every 3rd turn!)
-    const rivalOrder = ["rival_a", "rival_b"];
-    if (this.turn >= 4 && this.turn % 3 === 0) {
+    // 3. Rival Syndicate AI Turns (calmer during Tutorial early turns; 1 move/rival + Counter-Surge every 3rd turn)
+    const rivalOrder = this.scenarioId === "tutorial" && this.turn <= 2 ? ["rival_a"] : ["rival_a", "rival_b"];
+    if (this.scenarioId !== "tutorial" && this.turn >= 4 && this.turn % 3 === 0) {
       const strong = ctrl.counts.rival_a >= ctrl.counts.rival_b ? "rival_a" : "rival_b";
       rivalOrder.push(strong);
     }
@@ -675,16 +798,67 @@ export class BlackwireGame {
     return { ok: true, turn: this.turn, income: { cr: ctrl.crIncome, intel: ctrl.intelIncome }, events };
   }
 
+  _computeMedalAndScore(ctrl) {
+    const sc = this.scenario || SCENARIOS.freeplay;
+    const turnScore = Math.max(100, (18 - this.turn) * 140);
+    const stealthBonus = Math.max(0, (100 - this.metrics.peakHeat) * 8);
+    const intactBonus = this.metrics.agentsDowned === 0 ? 350 : Math.max(0, 200 - this.metrics.agentsDowned * 100);
+    const econBonus = Math.min(400, Math.round(this.credits * 0.8));
+    const score = Math.round(turnScore + stealthBonus + intactBonus + econBonus + ctrl.playerHQs * 150);
+
+    const meetsGold =
+      this.turn <= (sc.goldTurns || 10) &&
+      this.metrics.peakHeat <= (sc.goldMaxHeat ?? 60) &&
+      (!sc.goldZeroDowned || this.metrics.agentsDowned === 0);
+    const meetsS = meetsGold && this.turn <= Math.max(4, (sc.goldTurns || 10) - 2) && this.metrics.agentsDowned === 0;
+    const meetsSilver = this.turn <= (sc.goldTurns || 10) + 3;
+    const medal = meetsS ? "S-RANK" : meetsGold ? "GOLD" : meetsSilver ? "SILVER" : "BRONZE";
+    return { score, medal };
+  }
+
   _checkOutcome() {
     if (this.outcome) return;
     const ctrl = this.getControlSummary();
-    if (ctrl.playerHQs >= ctrl.totalHQs) {
-      this.outcome = { status: "victory", reason: "MEGACORP DECAPITATION — All 3 Downtown HQ Towers fly the BLACKWIRE banner!", turn: this.turn };
+    const sc = this.scenario || SCENARIOS.freeplay;
+
+    // Scenario hard Heat-limit failure (e.g. Ghost in the Grid / Blackout Protocol)
+    if (sc.maxHeatFail && this.heat >= sc.maxHeatFail) {
+      this.outcome = {
+        status: "defeat",
+        reason: `COVER BLOWN — Police Heat hit ${this.heat}% (Mission limit: ${sc.maxHeatFail}%).`,
+        turn: this.turn,
+      };
+      this._addLog("LOSS", this.outcome.reason);
+      return;
+    }
+
+    if (sc.winHQs && ctrl.playerHQs >= sc.winHQs) {
+      const { score, medal } = this._computeMedalAndScore(ctrl);
+      this.outcome = {
+        status: "victory",
+        reason:
+          sc.id === "tutorial"
+            ? "TRAINING COMPLETE — You seized a Megacorp HQ and mastered BLACKWIRE!"
+            : `MEGACORP DECAPITATION — ${ctrl.playerHQs}/${sc.winHQs} HQ Towers fly the BLACKWIRE banner!`,
+        turn: this.turn,
+        score,
+        medal,
+      };
       this._addLog("WIN", this.outcome.reason);
       return;
     }
-    if (ctrl.pct >= 60) {
-      this.outcome = { status: "victory", reason: `CITY DOMINION — BLACKWIRE controls ${ctrl.pct}% of New Meridian!`, turn: this.turn };
+    if ((sc.winPct && ctrl.pct >= sc.winPct) || (sc.winBlocks && ctrl.counts.player >= sc.winBlocks)) {
+      const { score, medal } = this._computeMedalAndScore(ctrl);
+      this.outcome = {
+        status: "victory",
+        reason:
+          sc.id === "tutorial"
+            ? `DIRECTOR CERTIFIED — You expanded to ${ctrl.counts.player} blocks across New Meridian!`
+            : `CITY DOMINION — BLACKWIRE controls ${ctrl.pct}% of New Meridian!`,
+        turn: this.turn,
+        score,
+        medal,
+      };
       this._addLog("WIN", this.outcome.reason);
       return;
     }
@@ -715,6 +889,7 @@ export class BlackwireGame {
   serialize() {
     return {
       version: 2,
+      scenarioId: this.scenarioId,
       seed: this.seed,
       turn: this.turn,
       opsLeft: this.opsLeft,
@@ -723,6 +898,7 @@ export class BlackwireGame {
       intel: this.intel,
       heat: this.heat,
       outcome: this.outcome,
+      metrics: this.metrics,
       squadBlockId: this.squadBlockId,
       selectedBlockId: this.selectedBlockId,
       agents: this.agents,
@@ -742,7 +918,7 @@ export class BlackwireGame {
 
   static fromSave(data) {
     if (!data || data.version !== 2 || !Array.isArray(data.blocks)) return null;
-    const g = new BlackwireGame(data.seed || 2077);
+    const g = new BlackwireGame(data.seed || 2077, data.scenarioId || "freeplay");
     g.turn = data.turn || 1;
     g.opsLeft = typeof data.opsLeft === "number" ? data.opsLeft : 2;
     g.augsThisTurn = data.augsThisTurn || 0;
@@ -750,6 +926,7 @@ export class BlackwireGame {
     g.intel = typeof data.intel === "number" ? data.intel : 20;
     g.heat = typeof data.heat === "number" ? data.heat : 0;
     g.outcome = data.outcome || null;
+    if (data.metrics) g.metrics = { ...g.metrics, ...data.metrics };
     g.squadBlockId = data.squadBlockId || "grand_concourse";
     g.selectedBlockId = data.selectedBlockId || "neon_pulse";
     if (Array.isArray(data.agents) && data.agents.length === 4) g.agents = data.agents;
@@ -767,6 +944,8 @@ export class BlackwireGame {
   getSnapshot() {
     const ctrl = this.getControlSummary();
     return {
+      scenarioId: this.scenarioId,
+      scenario: this.scenario,
       seed: this.seed,
       turn: this.turn,
       opsLeft: this.opsLeft,
@@ -776,6 +955,7 @@ export class BlackwireGame {
       heat: this.heat,
       heatLevel: this.getHeatLevel(),
       control: ctrl,
+      metrics: { ...this.metrics },
       agents: this.agents,
       squadStats: this.getSquadStats(),
       squadBlockId: this.squadBlockId,

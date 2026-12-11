@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { createSyndicateTextures } from "./textures.js?v=8";
-import { createAssetKit } from "./assets.js?v=8";
+import { createSyndicateTextures } from "./textures.js?v=10";
+import { createAssetKit } from "./assets.js?v=10";
 
 /**
  * Large 8x8 Non-Grid Cyberpunk Metropolis Composer & 36-Piece Asset Kit Gallery (v5).
@@ -187,6 +187,8 @@ export class SyndicateWorkbench {
     this.onBlockSelect = null;
     this.onBlockHover = null;
     this.hoveredBlockId = null;
+    this.tutorialTargetId = null;
+    this.titleOrbit = false;
     this.gameSnapshot = null;
     this.monorailTrain = null;
     this.monorailPos = -32.0;
@@ -536,7 +538,13 @@ export class SyndicateWorkbench {
       }
     }
 
-    // 3. WATERFRONT BRIDGES, CARGO CRANES & FREIGHT BARGES
+    // 3. WATERFRONT BRIDGES, CARGO CRANES, FREIGHT BARGES & TRON SEAWALL LIGHT-RAILS!
+    const seawallRailMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    for (const sx of [21.15, 28.85]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, 84), seawallRailMat);
+      rail.position.set(sx, 0.05, 0);
+      this.root.add(rail);
+    }
     for (const bz of [-10, 20]) {
       const bridge = this.kit.buildCanalBridge(8.2, 3.2);
       bridge.position.set(25.0, 0.0, bz);
@@ -1044,6 +1052,9 @@ export class SyndicateWorkbench {
       m.userData.borderMat.color.setHex(col);
       m.userData.borderMat.opacity = b.owner === "neutral" ? 0.34 : 0.78;
       m.userData.beaconMat.color.setHex(col);
+      if (m.userData.skyBeamMat) {
+        m.userData.skyBeamMat.color.setHex(b.owner === "player" ? 0x22d3ee : b.owner === "rival_a" ? 0xf43f5e : 0xfacc15);
+      }
       m.userData.selMat.opacity = b.id === snap.selectedBlockId ? 0.90 : 0.0;
       m.userData.selMat.color.setHex(0xffffff);
       m.userData.warnMat.opacity = intentSet.has(b.id) ? 0.88 : 0.0;
@@ -1111,6 +1122,14 @@ export class SyndicateWorkbench {
     if (!b) return;
     this.target.set(b.x, 0.8, b.z);
     if (zoom) this._setFrustum(zoom);
+  }
+
+  setTutorialTarget(blockId) {
+    this.tutorialTargetId = blockId || null;
+  }
+
+  setTitleOrbit(enabled) {
+    this.titleOrbit = Boolean(enabled);
   }
 
   /**
@@ -1713,6 +1732,22 @@ export class SyndicateWorkbench {
       } else {
         c.mesh.position.set(c.fixed, 0, c.pos);
         c.mesh.rotation.y = c.dir > 0 ? 0 : Math.PI;
+      }
+    }
+
+    // Cinematic Title Screen skyline glide + Guided Tutorial pulsing target beacon
+    if (this.titleOrbit && this.mode === "city") {
+      this.target.x = -6.0 + Math.sin(t * 0.18) * 14.0;
+      this.target.z = -4.0 + Math.cos(t * 0.14) * 11.0;
+    }
+    for (const [bId, m] of this.territoryMarkers.entries()) {
+      if (m.userData.tutMat) {
+        if (this.tutorialTargetId && bId === this.tutorialTargetId) {
+          m.userData.tutMat.opacity = 0.24 + Math.sin(t * 5.2) * 0.14;
+          m.userData.tutBeam.rotation.y = t * 1.4;
+        } else {
+          m.userData.tutMat.opacity = 0.0;
+        }
       }
     }
 

@@ -29,9 +29,11 @@ make test
 
 ## How to Play (`index.html`)
 
-- **Goal:** Start from 1 Midtown safehouse with your **4-Agent Squad** (`VEX`, `KIRA`, `ROOK`, `NYX`).
-  - **Win:** Control **60% of New Meridian** (15/24 landmarks) **OR** seize all **3 Gold-Crowned Megacorp HQ Towers** in Corpo Downtown.
-  - **Lose:** Rival syndicates (**Kinetix Corp** or **Iron Veil**) reach city hegemony (11+ blocks), you lose your last controlled block, or your entire squad flatlines without funds to revive.
+- **Modes (`MENU` / Title Command Deck):**
+  - **Tutorial — `Operation: First Wire`:** Interactive 7-step guided mission with live tactical advisor hints, pulsing 3D gold target beacons, and HUD highlights.
+  - **Free Play — `New Meridian Sandbox`:** Full 24-landmark campaign (win via **60% City Control** or all **3 Megacorp HQs**).
+  - **Missions & Challenges:** 4 replayable tactical scenarios (`Blackout Protocol`, `Ghost in the Grid`, `Corporate Hostile Takeover`, `Iron Rain`) tracking persistent **Best Turns**, **Lowest Peak Heat**, **Score**, and **S-Rank / Gold / Silver / Bronze Medals**.
+- **Pro Audio Mix (`MIX`):** 9-song non-repeating Suno `v6` adaptive soundtrack with 5.5s rain breathers, 4-bus WebAudio mastering (`VO 88% > SFX 64% > Music 22% > Rain 9%`), and automatic sidechain ducking.
 - **Turn Loop:**
   1. Click any glowing 3D landmark on the map (or press `NEXT ▸` in the Target Card).
   2. Run **2 Operations per Turn** — each op displays exact Credits/Intel cost, honest Success %, Heat impact, and the **3D Tactical Unit** it will dispatch across the city.

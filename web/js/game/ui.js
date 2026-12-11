@@ -1,10 +1,11 @@
-import { SyndicateWorkbench } from "../kit/city_composer.js?v=9";
-import { BlackwireGame, AUGMENTS, FACTIONS } from "./rules.js?v=9";
-import { sfx } from "./sfx_v2.js?v=9";
+import { SyndicateWorkbench } from "../kit/city_composer.js?v=10";
+import { BlackwireGame, AUGMENTS, FACTIONS, SCENARIOS } from "./rules.js?v=10";
+import { sfx } from "./sfx_v2.js?v=10";
 
 const SAVE_KEY = "blackwire_v2_save";
+const RECORDS_KEY = "blackwire_records_v1";
 
-function loadInitialGame() {
+function loadSavedGame() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
@@ -14,15 +15,105 @@ function loadInitialGame() {
   } catch {
     // Ignore corrupted storage
   }
-  return new BlackwireGame(2077);
+  return null;
 }
 
-let game = loadInitialGame();
+function loadRecords() {
+  try {
+    const raw = localStorage.getItem(RECORDS_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // Ignore storage errors
+  }
+  return {};
+}
+
+function saveRecord(scenarioId, game) {
+  if (!game.outcome || game.outcome.status !== "victory") return false;
+  const records = loadRecords();
+  const prev = records[scenarioId];
+  const score = game.outcome.score || 0;
+  const isNewBest = !prev || score > (prev.bestScore || 0);
+  records[scenarioId] = {
+    completed: true,
+    runs: (prev?.runs || 0) + 1,
+    bestScore: Math.max(score, prev?.bestScore || 0),
+    bestTurns: prev ? Math.min(game.turn, prev.bestTurns) : game.turn,
+    lowestHeat: prev ? Math.min(game.metrics.peakHeat, prev.lowestHeat) : game.metrics.peakHeat,
+    bestMedal: isNewBest ? game.outcome.medal : prev.bestMedal,
+  };
+  try {
+    localStorage.setItem(RECORDS_KEY, JSON.stringify(records));
+  } catch {
+    // Ignore quota errors
+  }
+  return isNewBest;
+}
+
+let savedGame = loadSavedGame();
+let game = savedGame || new BlackwireGame(2077, "freeplay");
 let seed = game.seed;
 let openAugAgentId = null;
 let toastTimer = null;
+let inTitleMenu = true;
+let outcomeRecorded = false;
+let tutorialStep = 0;
+
+/** Guided Interactive Tutorial Steps ("Operation: First Wire") */
+const TUTORIAL_STEPS = [
+  {
+    title: "1. Select a Target Building in Midtown",
+    body: "Click the glowing <b>NEON PULSE Club</b> (marked by the gold light-pillar in Midtown) or click its dot on the bottom-right <b>CITY RADAR</b>.",
+    targetBlockId: "neon_pulse",
+    pulseSelector: null,
+    isDone: (snap) => snap.selectedBlockId === "neon_pulse",
+  },
+  {
+    title: "2. Dispatch a Tron Light Cycle (Siphon Cash)",
+    body: "In the right Target Card, click <b>Siphon Accounts</b> to send a Light Cycle runner through the neon streets for quick Credits.",
+    targetBlockId: "neon_pulse",
+    pulseSelector: '.op-btn[data-op="siphon"]',
+    isDone: (snap) => snap.metrics.opsRun >= 1,
+  },
+  {
+    title: "3. Claim New Territory for Your Syndicate",
+    body: "Now click <b>Syndicate Takeover</b> on <b>NEON PULSE Club</b> to drop a Spinner Squad, flip the block cyan, and grow your passive income!",
+    targetBlockId: "neon_pulse",
+    pulseSelector: '.op-btn[data-op="takeover"]',
+    isDone: (snap) => snap.control.counts.player >= 3,
+  },
+  {
+    title: "4. Augment One of Your 4 Cyber-Agents",
+    body: "Click <b>+AUG</b> on any agent in the left <b>4-AGENT SQUAD</b> panel and install cyberware (like <b>Optics Mk.II</b> or <b>Persuadertron</b>) to boost your op odds.",
+    targetBlockId: null,
+    pulseSelector: ".btn-aug-toggle",
+    isDone: (snap) => snap.metrics.augsInstalled >= 1,
+  },
+  {
+    title: "5. End Your Turn & Watch New Meridian React",
+    body: "You spent your 2 Ops this turn! Click <b>END TURN ▸</b> (or press <b>Space</b>) to collect passive Credits/Intel and see Rival Syndicates move.",
+    targetBlockId: null,
+    pulseSelector: "#btn-endturn",
+    isDone: (snap) => snap.turn >= 2,
+  },
+  {
+    title: "6. EMP Power-Grid Blackout Combo",
+    body: "Click <b>Power Sub West</b> (gold light-pillar to the south-west) and run <b>Blackout Sabotage</b> — it sends an EMP Drone that cuts nearby Security by <b>-2</b> for 2 turns!",
+    targetBlockId: "power_west",
+    pulseSelector: '.op-btn[data-op="blackout"]',
+    isDone: (snap) => snap.metrics.blackoutsTriggered >= 1,
+  },
+  {
+    title: "7. Final Exam: Claim 5 Blocks or 1 Megacorp HQ",
+    body: "You know every tool! Use blackouts, wiretaps, and cyberware to expand to <b>5 controlled blocks</b> (or seize any gold-crowned <b>Megacorp HQ</b>) to graduate!",
+    targetBlockId: null,
+    pulseSelector: null,
+    isDone: (snap) => Boolean(snap.outcome),
+  },
+];
 
 function persistGame() {
+  if (inTitleMenu) return;
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(game.serialize()));
   } catch {
@@ -62,10 +153,15 @@ function renderTopBar(snap) {
 
   const heatPill = document.getElementById("pill-heat");
   heatPill.className = `res-pill heat-${snap.heatLevel.key}`;
-  document.getElementById("val-heat").textContent = `${snap.heat}% ${snap.heatLevel.label}`;
+  const maxCap = snap.scenario?.maxHeatFail ? `/${snap.scenario.maxHeatFail}%` : "";
+  document.getElementById("val-heat").textContent = `${snap.heat}%${maxCap} ${snap.heatLevel.label}`;
 
-  document.getElementById("val-ctrl").textContent = `${snap.control.pct}%`;
-  document.getElementById("val-hq").textContent = `${snap.control.playerHQs}/${snap.control.totalHQs}`;
+  const goalPill = document.getElementById("pill-goal");
+  if (goalPill) goalPill.title = `${snap.scenario.title}: ${snap.scenario.goalShort}`;
+  const targetHQs = snap.scenario?.winHQs || snap.control.totalHQs;
+  document.getElementById("val-ctrl").textContent =
+    snap.scenario?.winBlocks ? `${snap.control.counts.player}/${snap.scenario.winBlocks}` : `${snap.control.pct}%`;
+  document.getElementById("val-hq").textContent = `${snap.control.playerHQs}/${targetHQs}`;
   document.getElementById("val-turn").textContent = `T${snap.turn}`;
   document.getElementById("val-ops").textContent = `${snap.opsLeft}/${snap.maxOps}`;
 }
@@ -224,6 +320,7 @@ function renderTargetCard(snap) {
 
     const btn = document.createElement("button");
     btn.className = "op-btn";
+    btn.dataset.op = op.id;
     btn.disabled = !canAfford;
     btn.innerHTML = `
       <div class="op-top">
@@ -250,7 +347,6 @@ function renderTargetCard(snap) {
         else if (op.fx === "wiretap") sfx.wiretap();
         else if (op.fx === "persuade") sfx.persuade();
         else sfx.takeover();
-        // Dispatch the dedicated 3D mission vehicle/aircraft/drone across New Meridian!
         wb.dispatchActionUnit({
           fromBlockId: res.fromBlockId,
           toBlockId: res.toBlockId,
@@ -278,6 +374,39 @@ function renderTargetCard(snap) {
   }
 }
 
+function renderTutorial(snap) {
+  const bar = document.getElementById("tutorial-bar");
+  document.querySelectorAll(".tut-pulse").forEach((el) => el.classList.remove("tut-pulse"));
+
+  if (inTitleMenu || snap.scenarioId !== "tutorial" || snap.outcome) {
+    bar.hidden = true;
+    wb.setTutorialTarget(null);
+    return;
+  }
+
+  let advanced = false;
+  while (tutorialStep < TUTORIAL_STEPS.length - 1 && TUTORIAL_STEPS[tutorialStep].isDone(snap)) {
+    tutorialStep++;
+    advanced = true;
+  }
+  if (advanced) sfx.hint();
+
+  const step = TUTORIAL_STEPS[tutorialStep];
+  bar.hidden = false;
+  document.getElementById("tut-step-pill").textContent = `TRAINING · STEP ${tutorialStep + 1}/${TUTORIAL_STEPS.length}`;
+  document.getElementById("tut-title").textContent = step.title;
+  document.getElementById("tut-body").innerHTML = step.body;
+  document.getElementById("btn-tut-focus").hidden = !step.targetBlockId;
+  document.getElementById("btn-tut-skip").hidden = tutorialStep >= TUTORIAL_STEPS.length - 1;
+
+  wb.setTutorialTarget(step.targetBlockId || null);
+
+  if (step.pulseSelector) {
+    const el = document.querySelector(step.pulseSelector);
+    if (el && !el.disabled) el.classList.add("tut-pulse");
+  }
+}
+
 function renderWire(snap) {
   const host = document.getElementById("hud-wire");
   host.innerHTML = snap.log
@@ -294,18 +423,123 @@ function renderWire(snap) {
 
 function renderOutcome(snap) {
   const modal = document.getElementById("modal-outcome");
-  if (!snap.outcome) {
+  if (!snap.outcome || inTitleMenu) {
     modal.hidden = true;
     return;
   }
   modal.hidden = false;
   const isWin = snap.outcome.status === "victory";
+  let isNewBest = false;
+  if (!outcomeRecorded) {
+    outcomeRecorded = true;
+    if (isWin) isNewBest = saveRecord(snap.scenarioId, game);
+  }
+
+  const medalRow = document.getElementById("outcome-medal-row");
+  if (isWin && snap.outcome.medal) {
+    const isS = snap.outcome.medal === "S-RANK";
+    medalRow.innerHTML = `
+      <span class="medal-badge ${isS ? "srank" : ""}">★ ${snap.outcome.medal}</span>
+      <span class="badge">${snap.scenario.title.toUpperCase()}</span>
+      ${isNewBest ? `<span class="badge safe">NEW BEST RECORD!</span>` : ""}
+    `;
+  } else {
+    medalRow.innerHTML = `<span class="badge lockdown">${snap.scenario.title.toUpperCase()}</span>`;
+  }
+
   const title = document.getElementById("outcome-title");
-  title.textContent = isWin ? "SYNDICATE VICTORY" : "SYNDICATE DEFEAT";
+  title.textContent = isWin ? "OPERATION ACCOMPLISHED" : "OPERATION FAILED";
   title.style.color = isWin ? "#22d3ee" : "#f43f5e";
   document.getElementById("outcome-reason").textContent = snap.outcome.reason;
-  document.getElementById("outcome-stats").textContent =
-    `Turn ${snap.turn} · City Control ${snap.control.pct}% · Megacorp HQs ${snap.control.playerHQs}/${snap.control.totalHQs} · Credits ₵${snap.credits}`;
+
+  const accuracy = snap.metrics.opsRun > 0 ? Math.round((snap.metrics.opsSucceeded / snap.metrics.opsRun) * 100) : 100;
+  document.getElementById("outcome-metrics").innerHTML = `
+    <div class="metric-box"><span>SCORE</span><b style="color:#fde047">${snap.outcome.score || 0}</b></div>
+    <div class="metric-box"><span>TURNS TAKEN</span><b>${snap.turn} Turns</b></div>
+    <div class="metric-box"><span>PEAK POLICE HEAT</span><b style="color:${snap.metrics.peakHeat >= 70 ? "#fb7185" : "#67e8f9"}">${snap.metrics.peakHeat}%</b></div>
+    <div class="metric-box"><span>OP SUCCESS / AGENTS DOWN</span><b>${accuracy}% · ${snap.metrics.agentsDowned} Down</b></div>
+  `;
+}
+
+function renderTitleMenu() {
+  const modal = document.getElementById("modal-title");
+  modal.hidden = !inTitleMenu;
+  wb.setTitleOrbit(inTitleMenu);
+  if (!inTitleMenu) return;
+
+  const records = loadRecords();
+  const challenges = Object.values(SCENARIOS).filter((s) => s.kind === "challenge");
+  const completedCount = challenges.filter((c) => records[c.id]?.completed).length;
+  const tag = document.getElementById("missions-progress-tag");
+  if (tag) tag.textContent = `${completedCount}/${challenges.length} CLEARED · MEDALS`;
+
+  const resumeBtn = document.getElementById("btn-mode-resume");
+  const activeSave = !game.outcome && (game.turn > 1 || game.metrics.opsRun > 0) ? game : loadSavedGame();
+  if (activeSave && !activeSave.outcome) {
+    resumeBtn.hidden = false;
+    const ctrl = activeSave.getControlSummary();
+    document.getElementById("resume-meta-tag").textContent = `${activeSave.scenario.title.toUpperCase()} · T${activeSave.turn}`;
+    document.getElementById("resume-desc").textContent =
+      `Control ${ctrl.pct}% · HQs ${ctrl.playerHQs}/${ctrl.totalHQs} · Credits ₵${activeSave.credits} · Heat ${activeSave.heat}%`;
+  } else {
+    resumeBtn.hidden = true;
+  }
+
+  // Render Missions & Challenges Submenu Cards with saved personal bests!
+  const listHost = document.getElementById("mission-list");
+  listHost.innerHTML = "";
+  for (const sc of challenges) {
+    const rec = records[sc.id];
+    const card = document.createElement("div");
+    card.className = "mission-card";
+    const bestHtml = rec
+      ? `BEST: <b>${rec.bestMedal}</b> · ${rec.bestTurns}t · Peak Heat ${rec.lowestHeat}% · Score ${rec.bestScore}`
+      : `UNPLAYED · ${sc.goldRule}`;
+    card.innerHTML = `
+      <div class="mission-top">
+        <span class="mission-title">${sc.title}</span>
+        <span class="mode-tag ${rec ? "gold" : "magenta"}">${rec ? `★ ${rec.bestMedal}` : sc.badge}</span>
+      </div>
+      <div class="mission-desc">${sc.subtitle}</div>
+      <div class="mission-meta">
+        <div class="mission-records">${bestHtml}</div>
+        <button class="mission-launch" data-scenario="${sc.id}">LAUNCH ▸</button>
+      </div>
+    `;
+    listHost.appendChild(card);
+  }
+
+  listHost.querySelectorAll(".mission-launch").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      launchScenario(btn.dataset.scenario);
+    });
+  });
+}
+
+function launchScenario(scenarioId) {
+  sfx.unlock();
+  sfx.manualTrackOverride = false;
+  sfx.playDeployVO();
+
+  seed = scenarioId === "tutorial" ? 2077 : Math.floor(1000 + Math.random() * 9000);
+  game = new BlackwireGame(seed, scenarioId);
+  openAugAgentId = null;
+  outcomeRecorded = false;
+  tutorialStep = 0;
+  inTitleMenu = false;
+
+  wb.setTitleOrbit(false);
+  wb.buildCity(seed);
+  wb.attachGame(game.getSnapshot(), (id) => selectBlock(id, false), handleBlockHover);
+
+  const preset = scenarioId === "blackout_protocol" || scenarioId === "hostile_takeover" ? "corpo" : "midtown";
+  wb.setCameraPreset(preset);
+  document.querySelectorAll(".cam-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.preset === preset));
+  document.getElementById("menu-missions-view").hidden = true;
+  document.getElementById("menu-main-view").hidden = false;
+
+  showToast(`Launched: ${game.scenario.title}`);
+  renderAll();
 }
 
 const radarCanvas = document.getElementById("radar-canvas");
@@ -324,7 +558,6 @@ function renderRadar(snap) {
   const ctx = radarCtx;
   ctx.clearRect(0, 0, 160, 160);
 
-  // Dark cyberpunk tactical grid
   ctx.fillStyle = "#060b16";
   ctx.fillRect(0, 0, 160, 160);
   ctx.strokeStyle = "rgba(34, 211, 238, 0.12)";
@@ -334,18 +567,26 @@ function renderRadar(snap) {
     ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(160, g); ctx.stroke();
   }
 
-  // East Industrial Waterfront Canal strip (x = +21.2..+28.8)
   const cx1 = ((21.2 + 42) / 84) * 160;
   const cw = (7.6 / 84) * 160;
   ctx.fillStyle = "rgba(14, 116, 144, 0.42)";
   ctx.fillRect(cx1, 0, cw, 160);
 
   const intentSet = new Set(Object.values(snap.rivalIntents || {}));
+  const tutTarget =
+    !inTitleMenu && snap.scenarioId === "tutorial" && !snap.outcome
+      ? TUTORIAL_STEPS[tutorialStep]?.targetBlockId
+      : null;
 
   for (const b of snap.blocks) {
     const { rx, ry } = worldToRadar(b.x, b.z);
     const fac = FACTIONS[b.owner] || FACTIONS.neutral;
 
+    if (tutTarget && b.id === tutTarget) {
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.arc(rx, ry, 8.2, 0, Math.PI * 2); ctx.stroke();
+    }
     if (intentSet.has(b.id)) {
       ctx.strokeStyle = "#f43f5e";
       ctx.lineWidth = 1.5;
@@ -374,7 +615,6 @@ function renderRadar(snap) {
     }
   }
 
-  // Highlight player 4-Agent Squad position as a crisp cyan diamond
   const sqB = game.getBlock(snap.squadBlockId);
   if (sqB) {
     const { rx, ry } = worldToRadar(sqB.x - 2.6, sqB.z + 3.0);
@@ -408,7 +648,10 @@ if (radarCanvas) {
 }
 
 function handleBlockHover(blockId, clientX, clientY) {
-  if (!hoverTip) return;
+  if (!hoverTip || inTitleMenu) {
+    if (hoverTip) hoverTip.style.display = "none";
+    return;
+  }
   if (!blockId) {
     hoverTip.style.display = "none";
     return;
@@ -428,18 +671,27 @@ function renderAll() {
   renderTopBar(snap);
   renderAgents(snap);
   renderTargetCard(snap);
+  renderTutorial(snap);
   renderWire(snap);
   renderRadar(snap);
   renderOutcome(snap);
+  renderTitleMenu();
   wb.syncGameState(snap);
+
   const selBlock = game.getBlock(snap.selectedBlockId);
-  sfx.setMoodState({ heat: snap.heat, selectedType: selBlock?.type || null, outcome: snap.outcome, turn: snap.turn });
+  sfx.setMoodState({
+    heat: snap.heat,
+    selectedType: selBlock?.type || null,
+    outcome: snap.outcome,
+    turn: snap.turn,
+    inMenu: inTitleMenu,
+  });
   const npEl = document.getElementById("now-playing");
   if (npEl) npEl.textContent = `♪ ${sfx.getNowPlayingLabel()} ⏭`;
   persistGame();
 }
 
-// Wire top controls
+// Top HUD controls
 document.querySelectorAll(".cam-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     sfx.click();
@@ -468,27 +720,98 @@ document.getElementById("btn-sfx").addEventListener("click", (e) => {
   if (on) sfx.click();
 });
 
-function startFreshCampaign() {
-  sfx.manualTrackOverride = false;
-  sfx.playDeployVO();
-  seed = Math.floor(1000 + Math.random() * 9000);
-  game = new BlackwireGame(seed);
-  openAugAgentId = null;
-  wb.buildCity(seed);
+// Pro Audio Bus Mixer Popover
+const mixPop = document.getElementById("mix-popover");
+function syncMixSliders() {
+  const lv = sfx.getMixLevels();
+  for (const key of ["music", "sfx", "vo", "rain"]) {
+    const pct = Math.round(lv[key] * 100);
+    const input = document.getElementById(`mix-${key}`);
+    const out = document.getElementById(`mix-${key}-v`);
+    if (input) input.value = String(pct);
+    if (out) out.textContent = `${pct}%`;
+  }
+}
+syncMixSliders();
+
+document.getElementById("btn-mix").addEventListener("click", (e) => {
+  sfx.click();
+  mixPop.hidden = !mixPop.hidden;
+  e.currentTarget.classList.toggle("is-active", !mixPop.hidden);
+});
+for (const key of ["music", "sfx", "vo", "rain"]) {
+  document.getElementById(`mix-${key}`).addEventListener("input", (e) => {
+    const pct = Number(e.target.value);
+    sfx.setBusLevel(key, pct / 100);
+    document.getElementById(`mix-${key}-v`).textContent = `${pct}%`;
+  });
+}
+document.getElementById("btn-mix-reset").addEventListener("click", () => {
+  sfx.resetMix();
+  syncMixSliders();
+  sfx.click();
+  showToast("Restored AAA reference mix (VO 88% · SFX 64% · Music 22% · Rain 9%)");
+});
+
+// Title Menu & Missions Submenu Navigation
+document.getElementById("btn-menu").addEventListener("click", () => {
+  sfx.click();
+  mixPop.hidden = true;
+  document.getElementById("btn-mix").classList.remove("is-active");
+  inTitleMenu = true;
+  document.getElementById("menu-missions-view").hidden = true;
+  document.getElementById("menu-main-view").hidden = false;
+  wb.setCameraPreset("city");
+  renderAll();
+});
+
+document.getElementById("btn-mode-tutorial").addEventListener("click", () => launchScenario("tutorial"));
+document.getElementById("btn-mode-freeplay").addEventListener("click", () => launchScenario("freeplay"));
+
+document.getElementById("btn-mode-missions").addEventListener("click", () => {
+  sfx.click();
+  document.getElementById("menu-main-view").hidden = true;
+  document.getElementById("menu-missions-view").hidden = false;
+});
+document.getElementById("btn-missions-back").addEventListener("click", () => {
+  sfx.click();
+  document.getElementById("menu-missions-view").hidden = true;
+  document.getElementById("menu-main-view").hidden = false;
+});
+
+document.getElementById("btn-mode-resume").addEventListener("click", () => {
+  sfx.unlock();
+  sfx.click();
+  const active = !game.outcome && (game.turn > 1 || game.metrics.opsRun > 0) ? game : loadSavedGame();
+  if (active) game = active;
+  inTitleMenu = false;
+  wb.setTitleOrbit(false);
   wb.attachGame(game.getSnapshot(), (id) => selectBlock(id, false), handleBlockHover);
   wb.setCameraPreset("midtown");
   document.querySelectorAll(".cam-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.preset === "midtown"));
-  showToast(`New Campaign Launched — Seed ${seed}`);
   renderAll();
-}
+});
 
-document.getElementById("btn-new").addEventListener("click", startFreshCampaign);
+// Tutorial helper buttons
+document.getElementById("btn-tut-focus").addEventListener("click", () => {
+  const targetId = TUTORIAL_STEPS[tutorialStep]?.targetBlockId;
+  if (targetId) {
+    sfx.click();
+    wb.focusBlock(targetId, 13.5);
+  }
+});
+document.getElementById("btn-tut-skip").addEventListener("click", () => {
+  if (tutorialStep < TUTORIAL_STEPS.length - 1) {
+    tutorialStep++;
+    sfx.click();
+    renderAll();
+  }
+});
 
-// Crisp tactical keyboard shortcuts (1-5 camera presets, Tab next target, Space End Turn, R rain, M music)
+// Keyboard shortcuts
 window.addEventListener("keydown", (e) => {
-  const briefOpen = !document.getElementById("modal-brief").hidden;
   const outOpen = !document.getElementById("modal-outcome").hidden;
-  if (briefOpen || outOpen) return;
+  if (inTitleMenu || outOpen) return;
   const presetKeys = { "1": "city", "2": "corpo", "3": "midtown", "4": "residential", "5": "harbor" };
   if (presetKeys[e.key]) {
     const preset = presetKeys[e.key];
@@ -511,7 +834,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 document.getElementById("btn-endturn").addEventListener("click", () => {
-  if (game.outcome) return;
+  if (game.outcome || inTitleMenu) return;
   const res = game.endTurn();
   if (!res.ok) return;
   const hadAlert = res.events.some((ev) => ev.type === "lockdown" || (ev.type === "rival_capture" && ev.msg.includes("your syndicate")));
@@ -533,14 +856,6 @@ document.getElementById("btn-endturn").addEventListener("click", () => {
   renderAll();
 });
 
-document.getElementById("btn-start-game").addEventListener("click", () => {
-  sfx.unlock();
-  sfx.playDeployVO();
-  document.getElementById("modal-brief").hidden = true;
-  wb.setCameraPreset("midtown");
-  document.querySelectorAll(".cam-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.preset === "midtown"));
-});
-
 const npBtn = document.getElementById("now-playing");
 sfx.onTrackChange = (label) => {
   if (npBtn) npBtn.textContent = `♪ ${label} ⏭`;
@@ -553,11 +868,16 @@ if (npBtn) {
   });
 }
 
-document.getElementById("btn-restart").addEventListener("click", startFreshCampaign);
+document.getElementById("btn-restart").addEventListener("click", () => launchScenario(game.scenarioId));
+document.getElementById("btn-outcome-menu").addEventListener("click", () => {
+  sfx.click();
+  inTitleMenu = true;
+  document.getElementById("menu-missions-view").hidden = false;
+  document.getElementById("menu-main-view").hidden = true;
+  renderAll();
+});
 
-// Boot live game on the 3D New Meridian Metropolis!
+// Boot live orbiting 3D New Meridian behind the Title Command Deck!
 wb.attachGame(game.getSnapshot(), (blockId) => selectBlock(blockId, false), handleBlockHover);
-if (game.turn > 1) {
-  document.getElementById("modal-brief").hidden = true;
-}
+wb.setCameraPreset("city");
 renderAll();

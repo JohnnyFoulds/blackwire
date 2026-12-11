@@ -8,20 +8,28 @@ This document defines the complete 4-layer audio architecture for **BLACKWIRE** 
 
 Suno's official remote MCP server uses **Streamable HTTP + OAuth 2.1 browser sign-in** via `mcp-remote` (`~/.gemini/config/mcp_config.json`).
 
-**Status: LIVE & INSTALLED.** All **9 original Suno `v6` MP3 tracks** (5 full songs, 1 seamless soft rain loop, 2 tactical SFX, and 1 dispatcher voiceover) have been generated via Suno MCP, downloaded into `web/audio/`, and wired directly into `web/audio/tracks.json` and `web/js/game/sfx_v2.js` with smooth crossfading and click-to-skip track cycling on the `♪ SUNO` Now Playing bar.
+**Status: LIVE & INSTALLED.** All **13 original Suno `v6` MP3 assets** (9 full songs — 5 vocal + 4 instrumentals — plus 1 seamless soft rain loop, 2 tactical SFX, and 1 female dispatcher voiceover) have been generated via Suno MCP, downloaded into `web/audio/`, and wired directly into `web/audio/tracks.json` and `web/js/game/sfx_v2.js` through a **4-bus WebAudio mastering & dynamic ducking mixer** following Sony ASWG-R001 / EBU R128 game audio standards:
+- **VO / Dialogue Bus (`88%`, `0 dB` anchor):** Always clearest; automatically ducks Music by `-8.5 dB` when speaking.
+- **Tactical SFX Bus (`64%`, `-3 dB`):** Punchy EMP/Chopper/Takeover cues clearly above music; ducks Music by `-4.5 dB` on major hits.
+- **Music Bus (`22%`, `-12 dB`):** Warm non-fatiguing soundtrack bed sitting *under* SFX & VO, with **non-repeating 9-song rotation** and a **5.5s atmospheric rain breather** between tracks (never looping one song endlessly).
+- **Rain Ambience Bus (`9%`, `-20 dB`):** Subtle felt-not-hissed atmosphere, plus live **`MIX`** sliders in the HUD.
 
 ### Installed Suno `v6` Audio Library (`web/audio/`)
 | File | Type | Role / Trigger |
 | :--- | :--- | :--- |
-| `neon_meridian_theme.mp3` | Original Vocal Anthem (3:27) | Turn 1 Briefing / Elevated Heat (`40–69%`) |
-| `midtown_rain_noir.mp3` | Noir Instrumental (3:09) | Low-Heat Street Exploration (`0–39%`) & Defeat |
-| `static_in_the_pulse.mp3` | Original Vocal Club Electro (3:19) | `NEON PULSE Club` focus & manual playlist skip |
+| `gridline_overture.mp3` | Cyber-Orchestral Instrumental (3:20) | Title Screen & Low-Heat Rotation |
+| `midnight_ramen_neon.mp3` | Downtempo Jazz-Noir Instrumental (3:46) | Low-Heat Midtown Rotation & Defeat |
+| `ghost_in_the_mainframe.mp3` | Tactical Stealth Synth Instrumental (2:14) | Elevated Heat (`40–69%`) & Crackdown Pool |
+| `wires_and_gold.mp3` | Original Electro-R&B Vocal Song (3:09) | Title / Low & Elevated Heat / Club Rotation |
+| `neon_meridian_theme.mp3` | Original Vocal Anthem (3:27) | Title / Low & Elevated Heat Rotation |
+| `midtown_rain_noir.mp3` | Noir Synthwave Instrumental (3:09) | Low-Heat Rotation & Defeat |
+| `static_in_the_pulse.mp3` | Original Vocal Club Electro (3:19) | `NEON PULSE Club` & Crackdown Pool |
 | `chrome_and_sirens.mp3` | Original Vocal Darksynth (3:37) | NMPD Crackdown (`70%+` Heat) & HQ Assaults |
 | `crown_of_glass.mp3` | Original Vocal Victory Finale (2:29) | Syndicate Victory Modal |
-| `sfx_cyber_rain.mp3` | Seamless Soft Rain Loop (0:20) | Subtle ambient city rain (`0.14` vol, synced to `RAIN` / `SFX`) |
+| `sfx_cyber_rain.mp3` | Seamless Soft Rain Loop (0:20) | Subtle ambient city rain (`9%` bus, synced to `RAIN` / `SFX`) |
 | `sfx_emp_blackout.mp3` | Tactical SFX (0:14) | Power Substation EMP Blackout Ops |
 | `sfx_chopper_pass.mp3` | Tactical SFX (0:10) | Stealth Black Helicopter Dispatches |
-| `vo_deploy.mp3` | Female Dispatcher Voiceover (0:16) | Triggered on `DEPLOY SQUAD TO NEW MERIDIAN ▸` |
+| `vo_deploy.mp3` | Female Dispatcher Voiceover (0:16) | Triggered on launching Tutorial, Free Play, or Challenge Missions |
 
 ---
 

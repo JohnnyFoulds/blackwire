@@ -452,66 +452,115 @@ export function createSyndicateTextures() {
   const clubSign = makeSignTex("#260c24", "#f43f5e", "NEON PULSE", "#f9a8d4", false);
   const policeSign = makeSignTex("#0e1c36", "#38bdf8", "NMPD HQ", "#bae6fd", false);
 
-  // 14. Sleek Rain-Slick Obsidian Cyberpunk 2077 Asphalt Road (Deep Charcoal-Blue + Cyan/White Lanes!)
-  const [cAsph, ctxA] = makeCanvas(512, 512);
-  ctxA.fillStyle = "#0e131e";
-  ctxA.fillRect(0, 0, 512, 512);
-  // Dark Titanium Curbs with subtle cyan edge-lit LED trim!
-  ctxA.fillStyle = "#334155";
-  ctxA.fillRect(0, 0, 512, 18);
-  ctxA.fillRect(0, 494, 512, 18);
-  ctxA.fillStyle = "rgba(34, 211, 238, 0.55)";
-  ctxA.fillRect(0, 18, 512, 4);
-  ctxA.fillRect(0, 490, 512, 4);
-  // Wet gloss tire channels
-  ctxA.fillStyle = "rgba(56,189,248,0.08)";
-  ctxA.fillRect(0, 88, 512, 74);
-  ctxA.fillRect(0, 350, 512, 74);
-  // Crisp futuristic white-cyan dashed center divider
-  ctxA.fillStyle = "#bae6fd";
-  for (let x = 24; x < 512; x += 96) {
-    ctxA.fillRect(x, 250, 52, 10);
-  }
-  addNoise(ctxA, 512, 512, 0.03, 0.04);
+  // Helper: subtle Tron-inspired obsidian hexagonal road micro-grid (Images 1 & 2!)
+  const drawHexGrid = (ctx, w, h, r, strokeCol) => {
+    const dx = r * 1.5;
+    const dy = r * Math.sqrt(3);
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = 1.4;
+    for (let gx = -r; gx < w + r * 2; gx += dx) {
+      const col = Math.round(gx / dx);
+      const yOff = (col % 2) * (dy / 2);
+      for (let gy = -r; gy < h + r * 2; gy += dy) {
+        const cx = gx;
+        const cy = gy + yOff;
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const ang = (k * Math.PI) / 3;
+          const vx = cx + r * Math.cos(ang);
+          const vy = cy + r * Math.sin(ang);
+          if (k === 0) ctx.moveTo(vx, vy);
+          else ctx.lineTo(vx, vy);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      }
+    }
+  };
 
-  // 15. Futuristic Neon-Accented Zebra Crosswalk Intersection
-  const [cZebra, ctxZ] = makeCanvas(512, 512);
-  ctxZ.fillStyle = "#0e131e";
-  ctxZ.fillRect(0, 0, 512, 512);
-  ctxZ.fillStyle = "#e0f2fe";
-  for (let i = 64; i <= 424; i += 44) {
-    ctxZ.fillRect(i, 18, 20, 54);
-    ctxZ.fillRect(i, 440, 20, 54);
-    ctxZ.fillRect(18, i, 54, 20);
-    ctxZ.fillRect(440, i, 54, 20);
+  // 14. Sleek Tron-meets-Cyberpunk Obsidian Hex-Grid Road + Razor-Sharp Glowing Curb Light-Lines!
+  const [cAsph, ctxA] = makeCanvas(512, 512);
+  ctxA.fillStyle = "#080c14";
+  ctxA.fillRect(0, 0, 512, 512);
+  drawHexGrid(ctxA, 512, 512, 26, "rgba(56, 189, 248, 0.085)");
+  // Dark Titanium Curbs + crisp double-layered glowing cyan edge light-ribbons (Image 1!)
+  ctxA.fillStyle = "#1e293b";
+  ctxA.fillRect(0, 0, 512, 16);
+  ctxA.fillRect(0, 496, 512, 16);
+  ctxA.fillStyle = "rgba(34, 211, 238, 0.28)";
+  ctxA.fillRect(0, 14, 512, 16);
+  ctxA.fillRect(0, 482, 512, 16);
+  ctxA.fillStyle = "#67e8f9";
+  ctxA.fillRect(0, 18, 512, 5);
+  ctxA.fillRect(0, 489, 512, 5);
+  // Subtle wet gloss tire channels + slim futuristic center guide line
+  ctxA.fillStyle = "rgba(56,189,248,0.06)";
+  ctxA.fillRect(0, 92, 512, 70);
+  ctxA.fillRect(0, 350, 512, 70);
+  ctxA.fillStyle = "rgba(224, 242, 254, 0.72)";
+  for (let x = 20; x < 512; x += 96) {
+    ctxA.fillRect(x, 253, 52, 6);
   }
-  ctxZ.strokeStyle = "rgba(34, 211, 238, 0.42)";
-  ctxZ.lineWidth = 4;
-  ctxZ.strokeRect(86, 86, 340, 340);
-  // Subtle futuristic intersection guidance diamond
-  ctxZ.strokeStyle = "rgba(250, 204, 21, 0.38)";
+  addNoise(ctxA, 512, 512, 0.02, 0.035);
+
+  // 15. Futuristic Outlined Geometric Neon Crosswalk Intersection (Image 1!)
+  const [cZebra, ctxZ] = makeCanvas(512, 512);
+  ctxZ.fillStyle = "#080c14";
+  ctxZ.fillRect(0, 0, 512, 512);
+  drawHexGrid(ctxZ, 512, 512, 26, "rgba(56, 189, 248, 0.08)");
+  // Hollow glowing-edge crosswalk bars on all 4 approaches (exact Tron street detail!)
+  ctxZ.strokeStyle = "#67e8f9";
+  ctxZ.lineWidth = 3.2;
+  ctxZ.fillStyle = "rgba(34, 211, 238, 0.14)";
+  for (let i = 66; i <= 426; i += 40) {
+    for (const [bx, by, bw, bh] of [
+      [i, 22, 20, 56],
+      [i, 434, 20, 56],
+      [22, i, 56, 20],
+      [434, i, 56, 20],
+    ]) {
+      ctxZ.fillRect(bx, by, bw, bh);
+      ctxZ.strokeRect(bx, by, bw, bh);
+    }
+  }
+  // Crisp neon corner curb returns + central multi-color Cyberpunk smart-diamond
+  ctxZ.strokeStyle = "#38bdf8";
+  ctxZ.lineWidth = 5;
+  for (const [cx, cy, dx, dy] of [[0, 0, 22, 22], [512, 0, -22, 22], [0, 512, 22, -22], [512, 512, -22, -22]]) {
+    ctxZ.beginPath(); ctxZ.moveTo(cx + dx, cy); ctxZ.lineTo(cx + dx, cy + dy); ctxZ.lineTo(cx, cy + dy); ctxZ.stroke();
+  }
+  ctxZ.strokeStyle = "rgba(244, 63, 94, 0.48)";
   ctxZ.lineWidth = 3;
   ctxZ.beginPath();
-  ctxZ.moveTo(256, 180); ctxZ.lineTo(332, 256); ctxZ.lineTo(256, 332); ctxZ.lineTo(180, 256);
+  ctxZ.moveTo(256, 178); ctxZ.lineTo(334, 256); ctxZ.lineTo(256, 334); ctxZ.lineTo(178, 256);
   ctxZ.closePath(); ctxZ.stroke();
-  addNoise(ctxZ, 512, 512, 0.025, 0.04);
+  addNoise(ctxZ, 512, 512, 0.02, 0.035);
 
-  // 16. Downtown Hyper-Boulevard (Jet-Black Wet Asphalt + Electric Cyan Smart Lanes + CP2077 Acid-Yellow Median!)
+  // 16. Downtown Hyper-Boulevard (Obsidian Hex-Grid + Vivid Cyan Curb Light-Lines + Warm Amber-Gold Median!)
   const [cBlvd, ctxBv] = makeCanvas(512, 512);
-  ctxBv.fillStyle = "#090d16";
+  ctxBv.fillStyle = "#060a12";
   ctxBv.fillRect(0, 0, 512, 512);
-  ctxBv.fillStyle = "#334155";
-  ctxBv.fillRect(0, 0, 512, 20);
-  ctxBv.fillRect(0, 492, 512, 20);
+  drawHexGrid(ctxBv, 512, 512, 24, "rgba(244, 63, 94, 0.07)");
+  ctxBv.fillStyle = "#1e293b";
+  ctxBv.fillRect(0, 0, 512, 16);
+  ctxBv.fillRect(0, 496, 512, 16);
+  ctxBv.fillStyle = "rgba(34, 211, 238, 0.30)";
+  ctxBv.fillRect(0, 14, 512, 16);
+  ctxBv.fillRect(0, 482, 512, 16);
+  ctxBv.fillStyle = "#67e8f9";
+  ctxBv.fillRect(0, 18, 512, 5);
+  ctxBv.fillRect(0, 489, 512, 5);
   ctxBv.fillStyle = "#22d3ee";
   for (let x = 16; x < 512; x += 64) {
-    ctxBv.fillRect(x, 122, 34, 7);
-    ctxBv.fillRect(x, 383, 34, 7);
+    ctxBv.fillRect(x, 124, 34, 5);
+    ctxBv.fillRect(x, 383, 34, 5);
   }
+  // Warm amber-gold + magenta dual center smart-rail (keeps our rich Cyberpunk palette!)
   ctxBv.fillStyle = "#facc15";
-  ctxBv.fillRect(0, 244, 512, 8);
-  ctxBv.fillRect(0, 260, 512, 8);
-  addNoise(ctxBv, 512, 512, 0.025, 0.04);
+  ctxBv.fillRect(0, 245, 512, 6);
+  ctxBv.fillStyle = "#f43f5e";
+  ctxBv.fillRect(0, 261, 512, 6);
+  addNoise(ctxBv, 512, 512, 0.02, 0.035);
 
   // 16b. Towering Cyberpunk 2077 Vertical Holographic Building Wall Ads!
   const makeVertHoloAd = (bg, accent1, accent2, topTxt, midTxt) => {

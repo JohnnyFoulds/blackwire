@@ -842,16 +842,32 @@ export function createAssetKit(tex) {
   function buildMonorailTrack(length = 26) {
     const g = new THREE.Group();
     const yH = 3.35;
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(length, 0.28, 0.65), matDarkSteel);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(length, 0.28, 0.72), matObsidian);
     beam.position.y = yH;
-    const guide = new THREE.Mesh(new THREE.BoxGeometry(length, 0.08, 0.16), matWarmGlow);
+    const guide = new THREE.Mesh(new THREE.BoxGeometry(length, 0.07, 0.14), matNeonCyan);
     guide.position.y = yH + 0.16;
-    g.add(beam, guide);
+    guide.userData.noShadow = true;
+    const underStrip = new THREE.Mesh(new THREE.BoxGeometry(length, 0.05, 0.76), matNeonCyan);
+    underStrip.position.y = yH - 0.15;
+    underStrip.userData.noShadow = true;
+    g.add(beam, guide, underStrip);
+    // Iconic Tron: Uprising angled Y-shaped futuristic skyway pylons (Reference Image 3!)
     for (let x = -length / 2 + 2.5; x <= length / 2 - 2.5; x += 6.2) {
       if (Math.abs(x) < 2.0) continue;
-      const pil = makeLatticePillar(yH - 0.12, 0.52, matDarkSteel); pil.position.set(x, 0, 0);
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.18, 0.68), matHazard); foot.position.set(x, 0.09, 0);
-      g.add(pil, foot);
+      const stem = new THREE.Mesh(new THREE.BoxGeometry(0.28, yH * 0.56, 0.34), matDarkSteel);
+      stem.position.set(x, yH * 0.28, 0);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.16, 0.66), matObsidian);
+      foot.position.set(x, 0.08, 0);
+      const footGlow = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.05, 0.70), matNeonCyan);
+      footGlow.position.set(x, 0.17, 0);
+      footGlow.userData.noShadow = true;
+      for (const sx of [-1, 1]) {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.20, 1.85, 0.28), matDarkSteel);
+        arm.position.set(x + sx * 0.42, yH * 0.74, 0);
+        arm.rotation.z = -sx * 0.44;
+        g.add(arm);
+      }
+      g.add(stem, foot, footGlow);
     }
     return shadowify(g);
   }
@@ -1304,11 +1320,14 @@ export function createAssetKit(tex) {
         g.add(fin);
       }
     }
-    // Glowing vertical neon light-bar running up the front-right architectural fin!
-    const ledFin = new THREE.Mesh(new THREE.BoxGeometry(0.08, shaftH * 0.94, 0.08), vertNeonMat);
-    ledFin.position.set(shaftW / 2 + 0.11, podH + shaftH / 2, shaftD / 2 + 0.11);
+    // Glowing continuous ENCOM-style architectural light-spine tracing from lobby -> shaft -> crown!
+    const ledFin = new THREE.Mesh(new THREE.BoxGeometry(0.09, podH + shaftH, 0.09), vertNeonMat);
+    ledFin.position.set(shaftW / 2 + 0.12, (podH + shaftH) / 2, shaftD / 2 + 0.12);
     ledFin.userData.noShadow = true;
-    g.add(ledFin);
+    const ledFinL = new THREE.Mesh(new THREE.BoxGeometry(0.07, shaftH * 0.88, 0.07), vertNeonMat);
+    ledFinL.position.set(-shaftW / 2 - 0.12, podH + shaftH * 0.5, shaftD / 2 + 0.12);
+    ledFinL.userData.noShadow = true;
+    g.add(ledFin, ledFinL);
 
     // Towering glowing Cyberpunk 2077 vertical holographic billboard mounted along the side facade!
     const holoAd = new THREE.Mesh(new THREE.BoxGeometry(0.08, Math.min(3.4, shaftH * 0.62), 1.35), matHoloWallAds[variant % matHoloWallAds.length]);
@@ -1345,15 +1364,25 @@ export function createAssetKit(tex) {
     signX.position.set(topW / 2 + 0.08, topBase + topH - 0.28, 0);
     g.add(signZ, signX);
 
-    // Rooftop Helipad ("H") + Crisp Perimeter Neon Rim + Aviation Beacon Spire!
+    // Rooftop Helipad ("H") + Crisp Perimeter Neon Rim + Sculpted Tron-inspired Angular Crown Fins + Spire!
     const roofY = topBase + topH;
     const roofDeck = new THREE.Mesh(new THREE.BoxGeometry(topW + 0.14, 0.14, topD + 0.14), matRoof);
     roofDeck.position.y = roofY + 0.07;
     const neonRimMat = [matNeonCyan, matNeonMagenta, matNeonAmber, matNeonViolet][variant % 4];
     addNeonRoofTrim(g, topW + 0.16, topD + 0.16, roofY + 0.15, neonRimMat);
+    // Connect ENCOM light-spine cleanly up the crown corner into the neon roof rim!
+    const crownSpine = new THREE.Mesh(new THREE.BoxGeometry(0.09, topH + 0.18, 0.09), neonRimMat);
+    crownSpine.position.set(topW / 2 + 0.07, topBase + topH / 2, topD / 2 + 0.07);
+    crownSpine.userData.noShadow = true;
+    // Sculpted angular parapet monolith fins (Tron: Uprising skyline silhouette!)
+    const finA = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.05, topD * 0.72), matObsidian);
+    finA.position.set(-topW / 2 - 0.04, roofY + 0.45, 0);
+    const finAGlow = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, topD * 0.74), neonRimMat);
+    finAGlow.position.set(-topW / 2 - 0.04, roofY + 0.98, 0);
+    finAGlow.userData.noShadow = true;
     const heli = new THREE.Mesh(new THREE.BoxGeometry(topW * 0.76, 0.06, topD * 0.76), matHelipad);
     heli.position.set(0, roofY + 0.17, 0);
-    g.add(roofDeck, heli);
+    g.add(roofDeck, crownSpine, finA, finAGlow, heli);
     addBaseAO(g, w, d);
 
     const spireBase = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), matDarkSteel);
@@ -1696,16 +1725,27 @@ export function createAssetKit(tex) {
     pad.position.y = 0.07;
     g.add(pad);
 
-    // Tiered brutalist architectural water fountain centerpiece!
-    const basinOuter = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.28, 0.34, 8), matConcWall);
-    basinOuter.position.y = 0.24;
-    const water = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.02, 0.28, 8), matWater);
-    water.position.y = 0.28;
-    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, 1.05, 6), matDarkSteel);
-    spire.position.y = 0.72;
-    const capGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.22, 0.18, 8), matWater);
-    capGlow.position.y = 1.24;
-    g.add(basinOuter, water, spire, capGlow);
+    // Tiered dark-obsidian octagonal Tron-inspired architectural dais + glowing energy fountain (Image 1!)
+    const dais = new THREE.Mesh(new THREE.CylinderGeometry(1.52, 1.62, 0.18, 8), matObsidian);
+    dais.position.y = 0.21;
+    const daisRim = new THREE.Mesh(new THREE.TorusGeometry(1.56, 0.045, 6, 8), matNeonCyan);
+    daisRim.rotation.x = Math.PI / 2;
+    daisRim.rotation.z = Math.PI / 8;
+    daisRim.position.y = 0.30;
+    daisRim.userData.noShadow = true;
+    const basinOuter = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.18, 0.32, 8), matConcWall);
+    basinOuter.position.y = 0.36;
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.26, 8), matWater);
+    water.position.y = 0.40;
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.32, 1.15, 6), matObsidian);
+    spire.position.y = 0.86;
+    const capGlow = new THREE.Mesh(
+      new THREE.ConeGeometry(0.46, 0.85, 6, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    capGlow.position.y = 1.52;
+    capGlow.userData.noShadow = true;
+    g.add(dais, daisRim, basinOuter, water, spire, capGlow);
 
     // 4 Corner Planters with stylized trees + 4 park benches!
     for (const [px, pz] of [[-1.65, -1.55], [1.65, -1.55], [-1.65, 1.55], [1.65, 1.55]]) {
@@ -2539,16 +2579,45 @@ export function createAssetKit(tex) {
     diamond.userData.noShadow = true;
     g.add(diamond);
 
+    let skyBeamMat = null;
     if (isHQ) {
       const hqCrown = new THREE.Mesh(
         new THREE.TorusGeometry(0.95, 0.06, 8, 24),
-        new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.82, depthWrite: false })
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.86, depthWrite: false })
       );
       hqCrown.rotation.x = Math.PI / 2;
       hqCrown.position.y = heightY;
       hqCrown.userData.noShadow = true;
       g.add(hqCrown);
+
+      // Tron-inspired dramatic vertical atmospheric sky-beacon piercing into the night fog (Images 4 & 6!)
+      skyBeamMat = new THREE.MeshBasicMaterial({
+        color: 0xfacc15,
+        transparent: true,
+        opacity: 0.13,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const skyBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.56, 22, 12, 1, true), skyBeamMat);
+      skyBeam.position.y = heightY + 11.0;
+      skyBeam.userData.noShadow = true;
+      g.add(skyBeam);
     }
+
+    // Guided Tutorial Spotlight Beacon (pulses brightly on the exact block the Tutorial wants clicked!)
+    const tutMat = new THREE.MeshBasicMaterial({
+      color: 0xfacc15,
+      transparent: true,
+      opacity: 0.0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const tutBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.35, 18, 16, 1, true), tutMat);
+    tutBeam.position.y = 9.0;
+    tutBeam.userData.noShadow = true;
+    g.add(tutBeam);
 
     // Rival Intent Warning Ring (flashes red/amber when Intel exposes an incoming rival strike!)
     const warnGeo = new THREE.RingGeometry(1.1, 1.38, 24);
@@ -2590,7 +2659,7 @@ export function createAssetKit(tex) {
     hitBox.userData.noShadow = true;
     g.add(hitBox);
 
-    g.userData = { borderMat, beaconMat, selMat, warnMat, blackoutDome, diamond, hitBox, baseY: heightY };
+    g.userData = { borderMat, beaconMat, selMat, warnMat, blackoutDome, diamond, hitBox, baseY: heightY, skyBeamMat, tutMat, tutBeam };
     return g;
   }
 

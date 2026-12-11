@@ -6,7 +6,7 @@
   <title>BLACKWIRE — New Meridian 3D Syndicate Strategy</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@600;700&display=swap">
-  <link rel="stylesheet" href="./css/blackwire_v2.css?v=9">
+  <link rel="stylesheet" href="./css/blackwire_v2.css?v=10">
   <script type="importmap">
     {
       "imports": {
@@ -33,7 +33,7 @@
         <div class="res-pill heat-low" id="pill-heat" title="Police Heat — 40% spawns Roadblocks, 70% triggers NMPD Crackdown">
           <span>HEAT</span><b id="val-heat">0% LOW</b>
         </div>
-        <div class="res-pill goal" title="Victory: 60% City Control OR 3/3 Megacorp HQs">
+        <div class="res-pill goal" id="pill-goal" title="Mission Objective">
           <span>CITY</span><b id="val-ctrl">8%</b><span>· HQ</span><b id="val-hq">0/3</b>
         </div>
         <div class="res-pill ops">
@@ -49,12 +49,55 @@
       <button class="cam-btn" data-preset="residential" title="[4] Hab-Blocks">HAB</button>
       <button class="cam-btn" data-preset="harbor" title="[5] Canal Harbor">DOCKS</button>
       <button id="btn-rain" class="is-active" title="[R] Toggle Rain">RAIN</button>
-      <button id="btn-music" class="is-active" title="[M] Toggle Synthwave / Suno Soundtrack">MUS</button>
-      <button id="btn-sfx" class="is-active" title="Toggle Sound Effects">SFX</button>
-      <button id="btn-new" title="Start Fresh Campaign">NEW</button>
+      <button id="btn-music" class="is-active" title="[M] Toggle Suno v6 Soundtrack">MUS</button>
+      <button id="btn-sfx" class="is-active" title="Toggle Sound Effects & Voice">SFX</button>
+      <button id="btn-mix" title="Open Pro Audio Bus Mixer (Music / SFX / Voice / Rain)">MIX</button>
+      <button id="btn-menu" title="Open Title Screen, Tutorial & Missions Menu">MENU</button>
       <button class="btn-endturn" id="btn-endturn" title="[Space] End Turn">END TURN ▸</button>
     </div>
   </header>
+
+  <!-- PRO AUDIO BUS MIXER POPOVER -->
+  <div class="mix-popover" id="mix-popover" hidden>
+    <div class="mix-head">
+      <span>AUDIO MIXER</span>
+      <button id="btn-mix-reset" title="Restore AAA reference mix (VO 0dB, SFX -3dB, Music -12dB, Rain -20dB)">RESET</button>
+    </div>
+    <label class="mix-row">
+      <span>MUSIC</span>
+      <input type="range" id="mix-music" min="0" max="100" value="22">
+      <b id="mix-music-v">22%</b>
+    </label>
+    <label class="mix-row">
+      <span>SFX</span>
+      <input type="range" id="mix-sfx" min="0" max="100" value="64">
+      <b id="mix-sfx-v">64%</b>
+    </label>
+    <label class="mix-row">
+      <span>VOICE</span>
+      <input type="range" id="mix-vo" min="0" max="100" value="88">
+      <b id="mix-vo-v">88%</b>
+    </label>
+    <label class="mix-row">
+      <span>RAIN</span>
+      <input type="range" id="mix-rain" min="0" max="100" value="9">
+      <b id="mix-rain-v">9%</b>
+    </label>
+    <div class="mix-note">Auto-ducks music during Voice &amp; heavy SFX · 9-song non-repeating Suno v6 rotation</div>
+  </div>
+
+  <!-- GUIDED INTERACTIVE TUTORIAL ADVISOR BANNER (Active during Tutorial Mission) -->
+  <div class="tutorial-bar" id="tutorial-bar" hidden>
+    <div class="tut-head">
+      <span class="tut-pill" id="tut-step-pill">TRAINING · STEP 1/7</span>
+      <div class="tut-btns">
+        <button id="btn-tut-focus" title="Fly camera to tutorial target">⌖ SHOW TARGET</button>
+        <button id="btn-tut-skip" title="Advance to next hint">SKIP ▸</button>
+      </div>
+    </div>
+    <div class="tut-title" id="tut-title">Select NEON PULSE Club</div>
+    <div class="tut-body" id="tut-body"></div>
+  </div>
 
   <!-- LEFT DOCK: CLASSIC BULLFROG 4-AGENT SQUAD PANEL -->
   <aside class="hud-left">
@@ -91,7 +134,7 @@
       <small>CLICK TO JUMP</small>
     </div>
     <canvas id="radar-canvas" width="160" height="160"></canvas>
-    <div class="now-playing" id="now-playing" title="Click to cycle Suno v6 soundtrack tracks">♪ SUNO · Loading Tracks... ⏭</div>
+    <div class="now-playing" id="now-playing" title="Click to cycle 9-song Suno v6 soundtrack">♪ SUNO · Loading Tracks... ⏭</div>
   </aside>
 
   <!-- FLOATING 3D LANDMARK HOVER TOOLTIP -->
@@ -100,31 +143,85 @@
   <!-- FLOATING ACTION FEEDBACK TOAST -->
   <div class="toast" id="toast"></div>
 
-  <!-- START BRIEFING OVERLAY (Live 3D Neon City Runs Behind!) -->
-  <div class="modal-backdrop" id="modal-brief">
-    <div class="modal-card">
-      <h2>BLACKWIRE // NEW MERIDIAN</h2>
-      <p>Your 4-agent covert syndicate holds one safehouse in Midtown. Outmaneuver <b>Kinetix Corp</b>, <b>Iron Veil</b>, and the <b>NMPD</b> across a living 3D cyberpunk metropolis.</p>
-      <div class="brief-steps">
-        <div><b>1. CLICK ANY 3D LANDMARK</b> — Buildings glow in their owner's color (<span style="color:#22d3ee">Cyan = You</span>, <span style="color:#f43f5e">Crimson = Kinetix</span>, <span style="color:#f5b02e">Amber = Iron Veil</span>).</div>
-        <div><b>2. RUN 2 OPS PER TURN</b> — Seize commercial turf for <b>Credits</b>, wiretap radar grids for <b>Intel</b>, or hit <b>Power Substations</b> to black out adjacent Megacorp Towers before raiding.</div>
-        <div><b>3. UPGRADE YOUR 4 AGENTS</b> — Click <b>+AUG</b> on any agent portrait to install Optics, Armor, Persuadertron chips, or Gauss Carbines. Watch <b>Police Heat</b>!</div>
-        <div><b>VICTORY:</b> Control <b>60% of New Meridian</b> or seize all <b>3 Gold-Crowned Megacorp HQs</b> in Corpo Downtown.</div>
+  <!-- CINEMATIC TITLE SCREEN & MODE / MISSION SELECT DECK (Live 3D Orbiting City Behind!) -->
+  <div class="modal-backdrop title-backdrop" id="modal-title">
+    <div class="title-deck">
+      <div class="title-header">
+        <div class="title-kicker">NEW MERIDIAN // 2077 · COVERT SYNDICATE STRATEGY</div>
+        <h2 class="title-logo">BLACKWIRE</h2>
+        <p class="title-sub">Command 4 cyber-augmented agents across a living 3D metropolis. Outmaneuver <b>Kinetix Corp</b>, <b>Iron Veil</b>, and the <b>NMPD</b> with EMP blackouts, stealth choppers, and light-cycle runners.</p>
       </div>
-      <button class="modal-cta" id="btn-start-game">DEPLOY SQUAD TO NEW MERIDIAN ▸</button>
+
+      <!-- VIEW A: MAIN MODE SELECT -->
+      <div id="menu-main-view">
+        <div class="mode-grid">
+          <button class="mode-card is-featured" id="btn-mode-tutorial">
+            <div class="mode-top">
+              <span class="mode-name">▸ TUTORIAL: OPERATION FIRST WIRE</span>
+              <span class="mode-tag gold">START HERE</span>
+            </div>
+            <div class="mode-desc">Guided interactive mission with live tactical hints, pulsing 3D building beacons, and guaranteed Turn 1–2 training ops.</div>
+          </button>
+
+          <button class="mode-card" id="btn-mode-freeplay">
+            <div class="mode-top">
+              <span class="mode-name">▸ FREE PLAY: NEW MERIDIAN SANDBOX</span>
+              <span class="mode-tag cyan">24 LANDMARKS</span>
+            </div>
+            <div class="mode-desc">Full open-ended syndicate war. Flip 60% of New Meridian or seize all 3 gold-crowned Megacorp HQ Towers.</div>
+          </button>
+
+          <button class="mode-card" id="btn-mode-missions">
+            <div class="mode-top">
+              <span class="mode-name">▸ MISSIONS &amp; CHALLENGES</span>
+              <span class="mode-tag magenta" id="missions-progress-tag">4 SCENARIOS · MEDALS</span>
+            </div>
+            <div class="mode-desc">Curated stealth, blitz, and survival scenarios with replayable metrics: Best Turns, Peak Heat, Score &amp; S-Rank Medals.</div>
+          </button>
+
+          <button class="mode-card is-resume" id="btn-mode-resume" hidden>
+            <div class="mode-top">
+              <span class="mode-name">▸ CONTINUE ACTIVE CAMPAIGN</span>
+              <span class="mode-tag" id="resume-meta-tag">TURN 1</span>
+            </div>
+            <div class="mode-desc" id="resume-desc">Jump straight back into your saved operation in New Meridian.</div>
+          </button>
+        </div>
+
+        <div class="title-footer">
+          <span>♪ 9-Song Suno v6 Adaptive Soundtrack</span>
+          <span>·</span>
+          <span>Auto-Ducked Pro Mix (VO &gt; SFX &gt; Music)</span>
+          <span>·</span>
+          <span><a href="./kit.html" target="_blank" style="color:#67e8f9;text-decoration:none;">3D Kit Workbench ↗</a></span>
+        </div>
+      </div>
+
+      <!-- VIEW B: MISSIONS & CHALLENGES SUBMENU -->
+      <div id="menu-missions-view" hidden>
+        <div class="submenu-head">
+          <button class="btn-back" id="btn-missions-back">◂ BACK</button>
+          <span>TACTICAL CHALLENGES &amp; REPLAY METRICS</span>
+        </div>
+        <div class="mission-list" id="mission-list"></div>
+      </div>
     </div>
   </div>
 
-  <!-- VICTORY / DEFEAT MODAL -->
+  <!-- VICTORY / DEFEAT DEBRIEF MODAL WITH MEDAL & REPLAY METRICS -->
   <div class="modal-backdrop" id="modal-outcome" hidden>
     <div class="modal-card">
+      <div class="outcome-medal-row" id="outcome-medal-row"></div>
       <h2 id="outcome-title">SYNDICATE VICTORY</h2>
       <p id="outcome-reason"></p>
-      <p id="outcome-stats" style="color:#fde68a;font-weight:600;"></p>
-      <button class="modal-cta" id="btn-restart">START NEW CAMPAIGN (NEW SEED) ▸</button>
+      <div class="outcome-metrics" id="outcome-metrics"></div>
+      <div class="outcome-actions">
+        <button class="modal-cta" id="btn-restart">REPLAY SCENARIO ▸</button>
+        <button class="modal-cta-sec" id="btn-outcome-menu">MISSIONS &amp; MENU</button>
+      </div>
     </div>
   </div>
 
-  <script type="module" src="./js/game/ui.js?v=9"></script>
+  <script type="module" src="./js/game/ui.js?v=10"></script>
 </body>
 </html>

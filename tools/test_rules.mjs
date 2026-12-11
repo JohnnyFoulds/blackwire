@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { BlackwireGame, AUGMENTS } from "../web/js/game/rules.js";
+import { BlackwireGame, AUGMENTS, SCENARIOS } from "../web/js/game/rules.js";
 
 // 1. Unit tests for all core rules
 {
@@ -162,4 +162,36 @@ import { BlackwireGame, AUGMENTS } from "../web/js/game/rules.js";
   }
   console.log(`✓ Reckless-bot 50-game test: ${recklessLosses}/50 defeats (proves strategy matters!).`);
   assert.ok(recklessLosses >= 35, `Reckless spammer should lose often, got ${recklessLosses}/50`);
+}
+
+// 4. Tutorial & Challenge Scenario unit tests (win rules, Heat cap, Score & Medals!)
+{
+  const tut = new BlackwireGame(2077, "tutorial");
+  assert.equal(tut.scenarioId, "tutorial");
+  assert.equal(tut.selectedBlockId, "grand_concourse");
+  assert.equal(tut.executeOp("neon_pulse", "siphon").success, true, "Tutorial Turn 1 ops must succeed smoothly");
+  assert.equal(tut.executeOp("neon_pulse", "takeover").success, true);
+  tut.endTurn();
+  tut.executeOp("terrace_hall", "takeover");
+  tut.executeOp("midtown_garage", "takeover");
+  if (!tut.outcome) {
+    tut.endTurn();
+    tut.executeOp("cybermed_clinic", "takeover");
+  }
+  assert.equal(tut.outcome?.status, "victory", "Tutorial should complete upon claiming 5 blocks");
+  assert.ok(tut.outcome.score > 0 && tut.outcome.medal, "Victory must award score & medal");
+
+  // Ghost in the Grid hard Heat cap failure test
+  const ghost = new BlackwireGame(2077, "ghost_grid");
+  ghost.heat = 66;
+  ghost.executeOp("neon_pulse", "takeover"); // +10 heat -> 76% >= 70% cap!
+  assert.equal(ghost.outcome?.status, "defeat", "Ghost in the Grid must fail immediately at >= 70% Heat");
+
+  // All 6 scenarios instantiate & serialize cleanly
+  for (const id of Object.keys(SCENARIOS)) {
+    const sg = new BlackwireGame(2077, id);
+    const restored = BlackwireGame.fromSave(sg.serialize());
+    assert.equal(restored.scenarioId, id);
+  }
+  console.log("✓ Tutorial, Challenge scenarios, Heat cap & Medal scoring tests passed!");
 }
