@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { createSyndicateTextures } from "./textures.js?v=16";
-import { createAssetKit } from "./assets.js?v=16";
+import { createSyndicateTextures } from "./textures.js?v=17";
+import { createAssetKit } from "./assets.js?v=17";
 
 /**
  * Large 8x8 Non-Grid Cyberpunk Metropolis Composer & 36-Piece Asset Kit Gallery (v5).
@@ -893,13 +893,13 @@ export class SyndicateWorkbench {
       this.root.add(sig);
     }
 
-    // TRUE CLOSED-LOOP ELEVATED MAG-LEV CIRCUIT (Never falls off — smooth rounded corners + articulated 3-car bullet train!)
+    // TRUE CLOSED-LOOP ELEVATED MAG-LEV CIRCUIT (Exact C1-continuous rounded-rect rail + bogie-aligned 3-car train!)
     const loopInfo = this.kit.buildMonorailLoop({
       minX: -39.4,
       maxX: 39.4,
       minZ: -39.4,
       maxZ: 18.35,
-      radius: 4.2,
+      radius: 5.0,
       yH: 3.35,
       stationX: 5.0,
     });
@@ -907,7 +907,7 @@ export class SyndicateWorkbench {
     this.monorailCurve = loopInfo.curve;
     this.monorailLen = loopInfo.totalLen;
     this.monorailStationU = loopInfo.stationU;
-    this.monorailU = (loopInfo.stationU - 0.10 + 1.0) % 1.0;
+    this.monorailU = (loopInfo.stationU - 0.08 + 1.0) % 1.0;
 
     const station = this.kit.buildMonorailStation();
     station.position.set(5.0, 0, 18.35);
@@ -2165,14 +2165,17 @@ export class SyndicateWorkbench {
       }
 
       this.monorailU = (this.monorailU + (this.monorailSpeed * dt) / this.monorailLen) % 1.0;
-      const carGapU = 2.08 / this.monorailLen;
+      // Real bogie-aligned articulated rail physics: place each car cleanly between its front & rear axles!
+      const headS = this.monorailU * this.monorailLen;
+      const carSpacing = 2.04;
+      const halfBogie = 0.68;
       for (let ci = 0; ci < this.monorailCars.length; ci++) {
-        const u = (this.monorailU - ci * carGapU + 1.0) % 1.0;
-        const pt = this.monorailCurve.getPointAt(u);
-        const tan = this.monorailCurve.getTangentAt(u);
+        const centerS = headS - ci * carSpacing;
+        const front = this.monorailCurve.evalAtDist(centerS + halfBogie);
+        const rear = this.monorailCurve.evalAtDist(centerS - halfBogie);
         const car = this.monorailCars[ci];
-        car.position.set(pt.x, pt.y + 0.14, pt.z);
-        car.rotation.y = Math.atan2(tan.x, tan.z);
+        car.position.set((front.x + rear.x) * 0.5, front.y + 0.14, (front.z + rear.z) * 0.5);
+        car.rotation.y = Math.atan2(front.x - rear.x, front.z - rear.z);
       }
     } else if (this.monorailTrain) {
       this.monorailPos += dt * 5.2;

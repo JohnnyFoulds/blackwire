@@ -872,40 +872,89 @@ export function createAssetKit(tex) {
     return shadowify(g);
   }
 
-  /** Sleek Closed-Loop Elevated Mag-Lev Circuit with smooth rounded corners & Tron Y-pylons! */
-  function buildMonorailLoop({ minX = -39.4, maxX = 39.4, minZ = -39.4, maxZ = 18.35, radius = 4.2, yH = 3.35, stationX = 5.0 } = {}) {
+  /**
+   * Mathematically Exact C1-Continuous Closed-Loop Elevated Mag-Lev Circuit!
+   * Uses 4 exact straight segments + 4 exact circular quarter-arcs parameterized by true arc length
+   * (zero spline overshoot, zero corner wobble or whip!).
+   */
+  function buildMonorailLoop({ minX = -39.4, maxX = 39.4, minZ = -39.4, maxZ = 18.35, radius = 5.0, yH = 3.35, stationX = 5.0 } = {}) {
     const g = new THREE.Group();
-    const pts = [];
-    const arcSegs = 8;
-    const addCornerArc = (cx, cz, startAng, endAng) => {
-      for (let i = 0; i <= arcSegs; i++) {
-        const a = startAng + ((endAng - startAng) * i) / arcSegs;
-        pts.push(new THREE.Vector3(cx + Math.cos(a) * radius, yH, cz + Math.sin(a) * radius));
+    const R = radius;
+    const wStraight = (maxX - minX) - 2 * R;
+    const dStraight = (maxZ - minZ) - 2 * R;
+    const arcLen = Math.PI * 0.5 * R;
+
+    const pieces = [
+      { kind: "line", len: wStraight, x0: minX + R, z0: maxZ, x1: maxX - R, z1: maxZ, tx: 1, tz: 0 },
+      { kind: "arc", len: arcLen, cx: maxX - R, cz: maxZ - R, a0: Math.PI * 0.5, a1: 0 },
+      { kind: "line", len: dStraight, x0: maxX, z0: maxZ - R, x1: maxX, z1: minZ + R, tx: 0, tz: -1 },
+      { kind: "arc", len: arcLen, cx: maxX - R, cz: minZ + R, a0: 0, a1: -Math.PI * 0.5 },
+      { kind: "line", len: wStraight, x0: maxX - R, z0: minZ, x1: minX + R, z1: minZ, tx: -1, tz: 0 },
+      { kind: "arc", len: arcLen, cx: minX + R, cz: minZ + R, a0: -Math.PI * 0.5, a1: -Math.PI },
+      { kind: "line", len: dStraight, x0: minX, z0: minZ + R, x1: minX, z1: maxZ - R, tx: 0, tz: 1 },
+      { kind: "arc", len: arcLen, cx: minX + R, cz: maxZ - R, a0: Math.PI, a1: Math.PI * 0.5 },
+    ];
+
+    let totalLen = 0;
+    for (const pc of pieces) {
+      pc.s0 = totalLen;
+      totalLen += pc.len;
+      pc.s1 = totalLen;
+    }
+
+    const evalAtDist = (rawS) => {
+      const s = ((rawS % totalLen) + totalLen) % totalLen;
+      for (const pc of pieces) {
+        if (s <= pc.s1 || pc === pieces[pieces.length - 1]) {
+          const t = Math.max(0, Math.min(1, (s - pc.s0) / pc.len));
+          if (pc.kind === "line") {
+            return {
+              x: pc.x0 + (pc.x1 - pc.x0) * t,
+              y: yH,
+              z: pc.z0 + (pc.z1 - pc.z0) * t,
+              tx: pc.tx,
+              tz: pc.tz,
+            };
+          }
+          const a = pc.a0 + (pc.a1 - pc.a0) * t;
+          // Sweep is always negative (-PI/2), so derivative d/dt(cos a, sin a) = (sin a, -cos a)
+          return {
+            x: pc.cx + Math.cos(a) * R,
+            y: yH,
+            z: pc.cz + Math.sin(a) * R,
+            tx: Math.sin(a),
+            tz: -Math.cos(a),
+          };
+        }
       }
+      return { x: minX + R, y: yH, z: maxZ, tx: 1, tz: 0 };
     };
-    // Clockwise closed loop: South (+Z, heading +X) -> East (+X, heading -Z) -> North (-Z, heading -X) -> West (-X, heading +Z)
-    addCornerArc(maxX - radius, maxZ - radius, Math.PI * 0.5, 0);              // SE corner
-    addCornerArc(maxX - radius, minZ + radius, 0, -Math.PI * 0.5);            // NE corner
-    addCornerArc(minX + radius, minZ + radius, -Math.PI * 0.5, -Math.PI);     // NW corner
-    addCornerArc(minX + radius, maxZ - radius, Math.PI, Math.PI * 0.5);       // SW corner
 
-    const curve = new THREE.CatmullRomCurve3(pts, true, "centripetal", 0.15);
-    const totalLen = curve.getLength();
-    const samples = Math.round(totalLen / 1.45);
-    const up = new THREE.Vector3(0, 1, 0);
+    const curve = {
+      getPointAt(u) {
+        const e = evalAtDist(u * totalLen);
+        return new THREE.Vector3(e.x, e.y, e.z);
+      },
+      getTangentAt(u) {
+        const e = evalAtDist(u * totalLen);
+        return new THREE.Vector3(e.tx, 0, e.tz);
+      },
+      evalAtDist,
+    };
 
-    // Continuous segmented dark-obsidian track beam + glowing cyan top & bottom levitation rails
+    // Build crisp continuous dark-obsidian track beam + glowing cyan top & bottom rails along the exact loop
+    const segStep = 1.25;
+    const samples = Math.round(totalLen / segStep);
     for (let i = 0; i < samples; i++) {
-      const u0 = i / samples;
-      const u1 = ((i + 1) % samples) / samples;
-      const p0 = curve.getPointAt(u0);
-      const p1 = curve.getPointAt(u1);
-      const mid = new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5);
-      const segLen = p0.distanceTo(p1) + 0.08;
+      const p0 = evalAtDist((i / samples) * totalLen);
+      const p1 = evalAtDist((((i + 1) % samples) / samples) * totalLen);
+      const mx = (p0.x + p1.x) * 0.5;
+      const mz = (p0.z + p1.z) * 0.5;
+      const segLen = Math.hypot(p1.x - p0.x, p1.z - p0.z) + 0.08;
       const yaw = Math.atan2(p1.x - p0.x, p1.z - p0.z);
 
       const segGroup = new THREE.Group();
-      segGroup.position.copy(mid);
+      segGroup.position.set(mx, yH, mz);
       segGroup.rotation.y = yaw;
 
       const beam = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.28, segLen), matObsidian);
@@ -919,19 +968,17 @@ export function createAssetKit(tex) {
       g.add(segGroup);
     }
 
-    // Tron: Uprising angled Y-shaped skyway pylons spaced evenly around the full closed circuit!
-    const pylonCount = Math.floor(totalLen / 7.8);
+    // Angled Y-shaped futuristic skyway pylons spaced cleanly along the circuit
+    const pylonCount = Math.floor(totalLen / 8.0);
     for (let i = 0; i < pylonCount; i++) {
-      const u = i / pylonCount;
-      const p = curve.getPointAt(u);
-      const tan = curve.getTangentAt(u);
-      // Skip pylons inside the station platform or directly inside the sunken canal water channel
-      if (Math.abs(p.z - maxZ) < 1.2 && Math.abs(p.x - stationX) < 3.6) continue;
-      if (Math.abs(p.z - maxZ) < 1.2 && p.x > 21.4 && p.x < 28.6) continue;
+      const e = evalAtDist((i / pylonCount) * totalLen);
+      // Skip pylons inside Midtown Station or inside the East Canal water channel
+      if (Math.abs(e.z - maxZ) < 1.2 && Math.abs(e.x - stationX) < 3.6) continue;
+      if (Math.abs(e.z - maxZ) < 1.2 && e.x > 21.4 && e.x < 28.6) continue;
 
       const pg = new THREE.Group();
-      pg.position.set(p.x, 0, p.z);
-      pg.rotation.y = Math.atan2(tan.x, tan.z);
+      pg.position.set(e.x, 0, e.z);
+      pg.rotation.y = Math.atan2(e.tx, e.tz);
 
       const stem = new THREE.Mesh(new THREE.BoxGeometry(0.32, yH * 0.56, 0.28), matDarkSteel);
       stem.position.y = yH * 0.28;
@@ -950,17 +997,9 @@ export function createAssetKit(tex) {
       g.add(pg);
     }
 
-    // Find exact curve parameter u nearest the Midtown Commuter Station so train pauses smoothly there!
-    let stationU = 0;
-    let bestD = 999;
-    for (let i = 0; i < 400; i++) {
-      const u = i / 400;
-      const pt = curve.getPointAt(u);
-      const d = Math.hypot(pt.x - stationX, pt.z - maxZ);
-      if (d < bestD) { bestD = d; stationU = u; }
-    }
-
-    return { group: shadowify(g), curve, totalLen, stationU, up };
+    // Exact arc-length u of Midtown Station on South straightaway
+    const stationU = Math.max(0, Math.min(1, (stationX - (minX + R)) / totalLen));
+    return { group: shadowify(g), curve, totalLen, stationU };
   }
 
   /** Single Articulated Mag-Lev Bullet Car ("lead" | "mid" | "tail") aligned along +Z for curve tangent tracking! */
