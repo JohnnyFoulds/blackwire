@@ -1,5 +1,5 @@
 import * as THREE from "../../vendor/three.module.min.js";
-import { createAssetKit } from "./assets.js?v=28";
+import { createAssetKit } from "./assets.js?v=33";
 
 /**
  * OBSIDIAN GRID / MATRIX 3D Architectural Asset Pack (v1)
@@ -816,6 +816,44 @@ export function createGridAssetKit(tex) {
     return shadowify(g);
   }
 
+  /** 17. OBSIDIAN GRID ELEVATED MONORAIL STATION PLATFORM (Sleek Neon Canopy + Glowing Boarding Line!) */
+  function buildMonorailStation() {
+    const g = new THREE.Group();
+    const platY = 3.22;
+    const plat = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.24, 2.2), matObsidian);
+    plat.position.set(0, platY, 1.35);
+    // Glowing cyan boarding safety strip along the rail-side edge
+    const boardLine = noShad(new THREE.Mesh(new THREE.BoxGeometry(6.7, 0.04, 0.08), matCyan));
+    boardLine.position.set(0, platY + 0.14, 0.34);
+    // Pitch-black cantilevered canopy + translucent cyan skylight core + pure-white front laser trim
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.12, 2.45), matDarkGlass);
+    canopy.position.set(0, platY + 1.28, 1.35);
+    const canopyGlow = noShad(new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.05, 1.35), matCoreCyan));
+    canopyGlow.position.set(0, platY + 1.20, 1.35);
+    const frontTrim = noShad(new THREE.Mesh(new THREE.BoxGeometry(7.04, 0.06, 0.07), matWhite));
+    frontTrim.position.set(0, platY + 1.28, 2.58);
+    const rearTrim = noShad(new THREE.Mesh(new THREE.BoxGeometry(7.04, 0.05, 0.06), matCyan));
+    rearTrim.position.set(0, platY + 1.28, 0.14);
+    const railBar = noShad(new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.05, 0.05), matIceBlue));
+    railBar.position.set(0, platY + 0.44, 2.40);
+    g.add(plat, boardLine, canopy, canopyGlow, frontTrim, rearTrim, railBar);
+
+    for (const sx of [-2.8, 0, 2.8]) {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.32, platY - 0.1, 0.36), matObsidian);
+      col.position.set(sx, (platY - 0.1) / 2, 1.75);
+      const colStrip = noShad(new THREE.Mesh(new THREE.BoxGeometry(0.06, platY - 0.2, 0.38), matCyan));
+      colStrip.position.set(sx, (platY - 0.1) / 2, 1.75);
+      const topPost = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.28, 0.11), matSlateEdge);
+      topPost.position.set(sx, platY + 0.64, 2.36);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.14, 0.66), matObsidian);
+      foot.position.set(sx, 0.07, 1.75);
+      const footRim = noShad(new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.04, 0.70), matCyan));
+      footRim.position.set(sx, 0.15, 1.75);
+      g.add(col, colStrip, topPost, foot, footRim);
+    }
+    return shadowify(g);
+  }
+
   return {
     ...base,
     buildCorpoSkyscraper,
@@ -841,6 +879,7 @@ export function createGridAssetKit(tex) {
     buildSkybridge,
     buildCargoCrane,
     buildFreightBarge,
+    buildMonorailStation,
     buildSpinnerCar,
     buildCargoHauler,
     buildArmoredAPC,

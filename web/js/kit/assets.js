@@ -877,7 +877,16 @@ export function createAssetKit(tex) {
    * Uses 4 exact straight segments + 4 exact circular quarter-arcs parameterized by true arc length
    * (zero spline overshoot, zero corner wobble or whip!).
    */
-  function buildMonorailLoop({ minX = -39.4, maxX = 39.4, minZ = -39.4, maxZ = 18.35, radius = 5.0, yH = 3.35, stationX = 5.0 } = {}) {
+  function buildMonorailLoop({
+    minX = -39.4,
+    maxX = 39.4,
+    minZ = -39.4,
+    maxZ = 18.35,
+    radius = 5.0,
+    yH = 3.35,
+    stationX = 5.0,
+    stations = null,
+  } = {}) {
     const g = new THREE.Group();
     const R = radius;
     const wStraight = (maxX - minX) - 2 * R;
@@ -968,13 +977,17 @@ export function createAssetKit(tex) {
       g.add(segGroup);
     }
 
+    const stationList = Array.isArray(stations) && stations.length > 0
+      ? stations
+      : [{ x: stationX, z: maxZ, rotY: 0 }];
+
     // Angled Y-shaped futuristic skyway pylons spaced cleanly along the circuit
     const pylonCount = Math.floor(totalLen / 8.0);
     for (let i = 0; i < pylonCount; i++) {
       const e = evalAtDist((i / pylonCount) * totalLen);
-      // Skip pylons inside Midtown Station or inside the East Canal water channel
-      if (Math.abs(e.z - maxZ) < 1.2 && Math.abs(e.x - stationX) < 3.6) continue;
-      if (Math.abs(e.z - maxZ) < 1.2 && e.x > 21.4 && e.x < 28.6) continue;
+      // Skip pylons inside any of the District Monorail Stations or inside the East Canal water channel
+      if (stationList.some((st) => Math.hypot(e.x - st.x, e.z - st.z) < 3.8)) continue;
+      if ((Math.abs(e.z - maxZ) < 1.2 || Math.abs(e.z - minZ) < 1.2) && e.x > 21.4 && e.x < 28.6) continue;
 
       const pg = new THREE.Group();
       pg.position.set(e.x, 0, e.z);
@@ -997,9 +1010,23 @@ export function createAssetKit(tex) {
       g.add(pg);
     }
 
-    // Exact arc-length u of Midtown Station on South straightaway
-    const stationU = Math.max(0, Math.min(1, (stationX - (minX + R)) / totalLen));
-    return { group: shadowify(g), curve, totalLen, stationU };
+    // Exact arc-length u for every station on the 4 straight ring legs!
+    const computeStationU = (st) => {
+      for (const pc of [pieces[0], pieces[2], pieces[4], pieces[6]]) {
+        if (pc.tx !== 0 && Math.abs(st.z - pc.z0) < 0.8) {
+          const along = pc.tx > 0 ? st.x - pc.x0 : pc.x0 - st.x;
+          if (along >= 0 && along <= pc.len) return (pc.s0 + along) / totalLen;
+        }
+        if (pc.tz !== 0 && Math.abs(st.x - pc.x0) < 0.8) {
+          const along = pc.tz > 0 ? st.z - pc.z0 : pc.z0 - st.z;
+          if (along >= 0 && along <= pc.len) return (pc.s0 + along) / totalLen;
+        }
+      }
+      return Math.max(0, Math.min(1, (stationX - (minX + R)) / totalLen));
+    };
+    const stationUs = stationList.map(computeStationU);
+    const stationU = stationUs[0] ?? 0;
+    return { group: shadowify(g), curve, totalLen, stationU, stationUs };
   }
 
   /** Single Articulated Mag-Lev Bullet Car ("lead" | "mid" | "tail") aligned along +Z for curve tangent tracking! */

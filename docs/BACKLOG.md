@@ -61,8 +61,10 @@ Status Legend: `[ ]` Planned · `[~]` In Progress · `[x]` Shipped
 
 ---
 
-## Recently Shipped (`v19`–`v31`)
+## Recently Shipped (`v19`–`v33`)
 
+- [x] `v33` — 4-Station District Mag-Lev Ring Line (**Midtown South**, **Corpo Central**, **Westside Hab**, **Harbor Docklands**) with custom Obsidian Grid neon-canopy platforms & multi-stop smooth braking/boarding dwells.
+- [x] `v32` — Removed lightning spire from Obsidian Grid helipad tower and parked Downtown chopper flush on a glowing cyan `H` landing deck.
 - [x] `v31` — Full vocal soundtrack ON by default (`ALL`), 3 bespoke Obsidian Grid symphonic-electronic tracks (*Grid Horizon Overture*, *Vector Pursuit*, *Obsidian Pulse*), live `NOIR ↔ GRID` soundtrack crossfading & crystalline Grid tactical SFX.
 - [x] `v30` — Dynamic `Box3` skyline clearance for all Choppers, Drones & AVs (aircraft cruise above the tallest Obsidian Grid & Noir spires and hover cleanly over rooftops instead of clipping into high-rises).
 - [x] `v29` — Live `AUG 1/1` (`2/2` w/ Clinic) turn-quota badge, per-agent `+AUG x/4` counters & squad `x/16 AUG` total.

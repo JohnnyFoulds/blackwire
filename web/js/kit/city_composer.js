@@ -1,7 +1,7 @@
 import * as THREE from "../../vendor/three.module.min.js";
 import { createSyndicateTextures, createGridTextures } from "./textures.js?v=28";
-import { createAssetKit } from "./assets.js?v=28";
-import { createGridAssetKit } from "./grid_assets.js?v=32";
+import { createAssetKit } from "./assets.js?v=33";
+import { createGridAssetKit } from "./grid_assets.js?v=33";
 
 /**
  * Large 8x8 Non-Grid Cyberpunk Metropolis Composer & 36-Piece Asset Kit Gallery (v5).
@@ -238,6 +238,7 @@ export class SyndicateWorkbench {
     this.monorailCurve = null;
     this.monorailLen = 1;
     this.monorailStationU = 0;
+    this.monorailStationUs = [];
     this.monorailCars = [];
     this.monorailU = 0.0;
     this.monorailSpeed = 7.4;
@@ -552,6 +553,7 @@ export class SyndicateWorkbench {
     this.heatRoadblocks = [];
     this.monorailTrain = null;
     this.monorailCurve = null;
+    this.monorailStationUs = [];
     this.monorailCars = [];
     this.monorailU = 0.0;
     this.monorailDwell = 0;
@@ -1079,7 +1081,13 @@ export class SyndicateWorkbench {
       this.root.add(sig);
     }
 
-    // TRUE CLOSED-LOOP ELEVATED MAG-LEV CIRCUIT (Exact C1-continuous rounded-rect rail + bogie-aligned 3-car train!)
+    // TRUE 4-STATION DISTRICT RING ELEVATED MAG-LEV CIRCUIT (1 stop per major district, C1-continuous corners!)
+    const ringStations = [
+      { name: "Midtown South", x: 5.0, z: 18.35, rotY: 0 },
+      { name: "Harbor Docklands", x: 39.4, z: -15.0, rotY: Math.PI / 2 },
+      { name: "Corpo Central", x: -15.0, z: -39.4, rotY: Math.PI },
+      { name: "Westside Hab", x: -39.4, z: -5.0, rotY: -Math.PI / 2 },
+    ];
     const loopInfo = this.kit.buildMonorailLoop({
       minX: -39.4,
       maxX: 39.4,
@@ -1088,16 +1096,21 @@ export class SyndicateWorkbench {
       radius: 5.0,
       yH: 3.35,
       stationX: 5.0,
+      stations: ringStations,
     });
     this.root.add(loopInfo.group);
     this.monorailCurve = loopInfo.curve;
     this.monorailLen = loopInfo.totalLen;
     this.monorailStationU = loopInfo.stationU;
-    this.monorailU = (loopInfo.stationU - 0.08 + 1.0) % 1.0;
+    this.monorailStationUs = loopInfo.stationUs || [loopInfo.stationU];
+    this.monorailU = (loopInfo.stationU - 0.06 + 1.0) % 1.0;
 
-    const station = this.kit.buildMonorailStation();
-    station.position.set(5.0, 0, 18.35);
-    this.root.add(station);
+    for (const st of ringStations) {
+      const station = this.kit.buildMonorailStation();
+      station.position.set(st.x, 0, st.z);
+      station.rotation.y = st.rotY;
+      this.root.add(station);
+    }
 
     this.monorailCars = [
       this.kit.buildMonorailCar("lead"),
@@ -3165,22 +3178,24 @@ export class SyndicateWorkbench {
       posAttr.needsUpdate = true;
     }
 
-    // Articulated 3-Car Closed-Loop Mag-Lev Bullet Train (smooth rounded corners + station boarding pause!)
+    // Articulated 3-Car Closed-Loop Mag-Lev Bullet Train (smooth rounded corners + boarding stop at all 4 district stations!)
     if (this.monorailCurve && this.monorailCars.length > 0) {
       this.monorailStationCooldown = Math.max(0, this.monorailStationCooldown - dt);
-      const distToStation = Math.min(
-        Math.abs(this.monorailU - this.monorailStationU),
-        1 - Math.abs(this.monorailU - this.monorailStationU)
-      );
+      const stops = this.monorailStationUs.length ? this.monorailStationUs : [this.monorailStationU];
+      let distToStation = 1.0;
+      for (const su of stops) {
+        const d = Math.min(Math.abs(this.monorailU - su), 1 - Math.abs(this.monorailU - su));
+        if (d < distToStation) distToStation = d;
+      }
       if (this.monorailDwell > 0) {
         this.monorailDwell -= dt;
         this.monorailSpeed += (0 - this.monorailSpeed) * Math.min(1, dt * 8);
-      } else if (distToStation < 0.008 && this.monorailStationCooldown <= 0) {
-        this.monorailDwell = 2.4;
-        this.monorailStationCooldown = 14.0;
+      } else if (distToStation < 0.0075 && this.monorailStationCooldown <= 0) {
+        this.monorailDwell = 2.2;
+        this.monorailStationCooldown = 5.2;
       } else {
-        const approachFactor = distToStation < 0.04 && this.monorailStationCooldown <= 0 ? 0.38 : 1.0;
-        const targetSpd = 8.4 * approachFactor;
+        const approachFactor = distToStation < 0.032 && this.monorailStationCooldown <= 0 ? 0.40 : 1.0;
+        const targetSpd = 8.6 * approachFactor;
         this.monorailSpeed += (targetSpd - this.monorailSpeed) * Math.min(1, dt * 3.8);
       }
 
