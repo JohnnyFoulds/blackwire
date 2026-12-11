@@ -16,7 +16,13 @@
     "crown_of_glass.mp3",
     "sfx_emp_blackout.mp3",
     "sfx_chopper_pass.mp3",
-    "vo_deploy.mp3"
+    "vo_deploy.mp3",
+    "vo_rival_expand.mp3",
+    "vo_turf_lost.mp3",
+    "vo_defense_held.mp3",
+    "vo_lockdown.mp3",
+    "vo_crackdown.mp3",
+    "vo_turn_ready.mp3"
   ],
   "playlist": [
     "midnight_rain_focus",
@@ -149,6 +155,42 @@
       "file": "vo_deploy.mp3",
       "title": "Operations Dispatch VO",
       "maxSec": 17.0,
+      "trim": 1.0
+    },
+    "vo_rival_expand": {
+      "file": "vo_rival_expand.mp3",
+      "title": "Dispatch: Rival Syndicate Expanding",
+      "maxSec": 5.5,
+      "trim": 1.0
+    },
+    "vo_turf_lost": {
+      "file": "vo_turf_lost.mp3",
+      "title": "Dispatch: Hostile Seized Our Block",
+      "maxSec": 5.5,
+      "trim": 1.0
+    },
+    "vo_defense_held": {
+      "file": "vo_defense_held.mp3",
+      "title": "Dispatch: Hostile Raid Repelled",
+      "maxSec": 3.5,
+      "trim": 1.0
+    },
+    "vo_lockdown": {
+      "file": "vo_lockdown.mp3",
+      "title": "Dispatch: NMPD Lockdown Active",
+      "maxSec": 5.0,
+      "trim": 1.0
+    },
+    "vo_crackdown": {
+      "file": "vo_crackdown.mp3",
+      "title": "Dispatch: NMPD Crackdown",
+      "maxSec": 5.5,
+      "trim": 1.0
+    },
+    "vo_turn_ready": {
+      "file": "vo_turn_ready.mp3",
+      "title": "Dispatch: Advance Turn",
+      "maxSec": 5.0,
       "trim": 1.0
     }
   }

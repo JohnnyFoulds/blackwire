@@ -190,7 +190,7 @@ class BlackwireAudioEngine {
 
   async _loadManifest() {
     try {
-      const res = await fetch("./audio/tracks.json?v=16");
+      const res = await fetch("./audio/tracks.json?v=23");
       if (!res.ok) return;
       this.manifest = await res.json();
       const dir = this.manifest.directory || "./audio/";
