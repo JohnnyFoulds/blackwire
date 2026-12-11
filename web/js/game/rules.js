@@ -962,6 +962,9 @@ export class BlackwireGame {
 
   getSnapshot() {
     const ctrl = this.getControlSummary();
+    const ownsClinic = this.getBlock("cybermed_clinic")?.owner === "player";
+    const maxAugsPerTurn = ownsClinic ? 2 : 1;
+    const augsLeft = Math.max(0, maxAugsPerTurn - this.augsThisTurn);
     return {
       scenarioId: this.scenarioId,
       scenario: this.scenario,
@@ -969,6 +972,9 @@ export class BlackwireGame {
       turn: this.turn,
       opsLeft: this.opsLeft,
       maxOps: this.maxOps,
+      augsThisTurn: this.augsThisTurn,
+      maxAugsPerTurn,
+      augsLeft,
       credits: this.credits,
       intel: this.intel,
       heat: this.heat,

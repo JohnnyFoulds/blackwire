@@ -1,5 +1,5 @@
 import { SyndicateWorkbench } from "../kit/city_composer.js?v=28";
-import { BlackwireGame, AUGMENTS, FACTIONS, SCENARIOS } from "./rules.js?v=28";
+import { BlackwireGame, AUGMENTS, FACTIONS, SCENARIOS } from "./rules.js?v=29";
 import { sfx } from "./sfx_v2.js?v=28";
 
 const SAVE_KEY = "blackwire_v2_save";
@@ -328,14 +328,32 @@ function renderTopBar(snap) {
 function renderAgents(snap) {
   const host = document.getElementById("agent-grid");
   const ownsClinic = game.getBlock("cybermed_clinic")?.owner === "player";
+  const maxAugs = snap.maxAugsPerTurn ?? (ownsClinic ? 2 : 1);
+  const augsLeft = snap.augsLeft ?? Math.max(0, maxAugs - (snap.augsThisTurn || 0));
+  const totalInstalled = snap.agents.reduce((s, a) => s + a.augments.length, 0);
+  const cheapestAug = Math.min(...AUGMENTS.map((x) => (ownsClinic ? Math.round(x.cost * 0.8) : x.cost)));
+
+  const quotaEl = document.getElementById("squad-aug-quota");
+  if (quotaEl) {
+    quotaEl.textContent = augsLeft > 0 ? `AUG ${augsLeft}/${maxAugs}` : `AUG 0/${maxAugs}`;
+    quotaEl.classList.toggle("is-ready", augsLeft > 0 && !snap.outcome);
+    quotaEl.classList.toggle("is-empty", augsLeft <= 0 || Boolean(snap.outcome));
+    quotaEl.title =
+      augsLeft > 0
+        ? `${augsLeft} of ${maxAugs} free Cyber-Augment upgrade(s) left this turn (does not cost an Op!)${ownsClinic ? " · +CYBERMED 20% discount active" : " · Capture +CYBERMED for 2/turn & -20% cost"}`
+        : `0/${maxAugs} upgrades left this turn — resets on END TURN ▸${ownsClinic ? "" : " (capture +CYBERMED for 2/turn)"}`;
+  }
+
   document.getElementById("squad-totals").textContent =
-    `CMB ${snap.squadStats.combat} · NET ${snap.squadStats.net} · PRS ${snap.squadStats.persuade}`;
+    `CMB ${snap.squadStats.combat} · NET ${snap.squadStats.net} · PRS ${snap.squadStats.persuade} · ${totalInstalled}/${snap.agents.length * AUGMENTS.length} AUG`;
 
   host.innerHTML = "";
   for (const a of snap.agents) {
     const card = document.createElement("div");
     card.className = `agent-card${a.hp <= 0 ? " is-down" : ""}`;
     const isDrawerOpen = openAugAgentId === a.id;
+    const isMaxed = a.augments.length >= AUGMENTS.length;
+    const canUpgradeNow = augsLeft > 0 && !isMaxed && snap.credits >= cheapestAug && !snap.outcome;
 
     const augTags = a.augments
       .map((id) => {
@@ -343,6 +361,16 @@ function renderAgents(snap) {
         return `<span class="aug-chip">${meta ? meta.name.split(" ")[0] : id}</span>`;
       })
       .join("");
+
+    const augBtnCls = [
+      "btn-aug-toggle",
+      isDrawerOpen ? "is-active" : "",
+      canUpgradeNow ? "is-ready" : "",
+      augsLeft <= 0 || isMaxed ? "is-spent" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const augBtnLabel = isMaxed ? `MAX ${AUGMENTS.length}/${AUGMENTS.length}` : `+AUG ${a.augments.length}/${AUGMENTS.length}`;
 
     card.innerHTML = `
       <div class="agent-row">
@@ -355,7 +383,7 @@ function renderAgents(snap) {
         </div>
         <div style="display:flex;gap:3px;">
           ${a.hp < a.maxHp ? `<button class="btn-heal" data-agent="${a.id}" title="Restore HP">HEAL</button>` : ""}
-          <button class="btn-aug-toggle ${isDrawerOpen ? "is-active" : ""}" data-agent="${a.id}">+AUG</button>
+          <button class="${augBtnCls}" data-agent="${a.id}" title="${isMaxed ? "All 4 cyber-augments installed" : augsLeft > 0 ? `${augsLeft}/${maxAugs} upgrade(s) available this turn` : `0/${maxAugs} upgrades left this turn (resets next turn)`}">${augBtnLabel}</button>
         </div>
       </div>
       <div class="hp-bar"><div class="hp-fill ${a.hp <= 35 ? "low" : ""}" style="width:${a.hp}%"></div></div>
@@ -371,12 +399,20 @@ function renderAgents(snap) {
     if (isDrawerOpen) {
       const drawer = document.createElement("div");
       drawer.className = "aug-drawer";
+      const note = document.createElement("div");
+      note.className = `aug-drawer-note${augsLeft > 0 ? " is-ready" : ""}`;
+      note.textContent =
+        augsLeft > 0
+          ? `${augsLeft}/${maxAugs} upgrade${augsLeft > 1 ? "s" : ""} left this turn${ownsClinic ? " · -20% Clinic" : ""}`
+          : `0/${maxAugs} left this turn — resets on END TURN ▸`;
+      drawer.appendChild(note);
+
       for (const aug of AUGMENTS) {
         const has = a.augments.includes(aug.id);
         const price = ownsClinic ? Math.round(aug.cost * 0.8) : aug.cost;
         const btn = document.createElement("button");
         btn.className = "aug-btn";
-        btn.disabled = has || snap.credits < price || Boolean(snap.outcome);
+        btn.disabled = has || augsLeft <= 0 || snap.credits < price || Boolean(snap.outcome);
         btn.innerHTML = `<span>${has ? "✓ " : ""}${aug.name} (+${aug.bonus} ${aug.stat.toUpperCase()})</span><small>${has ? "ON" : `₵${price}`}</small>`;
         btn.addEventListener("click", () => {
           const r = game.installAugment(a.id, aug.id);

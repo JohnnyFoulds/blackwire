@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#070c18">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@600;700&display=swap">
-  <link rel="stylesheet" href="./css/blackwire_v2.css?v=27">
+  <link rel="stylesheet" href="./css/blackwire_v2.css?v=29">
   <script type="importmap">
     {
       "imports": {
@@ -109,7 +109,10 @@
   <aside class="hud-left">
     <section class="panel">
       <div class="panel-head">
-        <span>4-AGENT SQUAD</span>
+        <div class="panel-head-row">
+          <span>4-AGENT SQUAD</span>
+          <span class="aug-quota-pill is-ready" id="squad-aug-quota" title="Free Cyber-Augment upgrades remaining this turn">AUG 1/1</span>
+        </div>
         <small id="squad-totals">CMB 8 · NET 7 · PRS 8</small>
       </div>
       <div class="agent-grid" id="agent-grid"></div>
@@ -347,6 +350,6 @@
       }, 6500);
     })();
   </script>
-  <script type="module" src="./js/game/ui.js?v=28"></script>
+  <script type="module" src="./js/game/ui.js?v=29"></script>
 </body>
 </html>
