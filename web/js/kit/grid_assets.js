@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createAssetKit } from "./assets.js?v=24";
+import { createAssetKit } from "./assets.js?v=26";
 
 /**
  * OBSIDIAN GRID / MATRIX 3D Architectural Asset Pack (v1)
@@ -20,63 +20,71 @@ export function createGridAssetKit(tex) {
   const shadowify = (group) => {
     group.traverse((o) => {
       if (o.isMesh) {
-        o.castShadow = !o.userData.noShadow;
-        o.receiveShadow = true;
+        const unlit = Boolean(o.userData.noShadow);
+        o.castShadow = !unlit;
+        o.receiveShadow = !unlit;
       }
     });
     return group;
   };
 
-  // Core Obsidian & Neon Grid PBR Materials
-  const matObsidian = new THREE.MeshStandardMaterial({
+  const share = (mat) => {
+    mat.userData.shared = true;
+    return mat;
+  };
+
+  // Core Obsidian & Neon Grid PBR Materials (marked shared so city rebuilds never recompile shaders!)
+  const matObsidian = share(new THREE.MeshStandardMaterial({
     color: 0x050912,
     roughness: 0.16,
     metalness: 0.88,
-  });
-  const matDarkGlass = new THREE.MeshStandardMaterial({
+  }));
+  const matDarkGlass = share(new THREE.MeshStandardMaterial({
     color: 0x091324,
     roughness: 0.12,
     metalness: 0.92,
-  });
-  const matSlateEdge = new THREE.MeshStandardMaterial({
+  }));
+  const matSlateEdge = share(new THREE.MeshStandardMaterial({
     color: 0x112038,
     roughness: 0.24,
     metalness: 0.76,
-  });
-  const matWallPanel = new THREE.MeshStandardMaterial({
+  }));
+  const matWallPanel = share(new THREE.MeshStandardMaterial({
     map: tex.concreteWall,
     color: 0x142640,
     roughness: 0.22,
     metalness: 0.82,
-  });
+  }));
 
-  const matWhite = new THREE.MeshBasicMaterial({ color: 0xf0fdff });
-  const matCyan = new THREE.MeshBasicMaterial({ color: 0x38e8ff });
-  const matIceBlue = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
-  const matOrange = new THREE.MeshBasicMaterial({ color: 0xff6a1a });
-  const matCrimson = new THREE.MeshBasicMaterial({ color: 0xff2255 });
+  const matWhite = share(new THREE.MeshBasicMaterial({ color: 0xf0fdff }));
+  const matCyan = share(new THREE.MeshBasicMaterial({ color: 0x38e8ff }));
+  const matIceBlue = share(new THREE.MeshBasicMaterial({ color: 0x7dd3fc }));
+  const matOrange = share(new THREE.MeshBasicMaterial({ color: 0xff6a1a }));
+  const matCrimson = share(new THREE.MeshBasicMaterial({ color: 0xff2255 }));
+  const matCyanWire = share(new THREE.MeshBasicMaterial({ color: 0x38e8ff, wireframe: true, transparent: true, opacity: 0.72 }));
+  const matHoloWallAds = tex.holoWallAds.map((t) => share(new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })));
 
-  const matCoreCyan = new THREE.MeshBasicMaterial({
+  const matCoreCyan = share(new THREE.MeshBasicMaterial({
     color: 0x22d3ee,
     transparent: true,
     opacity: 0.42,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-  });
-  const matCoreWhite = new THREE.MeshBasicMaterial({
+  }));
+  const matCoreWhite = share(new THREE.MeshBasicMaterial({
     color: 0xe0fbff,
     transparent: true,
     opacity: 0.52,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-  });
-  const matCoreOrange = new THREE.MeshBasicMaterial({
+  }));
+  const matCoreOrange = share(new THREE.MeshBasicMaterial({
     color: 0xff6a1a,
     transparent: true,
     opacity: 0.36,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-  });
+  }));
 
   const noShad = (m) => {
     m.userData.noShadow = true;
@@ -255,7 +263,7 @@ export function createGridAssetKit(tex) {
     g.add(uGrp);
 
     // Floating holographic vertical sign panel on flank
-    const adMat = new THREE.MeshBasicMaterial({ map: tex.holoWallAds[variant % tex.holoWallAds.length], side: THREE.DoubleSide });
+    const adMat = matHoloWallAds[variant % matHoloWallAds.length];
     const ad = noShad(new THREE.Mesh(new THREE.PlaneGeometry(0.95, 2.3), adMat));
     ad.position.set(w / 2 + 0.10, h1 * 0.58, 0);
     ad.rotation.y = Math.PI / 2;
@@ -414,18 +422,20 @@ export function createGridAssetKit(tex) {
     return shadowify(g);
   }
 
-  function buildTownhouseRow(w = 4.4, d = 2.8, count = 3) {
+  function buildTownhouseRow(w = 4.4, d = 2.8, variant = 0) {
     const g = new THREE.Group();
+    const count = 3;
     const unitW = w / count;
+    const alt = Math.abs(Math.floor(variant)) % 2;
     for (let i = 0; i < count; i++) {
-      const h = 1.9 + (i % 2) * 0.45;
+      const h = 1.9 + ((i + alt) % 2) * 0.45;
       const x = -w / 2 + unitW * (i + 0.5);
       const u = new THREE.Group();
       u.position.x = x;
       const box = new THREE.Mesh(new THREE.BoxGeometry(unitW - 0.14, h, d), matObsidian);
       box.position.y = h / 2;
       u.add(box);
-      addNeonFrame(u, unitW - 0.14, h, d, 0, i % 2 === 0 ? matCyan : matWhite, { corners: true, roof: true, thick: 0.045 });
+      addNeonFrame(u, unitW - 0.14, h, d, 0, (i + alt) % 2 === 0 ? matCyan : matWhite, { corners: true, roof: true, thick: 0.045 });
       addCircuitSlits(u, unitW - 0.14, d, 0.85, 2, 0.72, matIceBlue);
       g.add(u);
     }
@@ -489,12 +499,7 @@ export function createGridAssetKit(tex) {
       trunk.position.set(tx, 0.55, tz);
       const canopy = noShad(new THREE.Mesh(new THREE.OctahedronGeometry(0.58, 0), i % 2 === 0 ? matCoreCyan : matCoreWhite));
       canopy.position.set(tx, 1.45, tz);
-      const wire = noShad(
-        new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.62, 0),
-          new THREE.MeshBasicMaterial({ color: 0x38e8ff, wireframe: true, transparent: true, opacity: 0.72 })
-        )
-      );
+      const wire = noShad(new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), matCyanWire));
       wire.position.set(tx, 1.45, tz);
       g.add(trunk, canopy, wire);
     }
@@ -620,7 +625,7 @@ export function createGridAssetKit(tex) {
   function buildNoodleStall(accentHex = 0x38e8ff) {
     // Sleek cantilevered curved Grid Street Kiosk (matches black-with-cyan-edge canopy in reference #1!)
     const g = new THREE.Group();
-    const accMat = new THREE.MeshBasicMaterial({ color: accentHex === 0xf97316 ? 0xff6a1a : 0x38e8ff });
+    const accMat = accentHex === 0xf97316 ? matOrange : matCyan;
     const basePad = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.10, 1.1), matObsidian);
     basePad.position.y = 0.05;
     const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.10, 1.15), matDarkGlass);
@@ -705,7 +710,7 @@ export function createGridAssetKit(tex) {
   /** 15. SLEEK OBSIDIAN LIGHT-RUNNER VEHICLES & GRID-SUIT PROGRAMS! */
   function buildSpinnerCar(_bodyHex = 0x050912, accentHex = 0x38e8ff) {
     const g = new THREE.Group();
-    const neonMat = new THREE.MeshBasicMaterial({ color: accentHex === 0xf43f5e ? 0xff6a1a : 0x38e8ff });
+    const neonMat = accentHex === 0xf43f5e ? matOrange : matCyan;
     // Ultra-low obsidian wedge light-runner chassis
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.24, 1.92), matObsidian);
     body.position.y = 0.24;

@@ -705,8 +705,8 @@ export function createSyndicateTextures() {
  * Pitch-black glossy obsidian architecture, blazing electric-cyan & pure-white edge light-lines,
  * hexagonal wet-mirror roadways, glowing cyan plaza circuits, and high-contrast geometric vector signs.
  */
-export function createGridTextures() {
-  const base = createSyndicateTextures();
+export function createGridTextures(baseTex = null) {
+  const base = baseTex || createSyndicateTextures();
 
   // 1. Glossy Obsidian Geometric Grid Plaza (deep black-navy tiles + hairline electric-cyan circuit seams!)
   const [cPlaza, ctxP] = makeCanvas(512, 512);

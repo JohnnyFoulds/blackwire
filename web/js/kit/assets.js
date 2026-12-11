@@ -2730,6 +2730,7 @@ export function createAssetKit(tex) {
     });
     const selRing = new THREE.Mesh(selGeo, selMat);
     selRing.position.y = 0.07;
+    selRing.visible = false;
     selRing.userData.noShadow = true;
     g.add(selRing);
 
@@ -2782,6 +2783,7 @@ export function createAssetKit(tex) {
     });
     const tutBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.35, 18, 16, 1, true), tutMat);
     tutBeam.position.y = 9.0;
+    tutBeam.visible = false;
     tutBeam.userData.noShadow = true;
     g.add(tutBeam);
 
@@ -2798,6 +2800,7 @@ export function createAssetKit(tex) {
     });
     const warnRing = new THREE.Mesh(warnGeo, warnMat);
     warnRing.position.y = heightY - 0.1;
+    warnRing.visible = false;
     warnRing.userData.noShadow = true;
     g.add(warnRing);
 
@@ -2840,11 +2843,17 @@ export function createAssetKit(tex) {
     hitBox.userData.noShadow = true;
     g.add(hitBox);
 
+    for (const pm of [borderMat, selMat, beaconMat, skyBeamMat, tutMat, warnMat, empRingMat]) {
+      if (pm) pm.userData.perBuild = true;
+    }
+
     g.userData = {
       borderMat,
       beaconMat,
       selMat,
+      selRing,
       warnMat,
+      warnRing,
       blackoutGroup,
       empRingMat,
       empScan1,
