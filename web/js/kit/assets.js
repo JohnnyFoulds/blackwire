@@ -1,4 +1,4 @@
-import * as THREE from "three";
+import * as THREE from "../../vendor/three.module.min.js";
 
 /**
  * Bullfrog 1993 Syndicate — Expanded Modular 3D Architectural, Vehicle & Street Kit (v3).

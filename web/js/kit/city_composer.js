@@ -1,7 +1,7 @@
-import * as THREE from "three";
-import { createSyndicateTextures, createGridTextures } from "./textures.js?v=26";
-import { createAssetKit } from "./assets.js?v=26";
-import { createGridAssetKit } from "./grid_assets.js?v=26";
+import * as THREE from "../../vendor/three.module.min.js";
+import { createSyndicateTextures, createGridTextures } from "./textures.js?v=27";
+import { createAssetKit } from "./assets.js?v=27";
+import { createGridAssetKit } from "./grid_assets.js?v=27";
 
 /**
  * Large 8x8 Non-Grid Cyberpunk Metropolis Composer & 36-Piece Asset Kit Gallery (v5).
@@ -106,7 +106,7 @@ export const CAMERA_PRESETS = {
 };
 
 export class SyndicateWorkbench {
-  constructor(container, onHudUpdate) {
+  constructor(container, onHudUpdate, opts = {}) {
     this.container = container;
     this.onHudUpdate = onHudUpdate;
 
@@ -171,8 +171,8 @@ export class SyndicateWorkbench {
     this.scene.add(this.magentaFill);
 
     this.packs = {};
-    this.cityStyle = "noir";
-    const initialPack = this._getAssetPack("noir");
+    this.cityStyle = opts?.initialStyle === "grid" ? "grid" : "noir";
+    const initialPack = this._getAssetPack(this.cityStyle);
     this.tex = initialPack.tex;
     this.kit = initialPack.kit;
 
@@ -181,7 +181,7 @@ export class SyndicateWorkbench {
 
     this.mode = "city";
     this.activePreset = "city";
-    this.mood = "neon";
+    this.mood = this.cityStyle === "grid" ? "grid" : "neon";
     this.seed = 2077;
     this.rainEnabled = true;
 
@@ -255,7 +255,12 @@ export class SyndicateWorkbench {
 
     this._bindEvents();
     this._initRain();
-    this.setMood("neon");
+    if (this.cityStyle === "grid" && this.rainLines?.material) {
+      this.rainLines.material.color.setHex(0x67e8f9);
+      this.rainLines.material.opacity = 0.22;
+    }
+    // Apply mood lighting without rebuilding twice, then build city strictly ONCE on boot!
+    this._applyMoodLighting(this.mood);
     this.buildCity(this.seed);
     this._animate();
   }
@@ -446,7 +451,7 @@ export class SyndicateWorkbench {
     this.renderer.setSize(w, h);
   }
 
-  setMood(moodKey) {
+  _applyMoodLighting(moodKey) {
     const m = MOODS[moodKey] || MOODS.neon;
     this.mood = moodKey;
     this.scene.background = new THREE.Color(m.bg);
@@ -458,7 +463,11 @@ export class SyndicateWorkbench {
     this.sun.intensity = m.sunInt;
     this.rim.color.setHex(m.rimColor);
     this.rim.intensity = m.rimInt;
-    this.magentaFill.intensity = moodKey === "neon" ? 0.24 : 0.05;
+    this.magentaFill.intensity = moodKey === "neon" ? 0.24 : 0.04;
+  }
+
+  setMood(moodKey) {
+    this._applyMoodLighting(moodKey);
     if (this.mode === "city") this.buildCity(this.seed);
     else this.buildGallery();
   }

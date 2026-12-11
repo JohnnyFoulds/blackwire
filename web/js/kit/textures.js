@@ -1,4 +1,4 @@
-import * as THREE from "three";
+import * as THREE from "../../vendor/three.module.min.js";
 
 /**
  * High-Detail Procedural PBR Texture Set (Diffuse + Bump + Roughness) for 1993 Syndicate 3D Kit.

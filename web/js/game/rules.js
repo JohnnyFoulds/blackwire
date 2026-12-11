@@ -917,23 +917,42 @@ export class BlackwireGame {
   }
 
   static fromSave(data) {
-    if (!data || data.version !== 2 || !Array.isArray(data.blocks)) return null;
+    if (!data || typeof data !== "object" || data.version !== 2 || !Array.isArray(data.blocks)) return null;
     const g = new BlackwireGame(data.seed || 2077, data.scenarioId || "freeplay");
-    g.turn = data.turn || 1;
-    g.opsLeft = typeof data.opsLeft === "number" ? data.opsLeft : 2;
-    g.augsThisTurn = data.augsThisTurn || 0;
-    g.credits = typeof data.credits === "number" ? data.credits : 135;
-    g.intel = typeof data.intel === "number" ? data.intel : 20;
-    g.heat = typeof data.heat === "number" ? data.heat : 0;
-    g.outcome = data.outcome || null;
-    if (data.metrics) g.metrics = { ...g.metrics, ...data.metrics };
-    g.squadBlockId = data.squadBlockId || "grand_concourse";
-    g.selectedBlockId = data.selectedBlockId || "neon_pulse";
-    if (Array.isArray(data.agents) && data.agents.length === 4) g.agents = data.agents;
+    g.turn = Number.isFinite(data.turn) && data.turn >= 1 ? data.turn : 1;
+    g.opsLeft = Number.isFinite(data.opsLeft) ? data.opsLeft : 2;
+    g.augsThisTurn = Number.isFinite(data.augsThisTurn) ? data.augsThisTurn : 0;
+    g.credits = Number.isFinite(data.credits) ? data.credits : 135;
+    g.intel = Number.isFinite(data.intel) ? data.intel : 20;
+    g.heat = Number.isFinite(data.heat) ? Math.max(0, Math.min(100, data.heat)) : 0;
+    g.outcome = data.outcome && typeof data.outcome === "object" ? data.outcome : null;
+    if (data.metrics && typeof data.metrics === "object") g.metrics = { ...g.metrics, ...data.metrics };
+    g.squadBlockId = g.getBlock(data.squadBlockId) ? data.squadBlockId : "grand_concourse";
+    g.selectedBlockId = g.getBlock(data.selectedBlockId) ? data.selectedBlockId : "neon_pulse";
+    if (
+      Array.isArray(data.agents) &&
+      data.agents.length === 4 &&
+      data.agents.every((a) => a && typeof a.id === "string" && typeof a.name === "string" && Number.isFinite(a.hp))
+    ) {
+      g.agents = data.agents.map((a, idx) => ({
+        ...g.agents[idx],
+        ...a,
+        augments: Array.isArray(a.augments) ? a.augments : [],
+      }));
+    }
     if (Array.isArray(data.log) && data.log.length > 0) g.log = data.log;
+    const validOwners = new Set(["player", "rival_a", "rival_b", "neutral"]);
     for (const saved of data.blocks) {
+      if (!saved || typeof saved.id !== "string") continue;
       const b = g.getBlock(saved.id);
-      if (b) Object.assign(b, saved);
+      if (!b) continue;
+      if (validOwners.has(saved.owner)) b.owner = saved.owner;
+      if (typeof saved.fortified === "boolean") b.fortified = saved.fortified;
+      if (typeof saved.safehouse === "boolean") b.safehouse = saved.safehouse;
+      if (Number.isFinite(saved.blackoutTurns)) b.blackoutTurns = saved.blackoutTurns;
+      if (Number.isFinite(saved.lockdownTurns)) b.lockdownTurns = saved.lockdownTurns;
+      if (Number.isFinite(saved.capturedTurn)) b.capturedTurn = saved.capturedTurn;
+      if (typeof saved.recon === "boolean") b.recon = saved.recon;
     }
     // Re-seed PRNG deterministically forward by turn so saves never repeat identical rolls
     g.rng = mulberry32((g.seed + g.turn * 7919) >>> 0);

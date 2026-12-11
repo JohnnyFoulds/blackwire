@@ -1,6 +1,6 @@
-import { SyndicateWorkbench } from "../kit/city_composer.js?v=26";
-import { BlackwireGame, AUGMENTS, FACTIONS, SCENARIOS } from "./rules.js?v=26";
-import { sfx } from "./sfx_v2.js?v=26";
+import { SyndicateWorkbench } from "../kit/city_composer.js?v=27";
+import { BlackwireGame, AUGMENTS, FACTIONS, SCENARIOS } from "./rules.js?v=27";
+import { sfx } from "./sfx_v2.js?v=27";
 
 const SAVE_KEY = "blackwire_v2_save";
 const RECORDS_KEY = "blackwire_records_v1";
@@ -22,7 +22,10 @@ function loadSavedGame() {
 function loadRecords() {
   try {
     const raw = localStorage.getItem(RECORDS_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+    }
   } catch {
     // Ignore storage errors
   }
@@ -190,7 +193,6 @@ function persistGame() {
   }
 }
 
-const wb = new SyndicateWorkbench(document.getElementById("stage"), () => {});
 let activeCityStyle = (() => {
   try {
     return localStorage.getItem(STYLE_KEY) === "grid" ? "grid" : "noir";
@@ -199,11 +201,35 @@ let activeCityStyle = (() => {
   }
 })();
 
-function applyCityStyle(styleKey, announce = false) {
-  const key = styleKey === "grid" ? "grid" : "noir";
-  activeCityStyle = key;
-  try { localStorage.setItem(STYLE_KEY, key); } catch {}
-  wb.setCityStyle(key, true);
+function reportBootError(err) {
+  const box = document.getElementById("boot-error");
+  const msgEl = document.getElementById("boot-error-msg");
+  if (msgEl) msgEl.textContent = err?.message || String(err || "Unknown initialization error");
+  if (box) box.hidden = false;
+  console.error("[BLACKWIRE boot error]", err);
+}
+
+let wb = null;
+try {
+  wb = new SyndicateWorkbench(document.getElementById("stage"), () => {}, { initialStyle: activeCityStyle });
+} catch (err) {
+  reportBootError(err);
+  // Safe no-op fallback so UI/menu still responds and displays diagnostics instead of silently freezing
+  wb = {
+    setCityStyle: () => activeCityStyle,
+    setCameraPreset: () => {},
+    setTitleOrbit: () => {},
+    setTutorialTarget: () => {},
+    buildCity: () => {},
+    attachGame: () => {},
+    syncGameState: () => {},
+    focusBlock: () => {},
+    toggleRain: () => false,
+    dispatchActionUnit: () => {},
+  };
+}
+
+function syncStyleButtons(key) {
   const topBtn = document.getElementById("btn-style");
   if (topBtn) {
     topBtn.textContent = key === "grid" ? "GRID" : "NOIR";
@@ -212,6 +238,14 @@ function applyCityStyle(styleKey, announce = false) {
   document.querySelectorAll(".style-pill").forEach((p) => {
     p.classList.toggle("is-active", p.dataset.style === key);
   });
+}
+
+function applyCityStyle(styleKey, announce = false) {
+  const key = styleKey === "grid" ? "grid" : "noir";
+  activeCityStyle = key;
+  try { localStorage.setItem(STYLE_KEY, key); } catch {}
+  wb.setCityStyle(key, true);
+  syncStyleButtons(key);
   if (announce) {
     showToast(key === "grid" ? "City Pack: OBSIDIAN GRID MATRIX" : "City Pack: NEON NOIR METROPOLIS");
   }
@@ -1616,7 +1650,12 @@ document.getElementById("btn-outcome-menu").addEventListener("click", () => {
 });
 
 // Boot live orbiting 3D New Meridian behind the Title Command Deck!
-if (activeCityStyle === "grid") applyCityStyle("grid", false);
-wb.attachGame(game.getSnapshot(), (blockId) => selectBlock(blockId, false), handleBlockHover, handleAmbientClick);
-wb.setCameraPreset("city", true);
-renderAll();
+try {
+  syncStyleButtons(activeCityStyle);
+  wb.attachGame(game.getSnapshot(), (blockId) => selectBlock(blockId, false), handleBlockHover, handleAmbientClick);
+  wb.setCameraPreset("city", true);
+  renderAll();
+  window.__bwBooted = true;
+} catch (err) {
+  reportBootError(err);
+}

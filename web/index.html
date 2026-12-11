@@ -10,12 +10,11 @@
   <meta name="theme-color" content="#070c18">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@600;700&display=swap">
-  <link rel="stylesheet" href="./css/blackwire_v2.css?v=24">
+  <link rel="stylesheet" href="./css/blackwire_v2.css?v=27">
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        "three": "./vendor/three.module.min.js"
       }
     }
   </script>
@@ -197,6 +196,14 @@
         <p class="title-sub">Command 4 cyber-augmented agents across a living 3D metropolis. Outmaneuver <b>Kinetix Corp</b>, <b>Iron Veil</b>, and the <b>NMPD</b> with EMP blackouts, stealth choppers, and light-cycle runners.</p>
       </div>
 
+      <div class="boot-error" id="boot-error" hidden>
+        <div class="boot-error-title">⚠ ENGINE INITIALIZATION ISSUE</div>
+        <div class="boot-error-msg" id="boot-error-msg"></div>
+        <div class="boot-error-actions">
+          <button type="button" id="btn-boot-reset">CLEAR CACHE &amp; RELOAD</button>
+        </div>
+      </div>
+
       <!-- VIEW A: MAIN MODE SELECT -->
       <div id="menu-main-view">
         <div class="style-picker" role="group" aria-label="3D City Architecture Pack">
@@ -308,6 +315,38 @@
     </div>
   </div>
 
-  <script type="module" src="./js/game/ui.js?v=26"></script>
+  <script>
+    (function () {
+      function showBootErr(msg) {
+        var box = document.getElementById("boot-error");
+        var txt = document.getElementById("boot-error-msg");
+        if (txt && !txt.textContent) txt.textContent = msg;
+        if (box) box.hidden = false;
+      }
+      window.addEventListener("error", function (e) {
+        if (!window.__bwBooted) showBootErr(e && e.message ? e.message : "Failed to load game engine script.");
+      });
+      window.addEventListener("unhandledrejection", function (e) {
+        if (!window.__bwBooted) showBootErr(e && e.reason ? String(e.reason) : "Unhandled startup error.");
+      });
+      var resetBtn = document.getElementById("btn-boot-reset");
+      if (resetBtn) {
+        resetBtn.addEventListener("click", function () {
+          try {
+            localStorage.removeItem("blackwire_v2_save");
+            localStorage.removeItem("blackwire_city_style_v1");
+            localStorage.removeItem("blackwire_records_v1");
+          } catch (_) {}
+          location.reload();
+        });
+      }
+      setTimeout(function () {
+        if (!window.__bwBooted) {
+          showBootErr("Engine module did not finish loading. Try hard-refreshing (Cmd+Shift+R) or clicking Reset below.");
+        }
+      }, 6500);
+    })();
+  </script>
+  <script type="module" src="./js/game/ui.js?v=27"></script>
 </body>
 </html>
