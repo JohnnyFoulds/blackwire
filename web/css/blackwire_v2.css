@@ -418,25 +418,147 @@ button.is-active {
   border: 1px solid rgba(34, 211, 238, 0.22);
   cursor: crosshair;
 }
-.now-playing {
-  margin-top: 5px;
-  padding: 3px 5px;
-  border-radius: 3px;
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(34, 211, 238, 0.25);
+.media-deck {
+  margin-top: 6px;
+  padding: 5px 6px 5px;
+  border-radius: 4px;
+  background: rgba(10, 16, 30, 0.88);
+  border: 1px solid rgba(34, 211, 238, 0.28);
+}
+.media-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 4px;
+}
+.media-title {
   font-size: 8.5px;
+  font-weight: 700;
   color: #67e8f9;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.media-time {
+  font-size: 7.5px;
+  color: #94a3b8;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.media-scrub {
+  position: relative;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(30, 41, 59, 0.95);
+  border: 1px solid rgba(56, 189, 248, 0.25);
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  overflow: hidden;
+  margin-bottom: 5px;
 }
-.now-playing:hover {
-  background: rgba(14, 116, 144, 0.35);
+.media-scrub:hover {
   border-color: #22d3ee;
-  color: #e0f2fe;
 }
+.media-scrub-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #06b6d4, #67e8f9, #f43f5e);
+  transition: width 0.18s linear;
+}
+.media-controls {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+}
+.media-controls button {
+  padding: 2px 0;
+  font-size: 9.5px;
+  line-height: 1.2;
+  text-align: center;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #cbd5e1;
+}
+.media-controls button:hover {
+  border-color: #22d3ee;
+  color: #fff;
+}
+.media-controls button.is-active {
+  background: rgba(34, 211, 238, 0.18);
+  border-color: #22d3ee;
+  color: #67e8f9;
+}
+
+/* EXPANDABLE 9-SONG SUNO TRACKLIST POPOVER */
+.playlist-popover {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  margin-bottom: 6px;
+  width: 242px;
+  background: rgba(8, 13, 25, 0.96);
+  border: 1px solid rgba(34, 211, 238, 0.55);
+  border-radius: 6px;
+  padding: 7px;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.62);
+  z-index: 36;
+}
+.playlist-popover[hidden] { display: none !important; }
+.pl-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: "Rajdhani", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.10em;
+  color: #22d3ee;
+  margin-bottom: 5px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(34, 211, 238, 0.2);
+}
+.pl-head small { font-family: "JetBrains Mono", monospace; font-size: 8px; color: #fde047; }
+.pl-items {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 225px;
+  overflow-y: auto;
+}
+.pl-row {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  font-size: 9px;
+  text-align: left;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid transparent;
+  color: #cbd5e1;
+}
+.pl-row:hover {
+  border-color: rgba(34, 211, 238, 0.5);
+  background: rgba(14, 116, 144, 0.25);
+  color: #fff;
+}
+.pl-row.is-current {
+  border-color: #22d3ee;
+  background: rgba(34, 211, 238, 0.18);
+  color: #67e8f9;
+  font-weight: 700;
+}
+.pl-row small {
+  font-size: 7.5px;
+  padding: 1px 4px;
+  border-radius: 2px;
+  background: rgba(51, 65, 85, 0.8);
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+.pl-row small.voc { background: rgba(244, 63, 94, 0.22); color: #fda4af; }
 
 /* 3D LANDMARK HOVER CURSOR TOOLTIP */
 .hover-tip {

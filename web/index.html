@@ -6,7 +6,7 @@
   <title>BLACKWIRE — New Meridian 3D Syndicate Strategy</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@600;700&display=swap">
-  <link rel="stylesheet" href="./css/blackwire_v2.css?v=12">
+  <link rel="stylesheet" href="./css/blackwire_v2.css?v=13">
   <script type="importmap">
     {
       "imports": {
@@ -127,14 +127,40 @@
   <!-- BOTTOM-LEFT LIVE CITY WIRE TICKER -->
   <footer class="hud-wire" id="hud-wire"></footer>
 
-  <!-- BOTTOM-RIGHT INTERACTIVE NEON RADAR MINIMAP -->
+  <!-- BOTTOM-RIGHT INTERACTIVE NEON RADAR MINIMAP + SUNO MEDIA PLAYER DECK -->
   <aside class="hud-radar">
     <div class="radar-head">
       <span>CITY RADAR</span>
       <small>CLICK TO JUMP</small>
     </div>
     <canvas id="radar-canvas" width="160" height="160"></canvas>
-    <div class="now-playing" id="now-playing" title="Click to cycle 9-song Suno v6 soundtrack">♪ SUNO · Loading Tracks... ⏭</div>
+
+    <!-- EXPANDABLE 9-SONG SUNO v6 TRACKLIST POPOVER -->
+    <div class="playlist-popover" id="playlist-popover" hidden>
+      <div class="pl-head">
+        <span>BLACKWIRE RADIO · SUNO v6</span>
+        <small id="pl-mode-label">SHUFFLE</small>
+      </div>
+      <div class="pl-items" id="pl-items"></div>
+    </div>
+
+    <!-- COMPACT CYBERPUNK MEDIA PLAYER DECK -->
+    <div class="media-deck" id="media-deck">
+      <div class="media-meta">
+        <span class="media-title" id="now-playing" title="Now Playing">Gridline Overture</span>
+        <span class="media-time" id="media-time">0:00/0:00</span>
+      </div>
+      <div class="media-scrub" id="media-scrub" title="Click to seek">
+        <div class="media-scrub-fill" id="media-scrub-fill"></div>
+      </div>
+      <div class="media-controls">
+        <button id="mp-prev" title="Previous Track / Restart">⏮</button>
+        <button id="mp-play" class="is-active" title="Play / Pause Soundtrack">⏸</button>
+        <button id="mp-next" title="Next Track">⏭</button>
+        <button id="mp-shuffle" class="is-active" title="Toggle Non-Repeating Shuffle vs Sequential Album">🔀</button>
+        <button id="mp-list" title="Open 9-Song Suno Tracklist">☰</button>
+      </div>
+    </div>
   </aside>
 
   <!-- FLOATING 3D LANDMARK HOVER TOOLTIP -->
@@ -222,6 +248,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/game/ui.js?v=12"></script>
+  <script type="module" src="./js/game/ui.js?v=13"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 /**
- * BLACKWIRE — Pro Game Audio Mastering Bus, Dynamic Ducking & Non-Repetitive Suno v6 DJ Engine.
+ * BLACKWIRE — Pro Game Audio Mastering Bus, Dynamic Ducking & Full Media Player Engine.
  *
  * Follows AAA game audio mixing standards (Sony ASWG-R001 / EBU R128 relative buses):
  *  - VO / Dialogue Bus = 0 dB Anchor (0.88 default) — always crystal clear over the mix.
@@ -7,10 +7,8 @@
  *  - Music Bus         = -12 dB (0.22 default) — warm atmospheric bed that never overpowers SFX/VO.
  *  - Rain Ambience Bus = -20 dB (0.09 default) — subtle rain texture felt more than heard.
  *  - Master Bus DynamicsCompressorNode limiter prevents clipping when VO + SFX + Music stack.
- *  - Dynamic Sidechain Ducking automatically attenuates Music (-8 dB on VO, -4.5 dB on major SFX)
- *    and smoothly restores afterward.
- *  - Non-Repetitive Auto-DJ: songs NEVER loop endlessly! When a song ends, plays 5.5s of quiet
- *    neon rain atmosphere, then selects a fresh track from the 9-song Suno library (avoiding last 3).
+ *  - Real Media Player behavior: Prev / Play-Pause / Next / Seek scrubber / Tracklist picker /
+ *    Shuffle non-repeating bag (plays all 9 Suno v6 tracks before any song repeats!) or Sequential mode.
  */
 
 const MIX_STORAGE_KEY = "blackwire_audio_mix_v1";
@@ -44,9 +42,12 @@ class BlackwireAudioEngine {
     this.playlistKeys = [];
     this.pools = {};
 
+    // Media player state: full 9-track non-repeating shuffle bag + back-history stack
+    this.shuffleOn = true;
+    this.shuffleBag = [];
+    this.playHistory = [];
     this.currentMood = "title";
     this.currentTrackKey = "gridline_overture";
-    this.recentHistory = [];
     this.manualTrackOverride = false;
 
     this.activeAudioEl = null;
@@ -151,9 +152,38 @@ class BlackwireAudioEngine {
     }, holdMs);
   }
 
+  _refillShuffleBag(excludeKey = null) {
+    const items = this.playlistKeys.filter((k) => k !== excludeKey);
+    for (let i = items.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [items[i], items[j]] = [items[j], items[i]];
+    }
+    this.shuffleBag = items;
+  }
+
+  _dequeueNextAutoTrack(preferPool = null) {
+    if (!this.playlistKeys.length) return this.currentTrackKey;
+    if (!this.shuffleOn) {
+      const idx = this.playlistKeys.indexOf(this.currentTrackKey);
+      return this.playlistKeys[(idx + 1) % this.playlistKeys.length];
+    }
+    if (this.shuffleBag.length === 0) {
+      this._refillShuffleBag(this.currentTrackKey);
+    }
+    // If a mood pool is preferred, pick the first matching unplayed track from our non-repeating shuffle bag!
+    if (preferPool && preferPool.length > 0) {
+      const hitIdx = this.shuffleBag.findIndex((k) => preferPool.includes(k));
+      if (hitIdx >= 0) {
+        const [picked] = this.shuffleBag.splice(hitIdx, 1);
+        return picked;
+      }
+    }
+    return this.shuffleBag.shift() || this.playlistKeys[0];
+  }
+
   async _loadManifest() {
     try {
-      const res = await fetch("./audio/tracks.json?v=10");
+      const res = await fetch("./audio/tracks.json?v=13");
       if (!res.ok) return;
       this.manifest = await res.json();
       const dir = this.manifest.directory || "./audio/";
@@ -177,6 +207,7 @@ class BlackwireAudioEngine {
       if (!this.availableTracks.has(this.currentTrackKey) && this.playlistKeys.length) {
         this.currentTrackKey = this.playlistKeys[0];
       }
+      this._refillShuffleBag(this.currentTrackKey);
 
       if (this.unlocked) {
         if (this.musicEnabled && !this.activeAudioEl && this.availableTracks.size > 0) {
@@ -192,7 +223,7 @@ class BlackwireAudioEngine {
 
   _notifyTrackChange() {
     if (typeof this.onTrackChange === "function") {
-      this.onTrackChange(this.getNowPlayingLabel());
+      this.onTrackChange(this.getPlayerState());
     }
   }
 
@@ -202,7 +233,6 @@ class BlackwireAudioEngine {
     if (!AC) return;
     this.ctx = new AC();
 
-    // Master limiter / compressor (-1 dBTP style glue preventing stacked peaks from clipping)
     this.masterComp = this.ctx.createDynamicsCompressor();
     this.masterComp.threshold.value = -8;
     this.masterComp.knee.value = 12;
@@ -211,7 +241,6 @@ class BlackwireAudioEngine {
     this.masterComp.release.value = 0.18;
     this.masterComp.connect(this.ctx.destination);
 
-    // 4 Independent Mix Buses
     this.musicDuckBus = this.ctx.createGain();
     this.musicDuckBus.gain.value = 1.0;
     this.musicDuckBus.connect(this.masterComp);
@@ -284,72 +313,147 @@ class BlackwireAudioEngine {
     this._syncRainLoop();
   }
 
-  /** Pick a track from the mood pool that wasn't played in the last 3 songs! */
-  _pickFreshTrackForMood(mood) {
-    const pool = (this.pools[mood] || this.playlistKeys).filter((k) => this.availableTracks.has(k));
-    if (!pool.length) return this.playlistKeys[0] || this.currentTrackKey;
-    const fresh = pool.filter((k) => !this.recentHistory.includes(k));
-    if (fresh.length > 0) return fresh[0];
-    const notCurrent = pool.filter((k) => k !== this.currentTrackKey);
-    return notCurrent.length > 0 ? notCurrent[0] : pool[0];
-  }
-
   setMoodState({ heat = 0, selectedType = null, outcome = null, turn = 1, inMenu = false } = {}) {
     let mood = inMenu ? "title" : "low_heat";
+    let urgentSwitch = false;
     if (outcome?.status === "victory") {
       mood = "victory";
+      urgentSwitch = this.currentMood !== "victory";
       this.manualTrackOverride = false;
     } else if (outcome?.status === "defeat") {
       mood = "defeat";
+      urgentSwitch = this.currentMood !== "defeat";
       this.manualTrackOverride = false;
     } else if (heat >= 70) {
       mood = "crackdown";
-      if (this.currentMood !== "crackdown") this.manualTrackOverride = false;
+      urgentSwitch = this.currentMood !== "crackdown";
+      if (urgentSwitch) this.manualTrackOverride = false;
     } else if (!inMenu && selectedType === "nightclub" && turn > 1) {
       mood = "club";
     } else if (heat >= 40) {
       mood = "elevated_heat";
     }
 
-    const moodChanged = mood !== this.currentMood;
     this.currentMood = mood;
 
-    if (this.manualTrackOverride) return;
-
-    // Only crossfade on genuine mood shift if the currently playing track isn't already in the new mood's pool
-    const targetPool = this.pools[mood] || this.playlistKeys;
-    if (moodChanged && !targetPool.includes(this.currentTrackKey)) {
-      const nextKey = this._pickFreshTrackForMood(mood);
-      if (this.unlocked && this.musicEnabled) {
-        this._playTrack(nextKey);
-      } else {
-        this.currentTrackKey = nextKey;
-        this._notifyTrackChange();
+    // Behave like a real media player: NEVER yank/restart the current song mid-track unless an urgent
+    // campaign milestone (Victory, Defeat, or NMPD Crackdown) happens! Normal mood shifts steer the NEXT queued song.
+    if (urgentSwitch && !this.manualTrackOverride) {
+      const targetPool = this.pools[mood] || this.playlistKeys;
+      if (!targetPool.includes(this.currentTrackKey)) {
+        const nextKey = this._dequeueNextAutoTrack(targetPool);
+        if (this.unlocked && this.musicEnabled) {
+          this._playTrack(nextKey);
+        } else {
+          this.currentTrackKey = nextKey;
+          this._notifyTrackChange();
+        }
       }
     }
+  }
+
+  // === FULL MEDIA PLAYER CONTROLS ===
+
+  getPlaylist() {
+    return this.playlistKeys.map((k) => this.availableTracks.get(k)).filter(Boolean);
+  }
+
+  getPlayerState() {
+    const meta = this.availableTracks.get(this.currentTrackKey) || this.availableTracks.values().next().value;
+    const el = this.activeAudioEl;
+    const currentTime = el && Number.isFinite(el.currentTime) ? el.currentTime : 0;
+    const duration = el && Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 0;
+    const isPlaying = Boolean(this.musicEnabled && el && !el.paused && !el.ended);
+    return {
+      key: meta?.key || this.currentTrackKey,
+      title: this.breatherTimer ? "Rain Interlude..." : meta?.title || "Loading Tracks...",
+      hasVocals: Boolean(meta?.has_vocals),
+      bpm: meta?.bpm || 0,
+      isPlaying,
+      musicEnabled: this.musicEnabled,
+      shuffleOn: this.shuffleOn,
+      currentTime,
+      duration,
+      progress: duration > 0 ? Math.min(1, currentTime / duration) : 0,
+      index: Math.max(0, this.playlistKeys.indexOf(this.currentTrackKey)),
+      total: this.playlistKeys.length,
+    };
+  }
+
+  getNowPlayingLabel() {
+    const st = this.getPlayerState();
+    return this.breatherTimer ? "RAIN · Interlude" : `SUNO · ${st.title}`;
+  }
+
+  playTrackByKey(trackKey) {
+    this.unlock();
+    if (!this.availableTracks.has(trackKey)) return this.getPlayerState();
+    if (this.currentTrackKey && this.currentTrackKey !== trackKey) {
+      this.playHistory.push(this.currentTrackKey);
+      if (this.playHistory.length > 20) this.playHistory.shift();
+    }
+    this.shuffleBag = this.shuffleBag.filter((k) => k !== trackKey);
+    this.manualTrackOverride = true;
+    this.musicEnabled = true;
+    this._applyBusGains();
+    this._playTrack(trackKey, true);
+    return this.getPlayerState();
   }
 
   nextTrack() {
     this.unlock();
     clearTimeout(this.breatherTimer);
     this.breatherTimer = null;
-    if (!this.playlistKeys.length) return this.getNowPlayingLabel();
-    const curIdx = this.playlistKeys.indexOf(this.currentTrackKey);
-    const nextIdx = (curIdx + 1) % this.playlistKeys.length;
+    if (!this.playlistKeys.length) return this.getPlayerState();
+    if (this.currentTrackKey) {
+      this.playHistory.push(this.currentTrackKey);
+      if (this.playHistory.length > 20) this.playHistory.shift();
+    }
+    const nextKey = this._dequeueNextAutoTrack(null);
     this.manualTrackOverride = true;
     this.musicEnabled = true;
     this._applyBusGains();
-    this._playTrack(this.playlistKeys[nextIdx], true);
-    return this.getNowPlayingLabel();
+    this._playTrack(nextKey, true);
+    return this.getPlayerState();
   }
 
-  getNowPlayingLabel() {
-    if (this.breatherTimer) return "RAIN · City Ambience";
-    const suno =
-      this.availableTracks.get(this.currentTrackKey) ||
-      this.availableTracks.values().next().value;
-    if (suno) return `SUNO · ${suno.title}`;
-    return "SUNO · Loading Tracks...";
+  prevTrack() {
+    this.unlock();
+    clearTimeout(this.breatherTimer);
+    this.breatherTimer = null;
+    if (!this.playlistKeys.length) return this.getPlayerState();
+    // Standard media-player behavior: if > 4s into a track, restart track; otherwise step back in history!
+    if (this.activeAudioEl && this.activeAudioEl.currentTime > 4.0) {
+      this.activeAudioEl.currentTime = 0;
+      if (this.musicEnabled && this.activeAudioEl.paused) this.activeAudioEl.play().catch(() => {});
+      this._notifyTrackChange();
+      return this.getPlayerState();
+    }
+    let prevKey = this.playHistory.pop();
+    if (!prevKey || !this.availableTracks.has(prevKey)) {
+      const idx = this.playlistKeys.indexOf(this.currentTrackKey);
+      prevKey = this.playlistKeys[(idx - 1 + this.playlistKeys.length) % this.playlistKeys.length];
+    }
+    this.manualTrackOverride = true;
+    this.musicEnabled = true;
+    this._applyBusGains();
+    this._playTrack(prevKey, true);
+    return this.getPlayerState();
+  }
+
+  seek(fraction) {
+    const el = this.activeAudioEl;
+    if (!el || !Number.isFinite(el.duration) || el.duration <= 0) return;
+    const f = Math.max(0, Math.min(0.995, Number(fraction) || 0));
+    el.currentTime = f * el.duration;
+    this._notifyTrackChange();
+  }
+
+  toggleShuffle() {
+    this.shuffleOn = !this.shuffleOn;
+    if (this.shuffleOn) this._refillShuffleBag(this.currentTrackKey);
+    this._notifyTrackChange();
+    return this.shuffleOn;
   }
 
   _playTrack(trackKey, forceRestart = false) {
@@ -366,27 +470,33 @@ class BlackwireAudioEngine {
     }
 
     this.currentTrackKey = meta.key;
-    this.recentHistory = [meta.key, ...this.recentHistory.filter((k) => k !== meta.key)].slice(0, 3);
+    this.shuffleBag = this.shuffleBag.filter((k) => k !== meta.key);
 
     const prev = this.activeAudioEl;
     const prevStartVol = prev ? prev.volume : 0;
 
     const next = new Audio(meta.url);
-    next.loop = false; // NEVER loop the same song endlessly!
+    next.loop = false; // NEVER loop a single song!
     const routed = this._routeElementToBus(next, this.musicBus);
     const targetVol = routed ? (meta.trim ?? 0.92) : Math.min(1, this.mix.music * (meta.trim ?? 0.92) * this.duckFactor);
     next.volume = 0;
 
-    // When this song finishes naturally, take a 5.5s atmospheric neon-rain breather, then queue a fresh track!
+    next.addEventListener("loadedmetadata", () => this._notifyTrackChange());
+
+    // Continuous non-repeating media-player progression when song finishes naturally!
     next.addEventListener("ended", () => {
       if (this.activeAudioEl !== next || !this.musicEnabled) return;
+      this.playHistory.push(meta.key);
+      if (this.playHistory.length > 20) this.playHistory.shift();
       this.manualTrackOverride = false;
+      const delayMs = this.shuffleOn ? 3200 : 1200;
       this.breatherTimer = setTimeout(() => {
         this.breatherTimer = null;
         if (!this.musicEnabled) return;
-        const freshKey = this._pickFreshTrackForMood(this.currentMood);
+        const pool = this.shuffleOn ? (this.pools[this.currentMood] || null) : null;
+        const freshKey = this._dequeueNextAutoTrack(pool);
         this._playTrack(freshKey, true);
-      }, 5500);
+      }, delayMs);
       this._notifyTrackChange();
     });
 
@@ -394,7 +504,7 @@ class BlackwireAudioEngine {
     this.activeAudioEl = next;
 
     let step = 0;
-    const steps = 22;
+    const steps = 18;
     clearInterval(this.fadeTimer);
     this.fadeTimer = setInterval(() => {
       step++;
@@ -405,7 +515,7 @@ class BlackwireAudioEngine {
         clearInterval(this.fadeTimer);
         if (prev) prev.pause();
       }
-    }, 85);
+    }, 70);
 
     this._notifyTrackChange();
   }
@@ -428,7 +538,6 @@ class BlackwireAudioEngine {
   playDeployVO() {
     this.unlock();
     if (!this.sfxEnabled) return;
-    // Strong -8.5 dB dialogue ducking while female cyber-dispatcher speaks!
     this._playSunoOneShot("vo_deploy", true, 0.36, 5200);
   }
 
@@ -460,7 +569,6 @@ class BlackwireAudioEngine {
     return this.toggleSfx();
   }
 
-  /** Clean, controlled minimal UI & tactical micro-tones routed through sfxBus */
   _tone(freq, dur, type = "sine", gainVal = 0.14, endFreq = null, delay = 0) {
     if (!this.sfxEnabled) return;
     this.unlock();

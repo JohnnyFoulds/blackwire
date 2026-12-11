@@ -1,6 +1,6 @@
-import { SyndicateWorkbench } from "../kit/city_composer.js?v=12";
-import { BlackwireGame, AUGMENTS, FACTIONS, SCENARIOS } from "./rules.js?v=12";
-import { sfx } from "./sfx_v2.js?v=12";
+import { SyndicateWorkbench } from "../kit/city_composer.js?v=13";
+import { BlackwireGame, AUGMENTS, FACTIONS, SCENARIOS } from "./rules.js?v=13";
+import { sfx } from "./sfx_v2.js?v=13";
 
 const SAVE_KEY = "blackwire_v2_save";
 const RECORDS_KEY = "blackwire_records_v1";
@@ -686,8 +686,7 @@ function renderAll() {
     turn: snap.turn,
     inMenu: inTitleMenu,
   });
-  const npEl = document.getElementById("now-playing");
-  if (npEl) npEl.textContent = `♪ ${sfx.getNowPlayingLabel()} ⏭`;
+  renderMediaPlayer();
   persistGame();
 }
 
@@ -856,17 +855,99 @@ document.getElementById("btn-endturn").addEventListener("click", () => {
   renderAll();
 });
 
-const npBtn = document.getElementById("now-playing");
-sfx.onTrackChange = (label) => {
-  if (npBtn) npBtn.textContent = `♪ ${label} ⏭`;
-};
-if (npBtn) {
-  npBtn.addEventListener("click", () => {
-    const label = sfx.nextTrack();
-    document.getElementById("btn-music")?.classList.add("is-active");
-    showToast(`Now Playing: ${label}`);
+// === REAL MEDIA PLAYER DECK CONTROLLER (Prev, Play/Pause, Next, Seek Scrubber, Shuffle & 9-Song Tracklist!) ===
+function fmtTime(sec) {
+  if (!Number.isFinite(sec) || sec <= 0) return "0:00";
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${s < 10 ? "0" : ""}${s}`;
+}
+
+function renderMediaPlayer() {
+  const st = sfx.getPlayerState();
+  const titleEl = document.getElementById("now-playing");
+  const timeEl = document.getElementById("media-time");
+  const fillEl = document.getElementById("media-scrub-fill");
+  const playBtn = document.getElementById("mp-play");
+  const shufBtn = document.getElementById("mp-shuffle");
+  const musBtn = document.getElementById("btn-music");
+  const plMode = document.getElementById("pl-mode-label");
+
+  if (titleEl) {
+    titleEl.textContent = st.title;
+    titleEl.title = `${st.title} (${st.index + 1}/${st.total || 9})`;
+  }
+  if (timeEl) timeEl.textContent = `${fmtTime(st.currentTime)}/${fmtTime(st.duration)}`;
+  if (fillEl) fillEl.style.width = `${Math.round(st.progress * 100)}%`;
+  if (playBtn) {
+    playBtn.textContent = st.musicEnabled ? "⏸" : "▶";
+    playBtn.classList.toggle("is-active", st.musicEnabled);
+  }
+  if (musBtn) musBtn.classList.toggle("is-active", st.musicEnabled);
+  if (shufBtn) shufBtn.classList.toggle("is-active", st.shuffleOn);
+  if (plMode) plMode.textContent = st.shuffleOn ? "SHUFFLE · NO REPEAT" : "ALBUM ORDER";
+
+  const plPop = document.getElementById("playlist-popover");
+  if (plPop && !plPop.hidden) renderPlaylistItems(st.key);
+}
+
+function renderPlaylistItems(activeKey) {
+  const host = document.getElementById("pl-items");
+  if (!host) return;
+  const list = sfx.getPlaylist();
+  host.innerHTML = "";
+  list.forEach((tr, idx) => {
+    const btn = document.createElement("button");
+    btn.className = `pl-row${tr.key === activeKey ? " is-current" : ""}`;
+    btn.innerHTML = `
+      <span>${tr.key === activeKey ? "▶ " : `${idx + 1}. `}${tr.title}</span>
+      <small class="${tr.has_vocals ? "voc" : ""}">${tr.has_vocals ? "VOC" : "INST"}</small>
+    `;
+    btn.addEventListener("click", () => {
+      sfx.playTrackByKey(tr.key);
+      renderMediaPlayer();
+      showToast(`♪ ${tr.title}`);
+    });
+    host.appendChild(btn);
   });
 }
+
+sfx.onTrackChange = () => renderMediaPlayer();
+setInterval(renderMediaPlayer, 350);
+
+document.getElementById("mp-prev")?.addEventListener("click", () => {
+  const st = sfx.prevTrack();
+  renderMediaPlayer();
+  showToast(`⏮ ${st.title}`);
+});
+document.getElementById("mp-play")?.addEventListener("click", () => {
+  sfx.toggleMusic();
+  renderMediaPlayer();
+});
+document.getElementById("mp-next")?.addEventListener("click", () => {
+  const st = sfx.nextTrack();
+  renderMediaPlayer();
+  showToast(`⏭ ${st.title}`);
+});
+document.getElementById("mp-shuffle")?.addEventListener("click", () => {
+  const on = sfx.toggleShuffle();
+  renderMediaPlayer();
+  showToast(on ? "Shuffle ON (plays all 9 tracks before repeating)" : "Sequential Album Order");
+});
+document.getElementById("mp-list")?.addEventListener("click", (e) => {
+  sfx.click();
+  const pop = document.getElementById("playlist-popover");
+  pop.hidden = !pop.hidden;
+  e.currentTarget.classList.toggle("is-active", !pop.hidden);
+  if (!pop.hidden) renderPlaylistItems(sfx.getPlayerState().key);
+});
+document.getElementById("media-scrub")?.addEventListener("click", (e) => {
+  const rect = e.currentTarget.getBoundingClientRect();
+  const frac = (e.clientX - rect.left) / Math.max(1, rect.width);
+  sfx.unlock();
+  sfx.seek(frac);
+  renderMediaPlayer();
+});
 
 document.getElementById("btn-restart").addEventListener("click", () => launchScenario(game.scenarioId));
 document.getElementById("btn-outcome-menu").addEventListener("click", () => {
