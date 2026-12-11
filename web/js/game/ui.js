@@ -424,6 +424,11 @@ function renderTargetCard(snap) {
       }
     }
 
+    const lowOddsHtml =
+      op.odds < 52 && !snap.outcome
+        ? `<div class="op-odds-tip">💡 Low odds (${op.odds}%) — Claim a nearby block (+12%), Wiretap (+14%), EMP Blackout (+26%), or install +AUG!</div>`
+        : "";
+
     const btn = document.createElement("button");
     btn.className = "op-btn";
     btn.dataset.op = op.id;
@@ -439,6 +444,7 @@ function renderTargetCard(snap) {
         ${heatHtml}
       </div>
       <div class="op-desc">${op.desc}</div>
+      ${lowOddsHtml}
       ${lockHtml}
     `;
     btn.addEventListener("click", () => {
@@ -535,23 +541,51 @@ function buildMissionAdvisor(snap) {
     };
   }
 
-  // 3. Mission-specific smart tactical guidance!
-  const enemyHQ = snap.blocks.find((b) => b.isHQ && b.owner !== "player");
+  // 3. Mission-specific smart tactical guidance! (Always pick lowest-security HQ & high-odds stepping stones first!)
+  const enemyHQs = snap.blocks
+    .filter((b) => b.isHQ && b.owner !== "player")
+    .sort((a, c) => game.effectiveSecurity(a) - game.effectiveSecurity(c));
+  const enemyHQ = enemyHQs[0] || null;
+  const corpoFoothold = snap.blocks.find(
+    (b) => b.owner !== "player" && !b.isHQ && (b.id === "corpo_fountain" || b.id === "omnitech_block" || b.id === "meridian_exchange")
+  );
   const powerBlock = snap.blocks.find((b) => b.type === "power" && b.blackoutTurns === 0);
-  const intelNode = snap.blocks.find((b) => b.owner !== "player" && (b.type === "office" || b.type === "radar" || b.isHQ));
+  const intelNode = snap.blocks.find((b) => b.owner !== "player" && (b.type === "office" || b.type === "radar"));
   const easyNeighbor = snap.blocks.find(
     (b) => b.owner !== "player" && !b.isHQ && game.effectiveSecurity(b) <= 2 && game.getNeighbors(b.id, 24).some((n) => n.owner === "player")
   );
   const cashClub = snap.blocks.find((b) => b.owner !== "player" && (b.type === "nightclub" || b.type === "commercial"));
 
   if (sc.id === "blackout_protocol") {
+    const hasFoothold = snap.control.counts.player >= 3;
+    const hasAug = snap.metrics.augsInstalled >= 1;
+    if (!hasFoothold && corpoFoothold) {
+      return {
+        pill: `MISSION · ${sc.title.toUpperCase()}`,
+        progress,
+        title: `Step 1: Claim a Nearby Foothold Before Hitting HQs`,
+        body: `Megacorp HQs start heavily guarded! Claim <b>${corpoFoothold.name}</b> first (easy Security ${game.effectiveSecurity(corpoFoothold)}!) to earn <b>+12% adjacent bonus</b> &amp; extra income — and click <b>+AUG</b> on your squad to boost stats.`,
+        targetBlockId: corpoFoothold.id,
+        pulseSelector: null,
+      };
+    }
+    if (!hasAug && snap.credits >= 50) {
+      return {
+        pill: `MISSION · ${sc.title.toUpperCase()}`,
+        progress,
+        title: `Step 2: Equip Cyberware (+AUG) — It's Free!`,
+        body: `Click <b>+AUG</b> on any agent in the left panel to install <b>Gauss Carbine (+3 CMB)</b> or <b>Optics Mk.II (+2 NET)</b> — installing cyberware costs <b>0 Ops</b> and drastically raises HQ assault odds!`,
+        targetBlockId: enemyHQ?.id || null,
+        pulseSelector: ".btn-aug-toggle",
+      };
+    }
     if (enemyHQ && enemyHQ.blackoutTurns === 0 && !enemyHQ.recon) {
       if (snap.intel < 25 && intelNode) {
         return {
           pill: `MISSION · ${sc.title.toUpperCase()}`,
           progress,
-          title: `Goal: ${sc.goalShort}`,
-          body: `You need <b>◈25 Intel</b> &amp; <b>₵90</b> to assault a Megacorp HQ. Click <b>${intelNode.name}</b> (floating ◆ marker) and run <b>Wiretap Data Grid (+◈28 Intel &amp; +14% assault odds)</b>!`,
+          title: `Gather Intel for HQ Assault (Need ◈25)`,
+          body: `Click <b>${intelNode.name}</b> and run <b>Wiretap Data Grid (+◈28 Intel)</b> to fund your Chopper HQ Assault!`,
           targetBlockId: intelNode.id,
           pulseSelector: null,
         };
@@ -559,8 +593,8 @@ function buildMissionAdvisor(snap) {
       return {
         pill: `MISSION · ${sc.title.toUpperCase()}`,
         progress,
-        title: `Goal: ${sc.goalShort}`,
-        body: `Soften rival HQs first! Click <b>${enemyHQ.name}</b> to <b>Wiretap (+◈28 Intel &amp; +14% odds)</b>, or hit <b>${powerBlock?.name || "Power Sub West"}</b> for an <b>EMP Blackout (-2 Security)</b>. Only ◆ Diamond buildings are clickable.`,
+        title: `Step 2: Soften ${enemyHQ.name} Before Assaulting`,
+        body: `Click <b>${enemyHQ.name}</b> to <b>Wiretap (+14% odds &amp; +◈28 Intel)</b>, or hit <b>${powerBlock?.name || "Power Sub West"}</b> for an <b>EMP Blackout (-2 Security)</b> before launching your assault.`,
         targetBlockId: enemyHQ.id,
         pulseSelector: null,
       };
@@ -581,9 +615,9 @@ function buildMissionAdvisor(snap) {
     return {
       pill: `MISSION · ${sc.title.toUpperCase()}`,
       progress,
-      title: `Goal: ${sc.goalShort}`,
+      title: `Step 3: Assault ${enemyHQ ? enemyHQ.name : "Megacorp HQ"}!`,
       body: enemyHQ
-        ? `Ready to strike! Click <b>${enemyHQ.name}</b> and launch <b>Assault Megacorp HQ</b> (or install <b>+AUG</b> Cyberware on your squad first to boost odds).`
+        ? `Ready to strike! Click <b>${enemyHQ.name}</b> and launch <b>Assault Megacorp HQ</b> (install <b>+AUG</b> first if odds are under 65%).`
         : `Push for your final objective — click any glowing ◆ Landmark to act.`,
       targetBlockId: enemyHQ?.id || null,
       pulseSelector: null,
@@ -672,7 +706,11 @@ function renderTutorial(snap) {
   document.getElementById("tut-body").innerHTML = adv.body;
   document.getElementById("btn-tut-focus").hidden = !adv.targetBlockId;
   document.getElementById("btn-tut-skip").hidden = true;
-  wb.setTutorialTarget(null);
+  wb.setTutorialTarget(advisorCollapsed ? null : (adv.targetBlockId || null));
+  if (adv.pulseSelector && adv.pulseSelector !== "#btn-endturn") {
+    const el = document.querySelector(adv.pulseSelector);
+    if (el && !el.disabled) el.classList.add("tut-pulse");
+  }
 }
 
 function renderWire(snap) {
@@ -941,10 +979,160 @@ function handleBlockHover(blockId, clientX, clientY) {
   hoverTip.style.display = "block";
 }
 
+/** Visual Always-On-Screen Mission Progress Bars + Clickable 3-Step Tactical Gameplan Checklist! */
+function renderMissionTracker(snap) {
+  const host = document.getElementById("mission-tracker");
+  if (!host) return;
+  if (inTitleMenu) {
+    host.hidden = true;
+    return;
+  }
+  host.hidden = false;
+
+  const sc = snap.scenario;
+  const bars = [];
+  if (sc.winHQs) {
+    const pct = Math.min(100, Math.round((snap.control.playerHQs / sc.winHQs) * 100));
+    bars.push({
+      label: sc.winPct || sc.winBlocks ? "OR SEIZE HQs" : "MEGACORP HQs",
+      val: `${snap.control.playerHQs} / ${sc.winHQs}`,
+      pct,
+      fillCls: "is-gold",
+      metaCls: snap.control.playerHQs >= sc.winHQs ? "is-done" : "",
+    });
+  }
+  if (sc.winBlocks) {
+    const pct = Math.min(100, Math.round((snap.control.counts.player / sc.winBlocks) * 100));
+    bars.unshift({
+      label: "BLOCKS CLAIMED",
+      val: `${snap.control.counts.player} / ${sc.winBlocks}`,
+      pct,
+      fillCls: "",
+      metaCls: snap.control.counts.player >= sc.winBlocks ? "is-done" : "",
+    });
+  } else if (sc.winPct) {
+    const pct = Math.min(100, Math.round((snap.control.pct / sc.winPct) * 100));
+    bars.unshift({
+      label: "CITY CONTROL",
+      val: `${snap.control.pct}% / ${sc.winPct}%`,
+      pct,
+      fillCls: "",
+      metaCls: snap.control.pct >= sc.winPct ? "is-done" : "",
+    });
+  }
+  if (sc.maxHeatFail) {
+    const pct = Math.min(100, Math.round((snap.heat / sc.maxHeatFail) * 100));
+    bars.push({
+      label: "HEAT LIMIT (FAIL)",
+      val: `${snap.heat}% / ${sc.maxHeatFail}%`,
+      pct,
+      fillCls: "is-heat",
+      metaCls: snap.heat >= sc.maxHeatFail - 15 ? "is-danger" : "",
+    });
+  }
+
+  // Gold Medal pace check
+  const onGoldTurns = !sc.goldTurns || snap.turn <= sc.goldTurns;
+  const onGoldHeat = !sc.goldMaxHeat || snap.metrics.peakHeat <= sc.goldMaxHeat;
+  const onGoldPace = onGoldTurns && onGoldHeat;
+  const paceLabel = sc.goldTurns ? (onGoldPace ? `GOLD ≤T${sc.goldTurns}` : `T${snap.turn}/${sc.goldTurns}`) : `T${snap.turn}`;
+
+  // Pick smart clickable target blocks for the 3-step tactical checklist
+  const enemyHQs = snap.blocks
+    .filter((b) => b.isHQ && b.owner !== "player")
+    .sort((a, c) => game.effectiveSecurity(a) - game.effectiveSecurity(c));
+  const bestHQ = enemyHQs[0]?.id || "eurocorp_spire";
+  const easyBlock =
+    snap.blocks.find((b) => b.owner !== "player" && !b.isHQ && game.effectiveSecurity(b) <= 2 && game.getNeighbors(b.id, 24).some((n) => n.owner === "player"))?.id ||
+    "neon_pulse";
+  const anyHQSoftened = snap.metrics.blackoutsTriggered >= 1 || snap.blocks.some((b) => b.isHQ && (b.recon || b.blackoutTurns > 0));
+
+  let steps = [];
+  if (sc.id === "tutorial") {
+    steps = [
+      { label: "Siphon Cash at NEON PULSE", sub: "Click to focus · Sends Light Cycle", done: snap.metrics.opsRun >= 1, targetId: "neon_pulse" },
+      { label: "Claim Turf & Equip +AUG", sub: "3 blocks + 1 agent upgrade", done: snap.control.counts.player >= 3 && snap.metrics.augsInstalled >= 1, targetId: "neon_pulse" },
+      { label: "EMP Blackout & Hit 5 Blocks", sub: "Sabotage Power Sub West", done: snap.control.counts.player >= 5 || snap.control.playerHQs >= 1, targetId: "power_west" },
+    ];
+  } else if (sc.id === "blackout_protocol") {
+    steps = [
+      { label: "Claim Foothold & +AUG Squad", sub: "Boosts odds & income (+12%)", done: snap.control.counts.player >= 3 && snap.metrics.augsInstalled >= 1, targetId: "corpo_fountain" },
+      { label: "Soften HQ (Blackout / Wiretap)", sub: "Power Sub West or HQ Wiretap", done: anyHQSoftened, targetId: "power_west" },
+      { label: `Seize ${sc.winHQs} Megacorp HQs`, sub: "Keep Heat below 65% cap", done: snap.control.playerHQs >= sc.winHQs, targetId: bestHQ },
+    ];
+  } else if (sc.id === "ghost_grid") {
+    steps = [
+      { label: "Expand Quietly (5+ Blocks)", sub: "Hit low-Sec Parks & Midtown", done: snap.control.counts.player >= 5, targetId: easyBlock },
+      { label: "Keep Heat Below 70% Cap", sub: "Bribe NMPD / Persuade Parks", done: false, targetId: "nmpd_precinct" },
+      { label: "Reach 45% City Control", sub: "11/24 landmarks claimed", done: snap.control.pct >= 45, targetId: easyBlock },
+    ];
+  } else if (sc.id === "hostile_takeover") {
+    steps = [
+      { label: "Equip Gauss Carbine (+AUG)", sub: "Free action on Left Panel", done: snap.metrics.augsInstalled >= 2, targetId: bestHQ },
+      { label: "Wiretap / Blackout Rival HQs", sub: "Cuts HQ Security & +14% odds", done: anyHQSoftened, targetId: bestHQ },
+      { label: "Capture All 3 Megacorp HQs", sub: `${snap.control.playerHQs}/3 Victory Towers`, done: snap.control.playerHQs >= 3, targetId: bestHQ },
+    ];
+  } else if (sc.id === "iron_rain") {
+    steps = [
+      { label: "Cool Starting 40% Heat", sub: "Bribe NMPD or Persuade Park", done: snap.heat <= 25, targetId: "nmpd_precinct" },
+      { label: "Upgrade Squad (+AUG) & Expand", sub: "Claim 6+ landmarks", done: snap.control.counts.player >= 6 && snap.metrics.augsInstalled >= 1, targetId: easyBlock },
+      { label: "Hit 55% City Control", sub: "13/24 landmarks claimed", done: snap.control.pct >= 55, targetId: easyBlock },
+    ];
+  } else {
+    steps = [
+      { label: "Claim 4+ Blocks for Income", sub: "Click to jump to easy target", done: snap.control.counts.player >= 4, targetId: easyBlock },
+      { label: "Install Squad Cyberware (+AUG)", sub: "Boosts raid & hack odds", done: snap.metrics.augsInstalled >= 2, targetId: easyBlock },
+      { label: "60% City OR 3/3 Megacorp HQs", sub: "Click to inspect nearest HQ", done: Boolean(snap.outcome?.status === "victory"), targetId: bestHQ },
+    ];
+  }
+
+  let activeMarked = false;
+  const stepsHtml = steps
+    .map((st, idx) => {
+      const isAct = !st.done && !activeMarked;
+      if (isAct) activeMarked = true;
+      return `
+        <button class="mt-step${st.done ? " is-done" : isAct ? " is-active" : ""}" data-target="${st.targetId || ""}" title="Click to jump camera to suggested building">
+          <span class="mt-check">${st.done ? "✓" : `${idx + 1}.`}</span>
+          <span>${st.label}<span class="mt-step-sub">${st.sub}</span></span>
+        </button>`;
+    })
+    .join("");
+
+  const barsHtml = bars
+    .map(
+      (br) => `
+      <div class="mt-bar-row">
+        <div class="mt-bar-meta ${br.metaCls}"><span>${br.label}</span><b>${br.val}</b></div>
+        <div class="mt-bar-track"><div class="mt-bar-fill ${br.fillCls}" style="width:${br.pct}%"></div></div>
+      </div>`
+    )
+    .join("");
+
+  host.innerHTML = `
+    <div class="mt-head">
+      <span class="mt-title">MISSION PROGRESS</span>
+      <span class="mt-pace${onGoldPace ? "" : " is-warn"}">${paceLabel}</span>
+    </div>
+    <div class="mt-bars">${barsHtml}</div>
+    <div class="mt-checklist">${stepsHtml}</div>
+  `;
+
+  host.querySelectorAll(".mt-step").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tid = btn.dataset.target;
+      if (tid && game.getBlock(tid)) {
+        selectBlock(tid, true);
+      }
+    });
+  });
+}
+
 function renderAll() {
   const snap = game.getSnapshot();
   renderTopBar(snap);
   renderAgents(snap);
+  renderMissionTracker(snap);
   renderTargetCard(snap);
   renderTutorial(snap);
   renderWire(snap);
