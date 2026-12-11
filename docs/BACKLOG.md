@@ -64,8 +64,9 @@ Status Legend: `[ ]` Planned · `[~]` In Progress · `[x]` Shipped
 
 ---
 
-## Recently Shipped (`v19`–`v29`)
+## Recently Shipped (`v19`–`v30`)
 
+- [x] `v30` — Dynamic `Box3` skyline clearance for all Choppers, Drones & AVs (aircraft cruise above the tallest Obsidian Grid & Noir spires and hover cleanly over rooftops instead of clipping into high-rises).
 - [x] `v29` — Live `AUG 1/1` (`2/2` w/ Clinic) turn-quota badge, per-agent `+AUG x/4` counters & squad `x/16 AUG` total.
 - [x] `v28` — 4-tier progressive WebGL fallback, context-lost recovery & actionable GPU reset guidance.
 - [x] `v27` — Self-hosted Three.js r170 (`0` external CDN / `importmap` dependency), single-pass boot & `1280×800` top HUD spacing fix.

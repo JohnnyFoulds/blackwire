@@ -223,6 +223,8 @@ export class SyndicateWorkbench {
     this.searchlightSpeed = 0.65;
     this.rainSpeedMult = 0.85;
     this.territoryMarkers = new Map();
+    this.plotHeights = new Map();
+    this.maxSkylineY = 12.0;
     this.blockHitBoxes = [];
     this.heatRoadblocks = [];
     this.onBlockSelect = null;
@@ -544,6 +546,8 @@ export class SyndicateWorkbench {
     this.syndicateLinksGroup = null;
     this.lastPlayerLinkSig = "";
     this.territoryMarkers.clear();
+    this.plotHeights.clear();
+    this.maxSkylineY = 12.0;
     this.blockHitBoxes = [];
     this.heatRoadblocks = [];
     this.monorailTrain = null;
@@ -769,10 +773,25 @@ export class SyndicateWorkbench {
 
     // 5. PLACE 2x1 SUPER-BLOCKS FIRST (Absorbing Two Cells Each!)
     const occupied = new Set();
+    const recordPlotHeight = (x, z, obj) => {
+      if (!obj) return 0;
+      obj.updateMatrixWorld(true);
+      const maxY = new THREE.Box3().setFromObject(obj).max.y;
+      if (Number.isFinite(maxY) && maxY > 0) {
+        const key = `${Math.round(x)},${Math.round(z)}`;
+        this.plotHeights.set(key, Math.max(this.plotHeights.get(key) || 0, maxY));
+        if (maxY > this.maxSkylineY) this.maxSkylineY = maxY;
+      }
+      return maxY || 0;
+    };
+
     // Super-Block A: Megacorp Twin-Tower Campus (col 1..2, row 1 -> centered at x=-20, z=-25)
     const campus = this.kit.buildTwinTowerCampus(this.spinners, this.searchlights);
     campus.position.set(-20, 0, -25);
     this.root.add(campus);
+    const campusTopY = recordPlotHeight(-20, -25, campus);
+    this.plotHeights.set("-25,-25", campusTopY);
+    this.plotHeights.set("-15,-25", campusTopY);
     occupied.add("1,1");
     occupied.add("2,1");
 
@@ -822,10 +841,11 @@ export class SyndicateWorkbench {
             const tw = this.kit.buildCorpoSkyscraper(4.6, 4.2, floors, idx + seed);
             tw.position.set(px, 0, pz);
             this.root.add(tw);
+            const twTopY = recordPlotHeight(px, pz, tw);
             // Park a stealth black extraction helicopter right on a Downtown helipad (scrambles at 70% Heat!)
             if (c === 3 && r === 0) {
               const parkedChopper = this.kit.buildBlackHelicopter({ hasSpotlight: false, isParked: true });
-              const roofH = 1.45 + floors * 0.72 + 0.55;
+              const roofH = this.cityStyle === "grid" ? twTopY + 0.12 : 1.45 + floors * 0.72 + 0.55;
               parkedChopper.position.set(px, roofH, pz);
               parkedChopper.rotation.y = Math.PI * 0.25;
               this.root.add(parkedChopper);
@@ -839,6 +859,7 @@ export class SyndicateWorkbench {
             const off = this.kit.buildOfficeTower(4.6, 3.8, 4 + (idx % 2), idx + seed);
             off.position.set(px, 0, pz);
             this.root.add(off);
+            recordPlotHeight(px, pz, off);
           }
           const lamp = this.kit.buildStreetLamp(warmPylons);
           lamp.position.set(px + 3.2, 0, pz + 3.2);
@@ -907,6 +928,7 @@ export class SyndicateWorkbench {
             const hab = this.kit.buildHabTower(4.5, 3.5, 4 + (idx % 3), seed + idx);
             hab.position.set(px, 0, pz);
             this.root.add(hab);
+            recordPlotHeight(px, pz, hab);
           }
           const lamp = this.kit.buildStreetLamp(warmPylons);
           lamp.position.set(px + 3.2, 0, pz + 3.2);
@@ -1090,9 +1112,11 @@ export class SyndicateWorkbench {
     // 1:1 on High-Security HQs, Fortified blocks, and NMPD Precinct (and power down during EMP Blackouts!).
 
     // 9b. STEALTH BLACK TACTICAL HELICOPTERS (Parked quietly at low Heat; SCRAMBLE into the sky at >= 70% Heat!)
+    // Always cruise cleanly ABOVE the tallest Noir or Obsidian Grid skyscraper spires!
+    const skyClearY = Math.max(12.8, this.maxSkylineY + 1.6);
     const heliPatrols = [
-      { cx: 1.5, cz: 2.5, rx: 10.0, rz: 8.0, y: 7.6, speed: 0.34, phase: 0.4, minHeat: 70 },
-      { cx: -18.0, cz: -20.0, rx: 12.0, rz: 9.5, y: 11.4, speed: 0.28, phase: 2.2, minHeat: 70 },
+      { cx: 1.5, cz: 2.5, rx: 10.0, rz: 8.0, y: Math.max(9.2, skyClearY - 1.4), speed: 0.34, phase: 0.4, minHeat: 70 },
+      { cx: -18.0, cz: -20.0, rx: 12.0, rz: 9.5, y: skyClearY + 0.8, speed: 0.28, phase: 2.2, minHeat: 70 },
     ];
     for (const hp of heliPatrols) {
       const mesh = this.kit.buildBlackHelicopter({ hasSpotlight: true, isParked: false });
@@ -1103,8 +1127,8 @@ export class SyndicateWorkbench {
 
     // High-altitude Corporate AVs (1 calm exec AV on Turn 1; 2nd activates as corporate tension rises!)
     const avRoutes = [
-      { axis: "x", lane: -24, y: 10.4, pos: -30, dir: 1, speed: 5.6, col: 0x22d3ee, tier: 1 },
-      { axis: "z", lane: -16, y: 11.4, pos: 20, dir: -1, speed: 6.0, col: 0xf43f5e, tier: 2 },
+      { axis: "x", lane: -24, y: skyClearY + 1.4, pos: -30, dir: 1, speed: 5.6, col: 0x22d3ee, tier: 1 },
+      { axis: "z", lane: -16, y: skyClearY + 2.2, pos: 20, dir: -1, speed: 6.0, col: 0xf43f5e, tier: 2 },
     ];
     for (const av of avRoutes) {
       const mesh = this.kit.buildFlyingAV(av.col);
@@ -1797,6 +1821,8 @@ export class SyndicateWorkbench {
   _buildTerritoryOverlays(snap) {
     for (const m of this.territoryMarkers.values()) this.root.remove(m);
     this.territoryMarkers.clear();
+    this.plotHeights.clear();
+    this.maxSkylineY = 12.0;
     this.blockHitBoxes = [];
     for (const b of snap.blocks) {
       const isSuper = b.id === "twin_towers" || b.id === "central_park";
@@ -1886,14 +1912,15 @@ export class SyndicateWorkbench {
           if (existing) this.root.remove(existing.mesh);
           const mesh = this.kit.buildPatrolDrone(droneCol);
           this.root.add(mesh);
+          const droneBaseY = this._getPlotHeight(b.x, b.z, b.isHQ ? 10.5 : b.zone === "corpo" ? 6.5 : 4.2);
           this.blockDrones.set(b.id, {
             mesh,
             col: droneCol,
             cx: b.x,
             cz: b.z,
-            rx: b.id === "twin_towers" ? 7.2 : 3.6,
-            rz: 3.4,
-            y: b.isHQ ? 8.6 : b.zone === "corpo" ? 5.6 : 4.2,
+            rx: b.id === "twin_towers" ? 7.6 : 4.1,
+            rz: 3.8,
+            y: Math.max(4.4, droneBaseY + 1.25),
             speed: b.isHQ ? 0.62 : 0.72,
             phase: (b.x * 0.37 + b.z * 0.21) % (Math.PI * 2),
           });
@@ -2544,6 +2571,12 @@ export class SyndicateWorkbench {
    * Ground units (Light Cycles, Spinners, APCs) navigate real paved road corridors (leaving continuous fading neon
    * light-ribbons around 90° street corners for Light Cycles!), while aircraft soar over the skyline with searchlights!
    */
+  _getPlotHeight(x, z, fallback = 5.0) {
+    const exact = this.plotHeights.get(`${Math.round(x)},${Math.round(z)}`);
+    if (typeof exact === "number" && exact > 0) return exact;
+    return fallback;
+  }
+
   dispatchActionUnit({ fromBlockId, toBlockId, unit = "spinner", colorHex = 0x22d3ee, fxType = "takeover", affectedIds = [] }) {
     if (!this.gameSnapshot || this.mode !== "city") return;
     const dst = this.gameSnapshot.blocks.find((b) => b.id === toBlockId);
@@ -2551,7 +2584,25 @@ export class SyndicateWorkbench {
     const src = this.gameSnapshot.blocks.find((b) => b.id === fromBlockId) || dst;
 
     const isAir = unit === "chopper" || unit === "drone" || unit === "av";
-    const cruiseY = unit === "chopper" ? 8.2 : unit === "av" ? 9.6 : unit === "drone" ? 4.4 : 0.03;
+    const skylineY = Math.max(13.6, (this.maxSkylineY || 12.0) + 1.8);
+    const dstRoofY = this._getPlotHeight(dst.x, dst.z, dst.isHQ ? 12.0 : dst.zone === "corpo" ? 8.5 : 4.8);
+    const srcRoofY = this._getPlotHeight(src.x, src.z, src.isHQ ? 12.0 : src.zone === "corpo" ? 8.5 : 4.8);
+    const cruiseY =
+      unit === "chopper"
+        ? skylineY
+        : unit === "av"
+        ? skylineY + 1.4
+        : unit === "drone"
+        ? Math.max(7.2, srcRoofY + 2.0, dstRoofY + 2.0)
+        : 0.03;
+    const hoverY =
+      unit === "chopper"
+        ? Math.max(7.6, dstRoofY + 2.1)
+        : unit === "av"
+        ? Math.max(10.5, dstRoofY + 2.4)
+        : unit === "drone"
+        ? Math.max(5.2, dstRoofY + 1.8)
+        : 0.03;
 
     let startX = src.x;
     let startZ = src.z;
@@ -2578,15 +2629,29 @@ export class SyndicateWorkbench {
       mesh = this.kit.buildSpinnerCar(colorHex === 0x22d3ee ? 0x3b5978 : 0x6b3a44, colorHex);
     }
 
-    // Air units fly direct; Ground units follow exact paved city streets (with scenic multi-block turns for Light Cycles!)
+    // Air units soar cleanly ABOVE all Noir/Grid skyscrapers, then descend to rooftop hover clearance!
     let waypoints;
     let fxTriggerIdx;
     if (isAir) {
-      waypoints = [
-        new THREE.Vector3(startX, cruiseY, startZ),
-        new THREE.Vector3(dst.x, cruiseY, dst.z),
-      ];
-      fxTriggerIdx = 1;
+      const startY = Math.max(cruiseY, srcRoofY + 2.2);
+      if (hoverY < cruiseY - 0.6) {
+        const dx = dst.x - startX;
+        const dz = dst.z - startZ;
+        const dist = Math.hypot(dx, dz) || 1;
+        const approachBack = Math.min(4.5, dist * 0.28);
+        waypoints = [
+          new THREE.Vector3(startX, startY, startZ),
+          new THREE.Vector3(dst.x - (dx / dist) * approachBack, cruiseY, dst.z - (dz / dist) * approachBack),
+          new THREE.Vector3(dst.x, hoverY, dst.z),
+        ];
+        fxTriggerIdx = 2;
+      } else {
+        waypoints = [
+          new THREE.Vector3(startX, startY, startZ),
+          new THREE.Vector3(dst.x, hoverY, dst.z),
+        ];
+        fxTriggerIdx = 1;
+      }
     } else {
       const route = this._buildRoadRoute(startX, startZ, dst.x, dst.z, { isCycle: unit === "cycle", cruiseY });
       waypoints = route.waypoints;

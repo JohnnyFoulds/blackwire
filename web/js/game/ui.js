@@ -1,4 +1,4 @@
-import { SyndicateWorkbench } from "../kit/city_composer.js?v=28";
+import { SyndicateWorkbench } from "../kit/city_composer.js?v=30";
 import { BlackwireGame, AUGMENTS, FACTIONS, SCENARIOS } from "./rules.js?v=29";
 import { sfx } from "./sfx_v2.js?v=28";
 
