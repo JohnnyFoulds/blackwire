@@ -6,7 +6,7 @@
   <title>BLACKWIRE — New Meridian 3D Syndicate Strategy</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@600;700&display=swap">
-  <link rel="stylesheet" href="./css/blackwire_v2.css?v=13">
+  <link rel="stylesheet" href="./css/blackwire_v2.css?v=14">
   <script type="importmap">
     {
       "imports": {
@@ -49,7 +49,7 @@
       <button class="cam-btn" data-preset="residential" title="[4] Hab-Blocks">HAB</button>
       <button class="cam-btn" data-preset="harbor" title="[5] Canal Harbor">DOCKS</button>
       <button id="btn-rain" class="is-active" title="[R] Toggle Rain">RAIN</button>
-      <button id="btn-music" class="is-active" title="[M] Toggle Suno v6 Soundtrack">MUS</button>
+      <button id="btn-music" class="is-active" title="[M] Toggle Adaptive Soundtrack">MUS</button>
       <button id="btn-sfx" class="is-active" title="Toggle Sound Effects & Voice">SFX</button>
       <button id="btn-mix" title="Open Pro Audio Bus Mixer (Music / SFX / Voice / Rain)">MIX</button>
       <button id="btn-menu" title="Open Title Screen, Tutorial & Missions Menu">MENU</button>
@@ -83,7 +83,7 @@
       <input type="range" id="mix-rain" min="0" max="100" value="9">
       <b id="mix-rain-v">9%</b>
     </label>
-    <div class="mix-note">Auto-ducks music during Voice &amp; heavy SFX · 9-song non-repeating Suno v6 rotation</div>
+    <div class="mix-note">Auto-ducks music during Voice &amp; heavy SFX · 9-track Adaptive Soundtrack</div>
   </div>
 
   <!-- GUIDED INTERACTIVE TUTORIAL ADVISOR BANNER (Active during Tutorial Mission) -->
@@ -135,10 +135,10 @@
     </div>
     <canvas id="radar-canvas" width="160" height="160"></canvas>
 
-    <!-- EXPANDABLE 9-SONG SUNO v6 TRACKLIST POPOVER -->
+    <!-- EXPANDABLE 9-TRACK ADAPTIVE SOUNDTRACK POPOVER -->
     <div class="playlist-popover" id="playlist-popover" hidden>
       <div class="pl-head">
-        <span>BLACKWIRE RADIO · SUNO v6</span>
+        <span>ADAPTIVE SOUNDTRACK</span>
         <small id="pl-mode-label">SHUFFLE</small>
       </div>
       <div class="pl-items" id="pl-items"></div>
@@ -158,7 +158,7 @@
         <button id="mp-play" class="is-active" title="Play / Pause Soundtrack">⏸</button>
         <button id="mp-next" title="Next Track">⏭</button>
         <button id="mp-shuffle" class="is-active" title="Toggle Non-Repeating Shuffle vs Sequential Album">🔀</button>
-        <button id="mp-list" title="Open 9-Song Suno Tracklist">☰</button>
+        <button id="mp-list" title="Open Adaptive Soundtrack Tracklist">☰</button>
       </div>
     </div>
   </aside>
@@ -215,7 +215,7 @@
         </div>
 
         <div class="title-footer">
-          <span>♪ 9-Song Suno v6 Adaptive Soundtrack</span>
+          <span>♪ 9-Track Adaptive Soundtrack</span>
           <span>·</span>
           <span>Auto-Ducked Pro Mix (VO &gt; SFX &gt; Music)</span>
           <span>·</span>
@@ -248,6 +248,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/game/ui.js?v=13"></script>
+  <script type="module" src="./js/game/ui.js?v=14"></script>
 </body>
 </html>

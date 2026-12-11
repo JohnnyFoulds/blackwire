@@ -382,7 +382,7 @@ class BlackwireAudioEngine {
 
   getNowPlayingLabel() {
     const st = this.getPlayerState();
-    return this.breatherTimer ? "RAIN · Interlude" : `SUNO · ${st.title}`;
+    return this.breatherTimer ? "Rain Interlude" : st.title;
   }
 
   playTrackByKey(trackKey) {
