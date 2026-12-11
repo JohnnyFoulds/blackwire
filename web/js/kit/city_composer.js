@@ -952,6 +952,11 @@ export class SyndicateWorkbench {
     for (const vc of vConfigs) {
       const startVis = vc.role === "civilian" && vc.tier === 1;
       vc.mesh.visible = startVis;
+      vc.curSpeed = vc.speed;
+      vc.waitTime = 0;
+      vc.turnCooldown = 0;
+      if (vc.axis === "x") vc.mesh.position.set(vc.pos, 0.025, vc.lane);
+      else vc.mesh.position.set(vc.lane, 0.025, vc.pos);
       this.root.add(vc.mesh);
       this.vehicles.push(vc);
       if (vc.isCycle) {
@@ -1008,8 +1013,10 @@ export class SyndicateWorkbench {
         isAgent: false,
       });
       mesh.visible = pr.tier === 1;
+      if (pr.axis === "x") mesh.position.set(pr.pos, 0, pr.fixed);
+      else mesh.position.set(pr.fixed, 0, pr.pos);
       this.root.add(mesh);
-      this.civilians.push({ mesh, ...pr });
+      this.civilians.push({ mesh, latOffset: 0, ...pr });
     });
 
     // Container for the physically growing BLACKWIRE Aerial Neural Grid linking your owned blocks!
@@ -1164,14 +1171,17 @@ export class SyndicateWorkbench {
         relay.position.set(b.x, topY, b.z);
         grp.add(relay);
       }
+      let barPos = null;
       if (b.lockdownTurns > 0) {
         // Locked-down blocks physically get an NMPD flashing street barricade right out front!
         const bar = this.kit.buildPoliceRoadblock();
-        bar.position.set(b.x, 0, Math.min(38, b.z + 3.4));
+        const bz = Math.min(38, b.z + 3.4);
+        bar.position.set(b.x, 0, bz);
         grp.add(bar);
+        barPos = { x: b.x, z: bz };
       }
       this.root.add(grp);
-      this.blockEvolutionProps.set(b.id, { sig, group: grp, relay });
+      this.blockEvolutionProps.set(b.id, { sig, group: grp, relay, barPos });
     }
 
     // 3. Growing Physical BLACKWIRE Aerial Neural Grid linking adjacent Player-Controlled Blocks!
@@ -1701,6 +1711,25 @@ export class SyndicateWorkbench {
         } else {
           m.mesh.position.lerpVectors(a, b, m.segT);
           m.mesh.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+          // Ground mission units smoothly weave laterally around any stopped ambient car or roadblock!
+          if (!m.isAir) {
+            let dodge = 0;
+            const fwdX = Math.sin(m.mesh.rotation.y);
+            const fwdZ = Math.cos(m.mesh.rotation.y);
+            for (const v of this.vehicles) {
+              if (!v.mesh.visible) continue;
+              const dx = v.mesh.position.x - m.mesh.position.x;
+              const dz = v.mesh.position.z - m.mesh.position.z;
+              if (Math.hypot(dx, dz) < 2.2) {
+                const side = dx * -fwdZ + dz * fwdX;
+                dodge = side >= 0 ? -0.78 : 0.78;
+                break;
+              }
+            }
+            m.dodgeLat = (m.dodgeLat || 0) + (dodge - (m.dodgeLat || 0)) * Math.min(1, dt * 8);
+            m.mesh.position.x += -fwdZ * m.dodgeLat;
+            m.mesh.position.z += fwdX * m.dodgeLat;
+          }
         }
 
         // Stamp glowing world-space fading trail behind Mission Light Cycles!
@@ -1829,13 +1858,151 @@ export class SyndicateWorkbench {
       this.monorailTrain.position.x = this.monorailPos;
     }
 
-    for (const v of this.vehicles) {
+    // === SPATIAL COLLISION & TRAFFIC YIELD SYSTEM (Cars <-> Cars, Roadblocks, Pedestrians & Agents!) ===
+    const activeRoadblocks = [{ x: -5.0, z: 0.0 }];
+    for (const rb of this.heatRoadblocks) {
+      if (rb.visible) activeRoadblocks.push({ x: rb.position.x, z: rb.position.z });
+    }
+    for (const prop of this.blockEvolutionProps.values()) {
+      if (prop.barPos) activeRoadblocks.push(prop.barPos);
+    }
+
+    // Collect live footprints of all ground vehicles (ambient + dispatched ground missions!)
+    const activeVehicles = [];
+    this.vehicles.forEach((v, idx) => {
+      if (!v.mesh.visible) return;
+      const vx = v.axis === "x" ? v.pos : v.lane;
+      const vz = v.axis === "x" ? v.lane : v.pos;
+      const fx = v.axis === "x" ? v.dir : 0;
+      const fz = v.axis === "z" ? v.dir : 0;
+      activeVehicles.push({ ref: v, idx, x: vx, z: vz, fx, fz, curSpeed: v.curSpeed ?? v.speed, isMission: false });
+    });
+    for (const m of this.activeMissions) {
+      if (m.isAir) continue;
+      const ang = m.mesh.rotation.y;
+      activeVehicles.push({
+        ref: m,
+        idx: -1,
+        x: m.mesh.position.x,
+        z: m.mesh.position.z,
+        fx: Math.sin(ang),
+        fz: Math.cos(ang),
+        curSpeed: m.speed,
+        isMission: true,
+      });
+    }
+
+    // Collect live footprints of all people (4-Agent Squad + visible Civilians + Rival Guards!)
+    const activePeople = [];
+    for (const a of this.agents) {
+      activePeople.push({ x: a.mesh.position.x, z: a.mesh.position.z, kind: "agent" });
+    }
+    for (const c of this.civilians) {
+      if (c.mesh.visible) activePeople.push({ x: c.mesh.position.x, z: c.mesh.position.z, kind: "civ", ref: c });
+    }
+
+    for (let i = 0; i < this.vehicles.length; i++) {
+      const v = this.vehicles[i];
       if (!v.mesh.visible) continue;
+      const vx = v.axis === "x" ? v.pos : v.lane;
+      const vz = v.axis === "x" ? v.lane : v.pos;
+      const fx = v.axis === "x" ? v.dir : 0;
+      const fz = v.axis === "z" ? v.dir : 0;
+      v.turnCooldown = Math.max(0, (v.turnCooldown || 0) - dt);
+
+      let targetSpeed = v.speed;
+      let hitRoadblock = false;
+
+      // 1. Roadblock avoidance: brake & cleanly U-turn onto return lane instead of ghosting through barriers!
+      for (const rb of activeRoadblocks) {
+        const dx = rb.x - vx;
+        const dz = rb.z - vz;
+        const ahead = dx * fx + dz * fz;
+        const lat = Math.abs(dx * -fz + dz * fx);
+        if (ahead > 0.25 && ahead < 3.1 && lat < 1.55) {
+          targetSpeed = 0;
+          hitRoadblock = true;
+          if (v.turnCooldown <= 0 && (v.curSpeed ?? 0) < 0.75) {
+            const center = Math.round(v.lane / 10) * 10;
+            const offset = v.lane - center;
+            v.dir *= -1;
+            v.lane = center - offset;
+            v.turnCooldown = 2.5;
+            v.waitTime = 0;
+            hitRoadblock = false;
+            targetSpeed = v.speed * 0.65;
+          }
+          break;
+        }
+      }
+
+      // 2. Vehicle-to-vehicle avoidance (following distance + deterministic 4-way intersection priority!)
+      if (!hitRoadblock) {
+        for (const o of activeVehicles) {
+          if (o.ref === v) continue;
+          const dx = o.x - vx;
+          const dz = o.z - vz;
+          const ahead = dx * fx + dz * fz;
+          const lat = Math.abs(dx * -fz + dz * fx);
+          if (ahead <= 0.1 || ahead > 4.2) continue;
+
+          const sameDir = o.fx * fx + o.fz * fz > 0.7;
+          if (sameDir && lat < 1.0) {
+            // Same-lane tailgating guard
+            if (ahead < 2.55) targetSpeed = 0;
+            else targetSpeed = Math.min(targetSpeed, Math.max(0, o.curSpeed * 0.85));
+          } else if (lat < 2.35) {
+            // Crossing / intersection guard (always yield to dispatched Mission Units!)
+            if (o.isMission) {
+              targetSpeed = 0;
+            } else {
+              const oAhead = (vx - o.x) * o.fx + (vz - o.z) * o.fz;
+              const otherCrossing = lat < 1.45 && ahead < 3.4;
+              const otherCloser = oAhead > -0.8 && oAhead < ahead - 0.15;
+              const tieYield = Math.abs(oAhead - ahead) <= 0.15 && o.idx < i;
+              const deadlockPass = (v.waitTime || 0) > 3.2 && i < o.idx;
+              if (!deadlockPass && (otherCrossing || otherCloser || tieYield)) {
+                targetSpeed = 0;
+              }
+            }
+          }
+        }
+      }
+
+      // 3. Vehicle-to-people safety zone: cars ALWAYS brake for crossing citizens & your 4-Agent Squad!
+      if (targetSpeed > 0) {
+        for (const p of activePeople) {
+          const dx = p.x - vx;
+          const dz = p.z - vz;
+          const ahead = dx * fx + dz * fz;
+          const lat = Math.abs(dx * -fz + dz * fx);
+          if (ahead > 0.1 && ahead < 3.35 && lat < 1.32) {
+            targetSpeed = 0;
+            break;
+          }
+        }
+      }
+
+      // Smooth braking (fast) & acceleration (gradual)
+      const prevSpd = v.curSpeed ?? v.speed;
+      const rate = targetSpeed < prevSpd ? 11.0 : 4.5;
+      v.curSpeed = prevSpd + (targetSpeed - prevSpd) * Math.min(1, dt * rate);
+      if (v.curSpeed < 0.04 && targetSpeed === 0) v.curSpeed = 0;
+      v.waitTime = v.curSpeed < 0.15 ? (v.waitTime || 0) + dt : 0;
+
       const prevPos = v.pos;
-      v.pos += v.speed * v.dir * dt;
+      v.pos += v.curSpeed * v.dir * dt;
       let wrapped = false;
-      if (v.pos > v.max) { v.pos = v.min; wrapped = true; }
-      if (v.pos < v.min) { v.pos = v.max; wrapped = true; }
+      if (v.pos > v.max) {
+        const entryBlocked = activeVehicles.some((o) => o.ref !== v && Math.hypot(o.x - (v.axis === "x" ? v.min : v.lane), o.z - (v.axis === "x" ? v.lane : v.min)) < 3.4);
+        if (!entryBlocked) { v.pos = v.min; wrapped = true; }
+        else { v.pos = v.max; v.curSpeed = 0; }
+      }
+      if (v.pos < v.min) {
+        const entryBlocked = activeVehicles.some((o) => o.ref !== v && Math.hypot(o.x - (v.axis === "x" ? v.max : v.lane), o.z - (v.axis === "x" ? v.lane : v.max)) < 3.4);
+        if (!entryBlocked) { v.pos = v.max; wrapped = true; }
+        else { v.pos = v.min; v.curSpeed = 0; }
+      }
       v._wrapped = wrapped;
       v._prevPos = prevPos;
       if (v.axis === "x") {
@@ -1895,17 +2062,49 @@ export class SyndicateWorkbench {
       }
     }
 
-    for (const a of this.agents) {
+    // 4-Agent Squad movement with smooth vehicle avoidance & pairwise squadmate separation!
+    for (let ai = 0; ai < this.agents.length; ai++) {
+      const a = this.agents[ai];
       const tx = this.agentDest.x + a.ox;
       const tz = this.agentDest.z + a.oz;
-      const dx = tx - a.mesh.position.x;
-      const dz = tz - a.mesh.position.z;
+      let dx = tx - a.mesh.position.x;
+      let dz = tz - a.mesh.position.z;
       const d = Math.hypot(dx, dz);
-      if (d > 0.04) {
-        const step = Math.min(d, 2.7 * dt);
-        a.mesh.position.x += (dx / d) * step;
-        a.mesh.position.z += (dz / d) * step;
-        a.mesh.rotation.y = Math.atan2(dx, dz);
+
+      // Gentle avoidance around active ground vehicles so agents never step through cars
+      let pushX = 0;
+      let pushZ = 0;
+      for (const o of activeVehicles) {
+        const vx = a.mesh.position.x - o.x;
+        const vz = a.mesh.position.z - o.z;
+        const vd = Math.hypot(vx, vz);
+        if (vd > 0.01 && vd < 1.55) {
+          const strength = (1.55 - vd) * 2.4;
+          pushX += (vx / vd) * strength;
+          pushZ += (vz / vd) * strength;
+        }
+      }
+      // Pairwise squadmate separation
+      for (let aj = 0; aj < this.agents.length; aj++) {
+        if (ai === aj) continue;
+        const b = this.agents[aj];
+        const sx = a.mesh.position.x - b.mesh.position.x;
+        const sz = a.mesh.position.z - b.mesh.position.z;
+        const sd = Math.hypot(sx, sz);
+        if (sd > 0.001 && sd < 0.48) {
+          pushX += (sx / sd) * (0.48 - sd) * 2.2;
+          pushZ += (sz / sd) * (0.48 - sd) * 2.2;
+        }
+      }
+
+      if (d > 0.04 || Math.hypot(pushX, pushZ) > 0.05) {
+        const moveX = (d > 0.04 ? (dx / d) * Math.min(d, 2.7 * dt) : 0) + pushX * dt;
+        const moveZ = (d > 0.04 ? (dz / d) * Math.min(d, 2.7 * dt) : 0) + pushZ * dt;
+        a.mesh.position.x += moveX;
+        a.mesh.position.z += moveZ;
+        if (Math.hypot(moveX, moveZ) > 0.002) {
+          a.mesh.rotation.y = Math.atan2(moveX, moveZ);
+        }
         const swing = Math.sin(t * 13 + a.bobPhase) * 0.52;
         if (a.mesh.userData.legL) a.mesh.userData.legL.rotation.x = swing;
         if (a.mesh.userData.legR) a.mesh.userData.legR.rotation.x = -swing;
@@ -1921,21 +2120,64 @@ export class SyndicateWorkbench {
       this.waypointRing.material.opacity = Math.max(0, this.waypointRing.material.opacity - dt * 0.65);
     }
 
-    for (const c of this.civilians) {
+    // Civilians with curb-yield for vehicles & smooth shoulder-to-shoulder sidestepping around other pedestrians!
+    for (let ci = 0; ci < this.civilians.length; ci++) {
+      const c = this.civilians[ci];
       if (!c.mesh.visible) continue;
-      c.pos += c.speed * c.dir * dt;
-      if (c.pos > c.max) c.dir = -1;
-      if (c.pos < c.min) c.dir = 1;
-      const swing = Math.sin(t * 9) * 0.42;
-      if (c.mesh.userData.legL) c.mesh.userData.legL.rotation.x = swing;
-      if (c.mesh.userData.legR) c.mesh.userData.legR.rotation.x = -swing;
-      if (c.mesh.userData.armL) c.mesh.userData.armL.rotation.x = -swing * 0.5;
-      if (c.mesh.userData.armR) c.mesh.userData.armR.rotation.x = swing * 0.5;
+      const cx = c.mesh.position.x;
+      const cz = c.mesh.position.z;
+      const fx = c.axis === "x" ? c.dir : 0;
+      const fz = c.axis === "z" ? c.dir : 0;
+
+      // Pause cleanly if a vehicle is directly ahead or crossing our immediate path
+      let blockedByCar = false;
+      for (const o of activeVehicles) {
+        const dx = o.x - cx;
+        const dz = o.z - cz;
+        const ahead = dx * fx + dz * fz;
+        const lat = Math.abs(dx * -fz + dz * fx);
+        if ((ahead > -0.25 && ahead < 2.25 && lat < 1.38) || Math.hypot(dx, dz) < 1.45) {
+          blockedByCar = true;
+          break;
+        }
+      }
+
+      // Smooth lateral sidestep if another person is directly ahead on the sidewalk!
+      let targetLat = 0;
+      for (const p of activePeople) {
+        if (p.ref === c) continue;
+        const dx = p.x - cx;
+        const dz = p.z - cz;
+        const ahead = dx * fx + dz * fz;
+        const lat = dx * -fz + dz * fx;
+        if (ahead > 0.0 && ahead < 1.15 && Math.abs(lat) < 0.45) {
+          targetLat = lat >= 0 ? -0.34 : 0.34;
+          break;
+        }
+      }
+      c.latOffset = (c.latOffset || 0) + (targetLat - (c.latOffset || 0)) * Math.min(1, dt * 6.0);
+
+      if (!blockedByCar) {
+        c.pos += c.speed * c.dir * dt;
+        if (c.pos > c.max) c.dir = -1;
+        if (c.pos < c.min) c.dir = 1;
+        const swing = Math.sin(t * 9 + ci) * 0.42;
+        if (c.mesh.userData.legL) c.mesh.userData.legL.rotation.x = swing;
+        if (c.mesh.userData.legR) c.mesh.userData.legR.rotation.x = -swing;
+        if (c.mesh.userData.armL) c.mesh.userData.armL.rotation.x = -swing * 0.5;
+        if (c.mesh.userData.armR) c.mesh.userData.armR.rotation.x = swing * 0.5;
+      } else {
+        if (c.mesh.userData.legL) c.mesh.userData.legL.rotation.x = 0;
+        if (c.mesh.userData.legR) c.mesh.userData.legR.rotation.x = 0;
+        if (c.mesh.userData.armL) c.mesh.userData.armL.rotation.x = 0;
+        if (c.mesh.userData.armR) c.mesh.userData.armR.rotation.x = 0;
+      }
+
       if (c.axis === "x") {
-        c.mesh.position.set(c.pos, 0, c.fixed);
+        c.mesh.position.set(c.pos, 0, c.fixed + c.latOffset);
         c.mesh.rotation.y = c.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
       } else {
-        c.mesh.position.set(c.fixed, 0, c.pos);
+        c.mesh.position.set(c.fixed + c.latOffset, 0, c.pos);
         c.mesh.rotation.y = c.dir > 0 ? 0 : Math.PI;
       }
     }
