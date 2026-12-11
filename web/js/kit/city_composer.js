@@ -173,14 +173,21 @@ export class SyndicateWorkbench {
     this.vehicles = [];
     this.cycleTrails = [];
     this.drones = [];
+    this.blockDrones = new Map();
     this.flyingAVs = [];
     this.helicopters = [];
+    this.parkedChopper = null;
     this.searchlights = [];
     this.holoProjectors = [];
     this.activeFx = [];
     this.activeMissions = [];
     this.steamPuffs = [];
     this.rivalGuards = new Map();
+    this.blockEvolutionProps = new Map();
+    this.syndicateLinksGroup = null;
+    this.lastPlayerLinkSig = "";
+    this.searchlightSpeed = 0.65;
+    this.rainSpeedMult = 0.85;
     this.territoryMarkers = new Map();
     this.blockHitBoxes = [];
     this.heatRoadblocks = [];
@@ -356,14 +363,19 @@ export class SyndicateWorkbench {
     this.vehicles = [];
     this.cycleTrails = [];
     this.drones = [];
+    this.blockDrones.clear();
     this.flyingAVs = [];
     this.helicopters = [];
+    this.parkedChopper = null;
     this.searchlights = [];
     this.holoProjectors = [];
     this.activeFx = [];
     this.activeMissions = [];
     this.steamPuffs = [];
     this.rivalGuards.clear();
+    this.blockEvolutionProps.clear();
+    this.syndicateLinksGroup = null;
+    this.lastPlayerLinkSig = "";
     this.territoryMarkers.clear();
     this.blockHitBoxes = [];
     this.heatRoadblocks = [];
@@ -631,13 +643,14 @@ export class SyndicateWorkbench {
             const tw = this.kit.buildCorpoSkyscraper(4.6, 4.2, floors, idx + seed);
             tw.position.set(px, 0, pz);
             this.root.add(tw);
-            // Park a stealth black extraction helicopter right on a Downtown helipad!
+            // Park a stealth black extraction helicopter right on a Downtown helipad (scrambles at 70% Heat!)
             if (c === 3 && r === 0) {
               const parkedChopper = this.kit.buildBlackHelicopter({ hasSpotlight: false, isParked: true });
               const roofH = 1.45 + floors * 0.72 + 0.55;
               parkedChopper.position.set(px, roofH, pz);
               parkedChopper.rotation.y = Math.PI * 0.25;
               this.root.add(parkedChopper);
+              this.parkedChopper = parkedChopper;
             } else if ((c + r) % 3 === 0) {
               const bb = this.kit.buildMegaBillboard(idx);
               bb.position.set(px, floors * 0.72 + 1.5, pz + 1.8);
@@ -885,72 +898,60 @@ export class SyndicateWorkbench {
     this.monorailTrain.position.set(-28, 3.50, 18.35);
     this.root.add(this.monorailTrain);
 
-    // 9. MODERN CYBERPUNK SKY-LIFE: 7 Patrol Drones (w/ Spotlight Cones!) & 5 Flying Corporate AVs!
-    const dronePatrols = [
-      { cx: 0, cz: 5, rx: 5.5, rz: 4.5, y: 3.3, speed: 0.55, col: 0x22d3ee, phase: 0.2 },
-      { cx: -15, cz: -15, rx: 7.0, rz: 6.0, y: 4.2, speed: 0.45, col: 0x22d3ee, phase: 1.5 },
-      { cx: 15, cz: 15, rx: 6.0, rz: 5.5, y: 3.5, speed: 0.60, col: 0xf43f5e, phase: 2.7 },
-      { cx: -20, cz: 15, rx: 6.5, rz: 5.0, y: 3.4, speed: 0.48, col: 0x22d3ee, phase: 4.1 },
-      { cx: 25, cz: -5, rx: 4.5, rz: 9.0, y: 3.8, speed: 0.42, col: 0xf5b02e, phase: 5.0 },
-      { cx: 5, cz: -20, rx: 6.0, rz: 4.5, y: 4.0, speed: 0.52, col: 0x22d3ee, phase: 0.9 },
-    ];
-    for (const dp of dronePatrols) {
-      const mesh = this.kit.buildPatrolDrone(dp.col);
-      this.root.add(mesh);
-      this.drones.push({ mesh, ...dp });
-    }
+    // 9. INTENTIONAL, MEANINGFUL SKY-LIFE (Quiet Opening -> Escalates with Security, Heat & City Evolution!)
+    // Patrol drones are NOT random ambient noise: they are spawned dynamically in syncGameState()
+    // 1:1 on High-Security HQs, Fortified blocks, and NMPD Precinct (and power down during EMP Blackouts!).
 
-    // 9b. STEALTH BLACK TACTICAL HELICOPTERS (Patrolling Downtown, Midtown & Harbor with Searchlights!)
+    // 9b. STEALTH BLACK TACTICAL HELICOPTERS (Parked quietly at low Heat; SCRAMBLE into the sky at >= 70% Heat!)
     const heliPatrols = [
-      { cx: 1.5, cz: 2.5, rx: 10.5, rz: 8.5, y: 7.4, speed: 0.32, phase: 0.4 },   // Midtown Nightclub & Market sweep!
-      { cx: -18.0, cz: -20.0, rx: 12.0, rz: 9.5, y: 11.4, speed: 0.26, phase: 2.1 }, // Corpo Twin-Tower patrol!
-      { cx: 22.0, cz: 10.0, rx: 9.0, rz: 13.0, y: 7.8, speed: 0.29, phase: 4.3 },  // Canal Harbor security sweep!
+      { cx: 1.5, cz: 2.5, rx: 10.0, rz: 8.0, y: 7.6, speed: 0.34, phase: 0.4, minHeat: 70 },
+      { cx: -18.0, cz: -20.0, rx: 12.0, rz: 9.5, y: 11.4, speed: 0.28, phase: 2.2, minHeat: 70 },
     ];
     for (const hp of heliPatrols) {
       const mesh = this.kit.buildBlackHelicopter({ hasSpotlight: true, isParked: false });
+      mesh.visible = false; // Scrambles only during NMPD Crackdown (or dispatched per-op!)
       this.root.add(mesh);
       this.helicopters.push({ mesh, ...hp });
     }
 
-    // Keep 2 sleek high-altitude Corporate Flying AVs cruising the Downtown sky-corridor
+    // High-altitude Corporate AVs (1 calm exec AV on Turn 1; 2nd activates as corporate tension rises!)
     const avRoutes = [
-      { axis: "x", lane: -24, y: 10.2, pos: -30, dir: 1, speed: 6.4, col: 0x22d3ee },
-      { axis: "z", lane: -16, y: 11.4, pos: 20, dir: -1, speed: 6.0, col: 0xf43f5e },
+      { axis: "x", lane: -24, y: 10.4, pos: -30, dir: 1, speed: 5.6, col: 0x22d3ee, tier: 1 },
+      { axis: "z", lane: -16, y: 11.4, pos: 20, dir: -1, speed: 6.0, col: 0xf43f5e, tier: 2 },
     ];
     for (const av of avRoutes) {
       const mesh = this.kit.buildFlyingAV(av.col);
+      mesh.visible = av.tier === 1;
       this.root.add(mesh);
       this.flyingAVs.push({ mesh, ...av });
     }
 
-    // 10. 18 SMART VEHICLES CRUISING THE OPEN AVENUES (Spinners, Armored Police APCs & Cargo Haulers!)
+    // 10. QUIET, READABLE STREET TRAFFIC (Sparse Civilian Cars at Start; Police APCs & Syndicate Cycles Earned!)
+    // Zero random ambient Tron Light Cycles on Turn 1 — Light Cycles are special covert units!
     const vConfigs = [
-      { axis: "x", lane: -30 + 0.64, pos: -28, dir: 1, speed: 3.4, max: 19.5, min: -39, mesh: this.kit.buildSpinnerCar(0x5c6d82, 0xf43f5e) },
-      { axis: "x", lane: -20 + 0.64, pos: -12, dir: 1, speed: 3.8, max: 19.5, min: -39, mesh: this.kit.buildSpinnerCar(0x708299, 0x22d3ee) },
-      { axis: "x", lane: -20 - 0.64, pos: 10, dir: -1, speed: 3.2, max: 19.5, min: -39, mesh: this.kit.buildArmoredAPC(true) },
-      { axis: "x", lane: -10 + 0.64, pos: -18, dir: 1, speed: 3.3, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x8a5b4a, 0xf59e0b) }, // Crosses North Canal Bridge!
-      { axis: "x", lane: -10 - 0.64, pos: 26, dir: -1, speed: 2.8, max: 39.0, min: -39, mesh: this.kit.buildCargoHauler() },
-      { axis: "x", lane: 0 + 0.64, pos: -6, dir: 1, speed: 3.0, max: 19.5, min: -39, mesh: this.kit.buildSpinnerCar(0x4b6b5c, 0x22d3ee) },
-      { axis: "x", lane: 10 - 0.64, pos: 8, dir: -1, speed: 2.6, max: 19.5, min: -39, mesh: this.kit.buildArmoredAPC(true) },
-      { axis: "x", lane: 20 + 0.64, pos: 12, dir: 1, speed: 2.5, max: 39.0, min: -39, mesh: this.kit.buildCargoHauler() }, // Crosses South Canal Bridge!
-      { axis: "x", lane: 20 - 0.64, pos: 30, dir: -1, speed: 3.1, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x695a73, 0xe879f9) },
-      { axis: "x", lane: 30 + 0.64, pos: -15, dir: 1, speed: 2.9, max: 19.5, min: -39, mesh: this.kit.buildSpinnerCar(0x5c6d82, 0xf43f5e) },
-      { axis: "z", lane: -30 - 0.64, pos: -14, dir: 1, speed: 3.0, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x5c6d82, 0x22d3ee) },
-      { axis: "z", lane: -10 - 0.64, pos: -6, dir: 1, speed: 3.5, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x8a5b4a, 0xf59e0b) },
-      { axis: "z", lane: -10 + 0.64, pos: 16, dir: -1, speed: 2.7, max: 39.0, min: -39, mesh: this.kit.buildArmoredAPC(true) },
-      { axis: "z", lane: 10 - 0.64, pos: -18, dir: 1, speed: 2.4, max: 39.0, min: -39, mesh: this.kit.buildCargoHauler() },
-      { axis: "z", lane: 10 + 0.64, pos: 8, dir: -1, speed: 3.1, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x4b6b5c, 0xf43f5e) },
-      { axis: "z", lane: 20 + 0.64, pos: -8, dir: -1, speed: 2.8, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x708299, 0x22d3ee) },
-      { axis: "z", lane: 30 - 0.64, pos: 14, dir: 1, speed: 2.3, max: 39.0, min: -39, mesh: this.kit.buildCargoHauler() },
-      // High-speed TRON LIGHT CYCLES with dynamic world-space fading neon trails (independent fade rates!)
-      { axis: "x", lane: -20 - 0.64, pos: -22, dir: -1, speed: 6.4, max: 19.5, min: -39, isCycle: true, trailHex: 0x22d3ee, fadeRate: 0.62, mesh: this.kit.buildLightCycle(0x22d3ee, false) },
-      { axis: "x", lane: 0 - 0.64, pos: 12, dir: -1, speed: 5.8, max: 19.5, min: -39, isCycle: true, trailHex: 0xf43f5e, fadeRate: 0.56, mesh: this.kit.buildLightCycle(0xf43f5e, false) },
-      { axis: "x", lane: -10 + 0.64, pos: 18, dir: 1, speed: 6.2, max: 39.0, min: -39, isCycle: true, trailHex: 0x22d3ee, fadeRate: 0.52, mesh: this.kit.buildLightCycle(0x22d3ee, false) },
-      { axis: "z", lane: -10 + 0.64, pos: 4, dir: -1, speed: 6.0, max: 39.0, min: -39, isCycle: true, trailHex: 0xf5b02e, fadeRate: 0.66, mesh: this.kit.buildLightCycle(0xf5b02e, false) },
-      { axis: "z", lane: 10 - 0.64, pos: 12, dir: 1, speed: 5.9, max: 39.0, min: -39, isCycle: true, trailHex: 0xc084fc, fadeRate: 0.58, mesh: this.kit.buildLightCycle(0xc084fc, false) },
-      { axis: "x", lane: 10 + 0.64, pos: -6, dir: 1, speed: 5.6, max: 19.5, min: -39, isCycle: true, trailHex: 0x22d3ee, fadeRate: 0.60, mesh: this.kit.buildLightCycle(0x22d3ee, false) },
+      // Tier 1: 5 Calm Civilian Vehicles giving the opening night city subtle life without clutter
+      { role: "civilian", tier: 1, axis: "x", lane: -20 + 0.64, pos: -14, dir: 1, speed: 3.1, max: 19.5, min: -39, mesh: this.kit.buildSpinnerCar(0x5c6d82, 0x22d3ee) },
+      { role: "civilian", tier: 1, axis: "x", lane: -10 + 0.64, pos: -22, dir: 1, speed: 2.9, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x708299, 0xf59e0b) },
+      { role: "civilian", tier: 1, axis: "x", lane: 20 + 0.64, pos: 14, dir: 1, speed: 2.2, max: 39.0, min: -39, mesh: this.kit.buildCargoHauler() },
+      { role: "civilian", tier: 1, axis: "z", lane: -10 - 0.64, pos: -8, dir: 1, speed: 3.0, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x4b6b5c, 0xf43f5e) },
+      { role: "civilian", tier: 1, axis: "z", lane: 10 + 0.64, pos: 10, dir: -1, speed: 2.6, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x695a73, 0xe879f9) },
+
+      // Tier 2: 3 Additional Civilian Commuters waking up as the metropolis grows (Turn >= 4 or Control >= 25%)
+      { role: "civilian", tier: 2, axis: "x", lane: 0 + 0.64, pos: -6, dir: 1, speed: 2.8, max: 19.5, min: -39, mesh: this.kit.buildSpinnerCar(0x5c6d82, 0xf43f5e) },
+      { role: "civilian", tier: 2, axis: "x", lane: -10 - 0.64, pos: 26, dir: -1, speed: 2.4, max: 39.0, min: -39, mesh: this.kit.buildCargoHauler() },
+      { role: "civilian", tier: 2, axis: "z", lane: -30 - 0.64, pos: -16, dir: 1, speed: 2.9, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x708299, 0x22d3ee) },
+
+      // NMPD Armored Police APCs — ONLY deploy when Police Heat rises (minHeat 40% -> 70%)!
+      { role: "police", minHeat: 40, axis: "x", lane: -20 - 0.64, pos: 10, dir: -1, speed: 3.3, max: 19.5, min: -39, mesh: this.kit.buildArmoredAPC(true) },
+      { role: "police", minHeat: 70, axis: "x", lane: 10 - 0.64, pos: 8, dir: -1, speed: 3.1, max: 19.5, min: -39, mesh: this.kit.buildArmoredAPC(true) },
+      { role: "police", minHeat: 70, axis: "z", lane: -10 + 0.64, pos: 16, dir: -1, speed: 3.2, max: 39.0, min: -39, mesh: this.kit.buildArmoredAPC(true) },
+
+      // Earned BLACKWIRE Syndicate Light-Cycle Courier — ONLY unlocks once your Syndicate controls 6+ blocks!
+      { role: "syndicate_cycle", minBlocks: 6, axis: "x", lane: -10 + 0.64, pos: -12, dir: 1, speed: 6.2, max: 39.0, min: -39, isCycle: true, trailHex: 0x22d3ee, fadeRate: 0.56, mesh: this.kit.buildLightCycle(0x22d3ee, false) },
     ];
     for (const vc of vConfigs) {
+      const startVis = vc.role === "civilian" && vc.tier === 1;
+      vc.mesh.visible = startVis;
       this.root.add(vc.mesh);
       this.vehicles.push(vc);
       if (vc.isCycle) {
@@ -977,25 +978,43 @@ export class SyndicateWorkbench {
     this.waypointRing.position.set(this.agentDest.x, 0.04, this.agentDest.z);
     this.root.add(this.waypointRing);
 
-    // 12. 22 WALKING CITIZENS across all districts & the Car-Free Night Market Alley!
+    // 12. SPARSE, CONTEXT-PLACED WALKING CITIZENS (Only in Midtown Market Alley, Civic Park & Storefronts!)
+    // Starts calm (8 citizens); expands gently as city stabilizes (+6), clears off streets during NMPD Crackdown!
     const jackets = [0x5c4738, 0x3b4d5e, 0x54593e, 0x693a3a, 0x4b4861, 0x735b3a];
     const hairs = [0x1c1714, 0x6b4423, 0x8a6434, 0x3d281c, 0x141210];
-    const walkLines = [-18.2, -11.8, -8.2, -1.8, 1.8, 8.2, 11.8, 18.2];
-    for (let i = 0; i < 22; i++) {
-      const axis = i % 2 === 0 ? "x" : "z";
-      const fixed = walkLines[i % walkLines.length];
-      const pos = -28 + rng() * 44;
-      const dir = i % 3 === 0 ? -1 : 1;
-      const speed = 0.65 + rng() * 0.28;
+    const pedRoutes = [
+      // Tier 1: 8 natural quiet-city citizens (Night Market Alley, Midtown sidewalks & Central Park!)
+      { tier: 1, axis: "z", fixed: -0.45, pos: 2.4, dir: 1, speed: 0.55, min: 1.5, max: 8.6 },   // Noodle Market Alley!
+      { tier: 1, axis: "z", fixed: 0.55, pos: 7.2, dir: -1, speed: 0.52, min: 1.5, max: 8.6 },   // Noodle Market Alley!
+      { tier: 1, axis: "x", fixed: 1.8, pos: -4.2, dir: 1, speed: 0.62, min: -8.5, max: 8.5 },   // NEON PULSE sidewalk
+      { tier: 1, axis: "x", fixed: 8.2, pos: 3.4, dir: -1, speed: 0.58, min: -8.5, max: 14.0 },  // Midtown terrace walk
+      { tier: 1, axis: "x", fixed: -1.8, pos: 4.5, dir: -1, speed: 0.60, min: -8.0, max: 12.0 }, // Grand Concourse walk
+      { tier: 1, axis: "x", fixed: 5.0, pos: -22.0, dir: 1, speed: 0.48, min: -27.5, max: -13.5 }, // Central Civic Park!
+      { tier: 1, axis: "z", fixed: -18.2, pos: 3.2, dir: 1, speed: 0.54, min: -6.5, max: 8.5 },  // Hab-Tower walk
+      { tier: 1, axis: "x", fixed: -11.8, pos: -4.0, dir: 1, speed: 0.58, min: -12.0, max: 8.0 }, // CyberMed / Corpo edge
+      // Tier 2: 6 extra citizens emerging as the city thrives (Control >= 25% & Heat < 70%)
+      { tier: 2, axis: "z", fixed: -0.1, pos: 5.0, dir: 1, speed: 0.54, min: 1.5, max: 8.6 },
+      { tier: 2, axis: "x", fixed: 1.8, pos: 6.5, dir: -1, speed: 0.64, min: -8.5, max: 16.0 },
+      { tier: 2, axis: "z", fixed: 8.2, pos: -4.0, dir: 1, speed: 0.56, min: -14.0, max: 8.5 },
+      { tier: 2, axis: "x", fixed: -18.2, pos: -18.0, dir: 1, speed: 0.58, min: -30.0, max: -2.0 },
+      { tier: 2, axis: "z", fixed: -8.2, pos: -8.0, dir: -1, speed: 0.62, min: -24.0, max: 8.0 },
+      { tier: 2, axis: "x", fixed: 8.2, pos: -16.0, dir: 1, speed: 0.52, min: -28.0, max: -12.0 },
+    ];
+    pedRoutes.forEach((pr, i) => {
       const mesh = this.kit.buildPerson({
         coatHex: jackets[i % jackets.length],
         pantsHex: 0x20252d,
         hairHex: hairs[i % hairs.length],
         isAgent: false,
       });
+      mesh.visible = pr.tier === 1;
       this.root.add(mesh);
-      this.civilians.push({ mesh, axis, fixed, pos, dir, speed, min: -32, max: 19.5 });
-    }
+      this.civilians.push({ mesh, ...pr });
+    });
+
+    // Container for the physically growing BLACKWIRE Aerial Neural Grid linking your owned blocks!
+    this.syndicateLinksGroup = new THREE.Group();
+    this.root.add(this.syndicateLinksGroup);
 
     const preset = CAMERA_PRESETS[this.activePreset] || CAMERA_PRESETS.city;
     if (this.gameSnapshot) {
@@ -1082,25 +1101,202 @@ export class SyndicateWorkbench {
       }
     }
 
-    // Dynamic Heat 3D Response: spawn NMPD roadblocks at Heat >= 40% & lock Black Chopper over squad at Heat >= 70%!
-    const showRoadblocks = snap.heat >= 40;
+    // Dynamic Heat, Security & Living City Evolution Sync!
+    const heat = snap.heat || 0;
+    const turn = snap.turn || 1;
+    const playerCount = snap.control?.counts?.player || 2;
+    const controlPct = snap.control?.pct || 8;
+    const isCrackdown = heat >= 70;
+    const isVictory = snap.outcome?.status === "victory";
+
+    // 1. Block-level Security Drones (ONLY on HQ / Fortified / Police blocks — and SHUT DOWN during EMP Blackout!)
+    const activeDroneIds = new Set();
+    for (const b of snap.blocks) {
+      const needsDrone = b.blackoutTurns === 0 && (b.isHQ || b.fortified || b.type === "police");
+      const droneCol =
+        b.type === "police" && b.owner === "neutral"
+          ? 0x38bdf8
+          : factionHex[b.owner] || 0x38bdf8;
+      if (needsDrone) {
+        activeDroneIds.add(b.id);
+        const existing = this.blockDrones.get(b.id);
+        if (!existing || existing.col !== droneCol) {
+          if (existing) this.root.remove(existing.mesh);
+          const mesh = this.kit.buildPatrolDrone(droneCol);
+          this.root.add(mesh);
+          this.blockDrones.set(b.id, {
+            mesh,
+            col: droneCol,
+            cx: b.x,
+            cz: b.z,
+            rx: b.id === "twin_towers" ? 7.2 : 3.6,
+            rz: 3.4,
+            y: b.isHQ ? 8.6 : b.zone === "corpo" ? 5.6 : 4.2,
+            speed: b.isHQ ? 0.62 : 0.72,
+            phase: (b.x * 0.37 + b.z * 0.21) % (Math.PI * 2),
+          });
+        }
+      }
+    }
+    for (const [bId, d] of this.blockDrones.entries()) {
+      if (!activeDroneIds.has(bId)) {
+        this.root.remove(d.mesh);
+        this.blockDrones.delete(bId);
+      }
+    }
+
+    // 2. Block-level Physical Visual Evolution (Player Holo-Relays on captured turf + Lockdown Police Barricades!)
+    for (const b of snap.blocks) {
+      const sig = `${b.owner === "player" && !b.isHQ ? "P" : ""}${b.safehouse ? "S" : ""}${b.lockdownTurns > 0 ? "L" : ""}`;
+      const prev = this.blockEvolutionProps.get(b.id);
+      if (prev && prev.sig === sig) continue;
+      if (prev) {
+        this.root.remove(prev.group);
+        this.blockEvolutionProps.delete(b.id);
+      }
+      if (!sig) continue;
+      const grp = new THREE.Group();
+      let relay = null;
+      if (b.owner === "player" && !b.isHQ) {
+        // Captured non-HQ blocks sprout a sleek glowing BLACKWIRE Rooftop Holo-Relay!
+        relay = this.kit.buildHoloProjection(b.safehouse ? 0x34d399 : 0x22d3ee, b.safehouse ? 0.72 : 0.56);
+        const topY = b.zone === "corpo" ? 6.0 : b.type === "residential" ? 5.2 : 3.8;
+        relay.position.set(b.x, topY, b.z);
+        grp.add(relay);
+      }
+      if (b.lockdownTurns > 0) {
+        // Locked-down blocks physically get an NMPD flashing street barricade right out front!
+        const bar = this.kit.buildPoliceRoadblock();
+        bar.position.set(b.x, 0, Math.min(38, b.z + 3.4));
+        grp.add(bar);
+      }
+      this.root.add(grp);
+      this.blockEvolutionProps.set(b.id, { sig, group: grp, relay });
+    }
+
+    // 3. Growing Physical BLACKWIRE Aerial Neural Grid linking adjacent Player-Controlled Blocks!
+    const playerBlocks = snap.blocks.filter((b) => b.owner === "player");
+    const linkSig = playerBlocks.map((b) => b.id).sort().join("|");
+    if (this.syndicateLinksGroup && linkSig !== this.lastPlayerLinkSig) {
+      this.lastPlayerLinkSig = linkSig;
+      while (this.syndicateLinksGroup.children.length) {
+        this.syndicateLinksGroup.remove(this.syndicateLinksGroup.children.pop());
+      }
+      for (let i = 0; i < playerBlocks.length; i++) {
+        for (let j = i + 1; j < playerBlocks.length; j++) {
+          const a = playerBlocks[i];
+          const c = playerBlocks[j];
+          if (Math.hypot(a.x - c.x, a.z - c.z) <= 23.5) {
+            const ya = a.isHQ ? 8.2 : a.zone === "corpo" ? 5.6 : 4.0;
+            const yc = c.isHQ ? 8.2 : c.zone === "corpo" ? 5.6 : 4.0;
+            this.syndicateLinksGroup.add(this.kit.buildSkyDataConduit(a.x, ya, a.z, c.x, yc, c.z, 0x22d3ee));
+          }
+        }
+      }
+    }
+
+    // 4. Meaningful Street Traffic, Police APCs, Earned Syndicate Light Cycle & Citizens!
+    for (const vc of this.vehicles) {
+      if (vc.role === "civilian") {
+        vc.mesh.visible = vc.tier === 1 ? true : !isCrackdown && (turn >= 4 || controlPct >= 25);
+      } else if (vc.role === "police") {
+        vc.mesh.visible = heat >= (vc.minHeat || 40);
+      } else if (vc.role === "syndicate_cycle") {
+        vc.mesh.visible = playerCount >= (vc.minBlocks || 6);
+      }
+    }
+    for (const av of this.flyingAVs) {
+      av.mesh.visible = av.tier === 1 || turn >= 4 || heat >= 40;
+    }
+    this.civilians.forEach((c, idx) => {
+      if (isCrackdown) c.mesh.visible = idx < 3; // Streets clear out in fear during NMPD Crackdown!
+      else if (c.tier === 1) c.mesh.visible = true;
+      else c.mesh.visible = controlPct >= 25 || turn >= 5;
+    });
+
+    // 5. Dynamic Heat Roadblocks & Black Tactical Helicopters (Parked -> Scramble at 70% Heat!)
+    const showRoadblocks = heat >= 40;
     for (const rb of this.heatRoadblocks) rb.visible = showRoadblocks;
+    if (this.parkedChopper) this.parkedChopper.visible = !isCrackdown;
+    for (const h of this.helicopters) {
+      h.mesh.visible = heat >= (h.minHeat || 70);
+    }
 
     const sqBlock = snap.blocks.find((b) => b.id === snap.squadBlockId);
     if (sqBlock) {
       this.moveSquadToBlock(sqBlock.id);
       if (this.helicopters.length > 0) {
-        if (snap.heat >= 70) {
+        if (isCrackdown) {
           this.helicopters[0].cx = sqBlock.x;
           this.helicopters[0].cz = sqBlock.z;
-          this.helicopters[0].rx = 5.2;
-          this.helicopters[0].rz = 4.5;
+          this.helicopters[0].rx = 5.4;
+          this.helicopters[0].rz = 4.6;
         } else {
           this.helicopters[0].cx = 1.5;
           this.helicopters[0].cz = 2.5;
-          this.helicopters[0].rx = 10.5;
-          this.helicopters[0].rz = 8.5;
+          this.helicopters[0].rx = 10.0;
+          this.helicopters[0].rz = 8.0;
         }
+      }
+    }
+
+    // 6. Living Atmosphere Evolution (Quiet Night -> Syndicate Rising -> Elevated Alert -> Crackdown Storm -> Victory Dawn!)
+    if (this.mood === "neon") {
+      if (isVictory) {
+        this.scene.background.setHex(0x0a1628);
+        this.scene.fog.color.setHex(0x0a1628);
+        this.sun.color.setHex(0xfde68a);
+        this.sun.intensity = 1.72;
+        this.rim.color.setHex(0x22d3ee);
+        this.rim.intensity = 1.65;
+        this.magentaFill.color.setHex(0x38bdf8);
+        this.magentaFill.intensity = 0.35;
+        this.searchlightSpeed = 0.75;
+        this.rainSpeedMult = 0.7;
+      } else if (isCrackdown) {
+        this.scene.background.setHex(0x110715);
+        this.scene.fog.color.setHex(0x110715);
+        this.sun.color.setHex(0x93c5fd);
+        this.sun.intensity = 1.38;
+        this.rim.color.setHex(0xf43f5e);
+        this.rim.intensity = 1.35;
+        this.magentaFill.color.setHex(0xf43f5e);
+        this.magentaFill.intensity = 0.62;
+        this.searchlightSpeed = 1.85;
+        this.rainSpeedMult = 1.45;
+      } else if (heat >= 40) {
+        this.scene.background.setHex(0x090a16);
+        this.scene.fog.color.setHex(0x090a16);
+        this.sun.color.setHex(0xaad4ff);
+        this.sun.intensity = 1.48;
+        this.rim.color.setHex(0x38bdf8);
+        this.rim.intensity = 1.22;
+        this.magentaFill.color.setHex(0xf59e0b);
+        this.magentaFill.intensity = 0.42;
+        this.searchlightSpeed = 1.2;
+        this.rainSpeedMult = 1.15;
+      } else if (controlPct >= 30) {
+        this.scene.background.setHex(0x060d1b);
+        this.scene.fog.color.setHex(0x060d1b);
+        this.sun.color.setHex(0xbae6fd);
+        this.sun.intensity = 1.62;
+        this.rim.color.setHex(0x22d3ee);
+        this.rim.intensity = 1.48;
+        this.magentaFill.color.setHex(0xf43f5e);
+        this.magentaFill.intensity = 0.28;
+        this.searchlightSpeed = 0.85;
+        this.rainSpeedMult = 0.95;
+      } else {
+        this.scene.background.setHex(0x050812);
+        this.scene.fog.color.setHex(0x050812);
+        this.sun.color.setHex(0xaad4ff);
+        this.sun.intensity = 1.52;
+        this.rim.color.setHex(0x22d3ee);
+        this.rim.intensity = 1.12;
+        this.magentaFill.color.setHex(0xf43f5e);
+        this.magentaFill.intensity = 0.22;
+        this.searchlightSpeed = 0.55;
+        this.rainSpeedMult = 0.82;
       }
     }
   }
@@ -1441,11 +1637,14 @@ export class SyndicateWorkbench {
       sp.mesh.material.opacity = Math.sin(p * Math.PI) * 0.19;
     }
 
-    // Rotate futuristic floating holographic sky-projections!
+    // Rotate futuristic floating holographic sky-projections & captured BLACKWIRE Rooftop Holo-Relays!
     for (let i = 0; i < this.holoProjectors.length; i++) {
       const h = this.holoProjectors[i];
       h.rotation.y += dt * 0.9;
       h.position.y += Math.sin(t * 1.8 + i * 1.3) * dt * 0.22;
+    }
+    for (const prop of this.blockEvolutionProps.values()) {
+      if (prop.relay) prop.relay.rotation.y += dt * 1.35;
     }
 
     // Bob & spin 3D territory holo-diamonds & pulse active selection/warning rings!
@@ -1548,11 +1747,12 @@ export class SyndicateWorkbench {
       }
     }
 
-    // Slowly sweep skyline light-show searchlights!
+    // Sweep skyline light-show searchlights (speed scales with Police Alert / Crackdown!)
     for (const sl of this.searchlights) {
       const ph = sl.userData.phase || 0;
-      sl.rotation.z = Math.sin(t * 0.65 + ph) * 0.34;
-      sl.rotation.x = Math.cos(t * 0.48 + ph) * 0.24;
+      const spd = this.searchlightSpeed || 0.65;
+      sl.rotation.z = Math.sin(t * spd + ph) * 0.36;
+      sl.rotation.x = Math.cos(t * spd * 0.74 + ph) * 0.24;
     }
 
     // Subtle canal water shimmer
@@ -1560,8 +1760,8 @@ export class SyndicateWorkbench {
       this.canalMat.map.offset.y = (t * 0.04) % 1;
     }
 
-    // Animated Patrol Drones with sweeping spotlight cones
-    for (const d of this.drones) {
+    // Animated Block-Tied Security Drones (HQ, Fortified, NMPD Precinct — power down during EMP Blackouts!)
+    for (const d of this.blockDrones.values()) {
       const ang = t * d.speed + d.phase;
       const nx = d.cx + Math.cos(ang) * d.rx;
       const nz = d.cz + Math.sin(ang) * d.rz;
@@ -1571,8 +1771,9 @@ export class SyndicateWorkbench {
       d.mesh.rotation.y = Math.atan2(dx, dz);
     }
 
-    // High-altitude Stealth Black Helicopters (spinning rotors, banking smoothly, strobing!)
+    // High-altitude Stealth Black Helicopters (visible ONLY when scrambled during NMPD Crackdown!)
     for (const h of this.helicopters) {
+      if (!h.mesh.visible) continue;
       const ang = t * h.speed + h.phase;
       const nx = h.cx + Math.cos(ang) * h.rx;
       const nz = h.cz + Math.sin(ang) * h.rz;
@@ -1580,7 +1781,7 @@ export class SyndicateWorkbench {
       const dz = Math.cos(ang) * h.rz;
       h.mesh.position.set(nx, h.y + Math.sin(t * 1.9 + h.phase) * 0.18, nz);
       h.mesh.rotation.y = Math.atan2(dx, dz);
-      h.mesh.rotation.x = 0.08; // Slight forward pitch while flying!
+      h.mesh.rotation.x = 0.08;
       if (h.mesh.userData.mainRotor) h.mesh.userData.mainRotor.rotation.y += dt * 24.0;
       if (h.mesh.userData.tailRotor) h.mesh.userData.tailRotor.rotation.x += dt * 32.0;
       if (h.mesh.userData.tailStrobe) h.mesh.userData.tailStrobe.visible = Math.floor(t * 4 + h.phase) % 2 === 0;
@@ -1588,6 +1789,7 @@ export class SyndicateWorkbench {
 
     // High-altitude Flying Corporate AVs
     for (const av of this.flyingAVs) {
+      if (!av.mesh.visible) continue;
       av.pos += av.speed * av.dir * dt;
       if (av.pos > 46) av.pos = -46;
       if (av.pos < -46) av.pos = 46;
@@ -1600,13 +1802,14 @@ export class SyndicateWorkbench {
       }
     }
 
-    // Cyberpunk Rain Streaks
+    // Cyberpunk Rain Streaks (intensity scales smoothly from quiet drizzle -> Crackdown storm!)
     if (this.rainEnabled && this.rainLines && this.mode === "city") {
       const posAttr = this.rainLines.geometry.attributes.position;
       const arr = posAttr.array;
+      const rMult = this.rainSpeedMult || 0.85;
       for (let i = 0; i < this.rainDrops.length; i++) {
         const drop = this.rainDrops[i];
-        drop.y -= drop.speed * dt;
+        drop.y -= drop.speed * rMult * dt;
         if (drop.y < 0) drop.y = 22 + Math.random() * 6;
         const bx = this.target.x + drop.x * 0.65;
         const bz = this.target.z + drop.z * 0.65;
@@ -1627,6 +1830,7 @@ export class SyndicateWorkbench {
     }
 
     for (const v of this.vehicles) {
+      if (!v.mesh.visible) continue;
       const prevPos = v.pos;
       v.pos += v.speed * v.dir * dt;
       let wrapped = false;
@@ -1648,10 +1852,10 @@ export class SyndicateWorkbench {
       }
     }
 
-    // Update dynamic world-space fading Light-Cycle ribbons (independent decay rate per bike!)
+    // Update dynamic world-space fading Light-Cycle ribbons (only when earned cycle is active!)
     for (const tr of this.cycleTrails) {
       const vc = tr.vc;
-      if (vc._wrapped) {
+      if (!vc.mesh.visible || vc._wrapped) {
         tr.lastStampPos = vc.pos;
         for (const s of tr.segments) {
           s.age = 1.0;
@@ -1718,6 +1922,7 @@ export class SyndicateWorkbench {
     }
 
     for (const c of this.civilians) {
+      if (!c.mesh.visible) continue;
       c.pos += c.speed * c.dir * dt;
       if (c.pos > c.max) c.dir = -1;
       if (c.pos < c.min) c.dir = 1;
