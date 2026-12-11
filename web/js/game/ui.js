@@ -1,6 +1,6 @@
-import { SyndicateWorkbench } from "../kit/city_composer.js?v=19";
-import { BlackwireGame, AUGMENTS, FACTIONS, SCENARIOS } from "./rules.js?v=19";
-import { sfx } from "./sfx_v2.js?v=19";
+import { SyndicateWorkbench } from "../kit/city_composer.js?v=20";
+import { BlackwireGame, AUGMENTS, FACTIONS, SCENARIOS } from "./rules.js?v=20";
+import { sfx } from "./sfx_v2.js?v=20";
 
 const SAVE_KEY = "blackwire_v2_save";
 const RECORDS_KEY = "blackwire_records_v1";
@@ -58,6 +58,72 @@ let toastTimer = null;
 let inTitleMenu = true;
 let outcomeRecorded = false;
 let tutorialStep = 0;
+let advisorCollapsed = false;
+let lastSuggestedTargetId = null;
+
+/** Plain-English Specialty Roles explaining WHY each building type has unique operations */
+const BUILDING_ROLES = {
+  megacorp_hq: {
+    tag: "★ MEGACORP HQ",
+    short: "Victory Tower · Wiretap or Assault",
+    desc: "Victory Tower! Soften with EMP Blackout or Wiretap (+14% odds) before launching a Chopper Assault.",
+  },
+  power: {
+    tag: "⚡ POWER GRID",
+    short: "EMP Blackout (-2 Sec nearby)",
+    desc: "Sabotage here launches an EMP Drone that cuts Security by -2 on nearby blocks for 2 turns.",
+  },
+  industrial: {
+    tag: "🏭 INDUSTRIAL",
+    short: "EMP Sabotage & High Credits",
+    desc: "Heavy industrial facility: strong Credits/turn income and EMP Grid Sabotage.",
+  },
+  radar: {
+    tag: "◈ DATA RELAY",
+    short: "Wiretap (+◈28 Intel)",
+    desc: "High-value Intel node! Run Wiretap here with a Light Cycle for +◈28 Intel & rival intel.",
+  },
+  office: {
+    tag: "◈ CORPO OFFICE",
+    short: "Wiretap (+◈28 Intel) & High Income",
+    desc: "Corporate office tower: Wiretap for +◈28 Intel (+14% assault odds) or raid for strong Credits/turn.",
+  },
+  nightclub: {
+    tag: "₵ NIGHTCLUB",
+    short: "Light Cycle Cash Siphon",
+    desc: "Cash-rich club! Dispatch a Light Cycle to Siphon quick Credits without claiming, or take over for +₵/t.",
+  },
+  commercial: {
+    tag: "₵ COMMERCIAL",
+    short: "Easy Turf & Cash Siphons",
+    desc: "Low-security commercial block: easy to claim for steady +₵/t income, or Siphon fast cash.",
+  },
+  police: {
+    tag: "🚨 NMPD PRECINCT",
+    short: "Bribe Captain (-35% Heat)",
+    desc: "Police HQ! Bribe the Captain here to slash Police Heat by -35% and lift all active Lockdowns.",
+  },
+  clinic: {
+    tag: "✚ CYBERMED CLINIC",
+    short: "Heal Squad & -20% Aug Cost",
+    desc: "Trauma clinic: restores injured/downed agents to 100% HP; owning it cuts all Cyberware costs by 20%.",
+  },
+  residential: {
+    tag: "🌿 HAB-RESIDENTIAL",
+    short: "Persuade Locals (-18% Heat)",
+    desc: "Easy foothold! Persuade Locals here to cool Police Heat -18%, collect +₵20, and recon neighbors.",
+  },
+  park: {
+    tag: "🌿 CIVIC PARK",
+    short: "Persuade Locals (-18% Heat)",
+    desc: "Low-security public plaza: Persuade Locals to drop Heat -18% and establish a cheap foothold.",
+  },
+  plaza: {
+    tag: "◈ CIVIC PLAZA",
+    short: "Central Foothold (+12% neighbor odds)",
+    desc: "Central district hub: owning adjacent blocks boosts your takeover odds by +12%.",
+  },
+};
 
 /** Guided Interactive Tutorial Steps ("Operation: First Wire") */
 const TUTORIAL_STEPS = [
@@ -147,9 +213,9 @@ function selectBlock(blockId, shouldFocus = false) {
 
 function renderTopBar(snap) {
   document.getElementById("val-cr").textContent = `₵${snap.credits}`;
-  document.getElementById("val-cr-d").textContent = `+${snap.control.crIncome}`;
+  document.getElementById("val-cr-d").textContent = `+${snap.control.crIncome}/t`;
   document.getElementById("val-intel").textContent = `◈${snap.intel}`;
-  document.getElementById("val-intel-d").textContent = `+${snap.control.intelIncome}`;
+  document.getElementById("val-intel-d").textContent = `+${snap.control.intelIncome}/t`;
 
   const heatPill = document.getElementById("pill-heat");
   heatPill.className = `res-pill heat-${snap.heatLevel.key}`;
@@ -164,6 +230,29 @@ function renderTopBar(snap) {
   document.getElementById("val-hq").textContent = `${snap.control.playerHQs}/${targetHQs}`;
   document.getElementById("val-turn").textContent = `T${snap.turn}`;
   document.getElementById("val-ops").textContent = `${snap.opsLeft}/${snap.maxOps}`;
+
+  // Visual glowing Action Pips (● ● -> ● ○ -> ○ ○) + unmistakable End-Turn Ready highlight!
+  const opsPill = document.getElementById("pill-ops");
+  const pipsHost = document.getElementById("ops-pips");
+  if (opsPill) opsPill.classList.toggle("is-empty", snap.opsLeft <= 0 && !snap.outcome);
+  if (pipsHost) {
+    let html = "";
+    for (let i = 0; i < snap.maxOps; i++) {
+      html += `<i class="pip${i < snap.opsLeft ? " is-on" : ""}"></i>`;
+    }
+    pipsHost.innerHTML = html;
+  }
+
+  const endBtn = document.getElementById("btn-endturn");
+  if (endBtn) {
+    const turnDone = snap.opsLeft <= 0 && !snap.outcome && !inTitleMenu;
+    endBtn.classList.toggle("is-ready", turnDone);
+    endBtn.classList.toggle("is-has-ops", !turnDone);
+    endBtn.textContent = "END TURN ▸";
+    endBtn.title = turnDone
+      ? `All ${snap.maxOps} Ops used! Click (or press Space) to collect +₵${snap.control.crIncome} & +◈${snap.control.intelIncome} and advance to Turn ${snap.turn + 1}.`
+      : `You still have ${snap.opsLeft} Op(s) remaining this turn. Click (or press Space) to advance early.`;
+  }
 }
 
 function renderAgents(snap) {
@@ -280,15 +369,17 @@ function renderTargetCard(snap) {
   if (b.lockdownTurns > 0) badges.push(`<span class="badge lockdown">NMPD LOCKDOWN</span>`);
   if (isRivalTarget) badges.push(`<span class="badge warn">🎯 RIVAL TARGET</span>`);
 
+  const role = BUILDING_ROLES[b.type] || { tag: b.type.toUpperCase(), desc: "Strategic landmark block." };
   host.innerHTML = `
     <div class="target-head">
       <div class="target-title">${b.name}</div>
       <div style="display:flex;gap:4px;flex-shrink:0;">
-        <button id="btn-next-target" title="Jump to Next Strategic Target">NEXT ▸</button>
+        <button id="btn-next-target" title="Jump to Next Strategic Landmark [Tab]">NEXT ▸</button>
         <button id="btn-focus-target" title="Center Camera on Block">⌖</button>
       </div>
     </div>
     <div class="target-meta">${badges.join("")}</div>
+    <div class="building-role"><b>${role.tag}</b><span>${role.desc}</span></div>
     <div class="target-stats">
       <div><span>SECURITY</span><b>${"★".repeat(Math.min(6, sec))} (${sec})</b></div>
       <div><span>CREDITS</span><b style="color:#fde68a">+₵${b.cr}/t</b></div>
@@ -309,7 +400,10 @@ function renderTargetCard(snap) {
 
   const opHost = document.getElementById("op-list");
   for (const op of ops) {
-    const canAfford = snap.credits >= op.cost && snap.intel >= (op.intelCost || 0) && snap.opsLeft > 0 && !snap.outcome;
+    const needCr = Math.max(0, op.cost - snap.credits);
+    const needIntel = Math.max(0, (op.intelCost || 0) - snap.intel);
+    const noOps = snap.opsLeft <= 0;
+    const canAfford = needCr === 0 && needIntel === 0 && !noOps && !snap.outcome;
     const oddsCls = op.odds >= 72 ? "hi" : op.odds >= 48 ? "mid" : "lo";
     const heatHtml =
       op.heat > 0
@@ -317,6 +411,18 @@ function renderTargetCard(snap) {
         : op.heat < 0
         ? `<span class="heat-dn">${op.heat}% HEAT</span>`
         : `<span>0 HEAT</span>`;
+
+    let lockHtml = "";
+    if (!canAfford && !snap.outcome) {
+      if (noOps) {
+        lockHtml = `<div class="op-lock-reason is-ops">⏳ 0/${snap.maxOps} OPS LEFT — CLICK END TURN ▸ TO ADVANCE</div>`;
+      } else {
+        const parts = [];
+        if (needCr > 0) parts.push(`Need +₵${needCr} (Siphon a Club/Shop or End Turn +₵${snap.control.crIncome}/t)`);
+        if (needIntel > 0) parts.push(`Need +◈${needIntel} Intel (Wiretap Office/Radar or End Turn +◈${snap.control.intelIncome}/t)`);
+        lockHtml = `<div class="op-lock-reason">🔒 ${parts.join(" · ")}</div>`;
+      }
+    }
 
     const btn = document.createElement("button");
     btn.className = "op-btn";
@@ -333,6 +439,7 @@ function renderTargetCard(snap) {
         ${heatHtml}
       </div>
       <div class="op-desc">${op.desc}</div>
+      ${lockHtml}
     `;
     btn.addEventListener("click", () => {
       const res = game.executeOp(b.id, op.id);
@@ -373,39 +480,199 @@ function renderTargetCard(snap) {
     });
     opHost.appendChild(btn);
   }
+
+  // When all Ops for the turn are spent, show a glowing 1-click END TURN CTA right inside the Target Card!
+  if (snap.opsLeft <= 0 && !snap.outcome) {
+    const endCta = document.createElement("button");
+    endCta.className = "card-endturn-cta";
+    endCta.textContent = `ALL ${snap.maxOps} OPS USED · END TURN (+₵${snap.control.crIncome} · +◈${snap.control.intelIncome}) ▸`;
+    endCta.addEventListener("click", () => document.getElementById("btn-endturn").click());
+    opHost.appendChild(endCta);
+  }
+}
+
+/** Build live Mission Objective + Contextual Next-Step Hint for Missions & Free Play */
+function buildMissionAdvisor(snap) {
+  const sc = snap.scenario;
+  const targetHQs = sc.winHQs || snap.control.totalHQs;
+  const progParts = [];
+  if (sc.winHQs) progParts.push(`HQs ${snap.control.playerHQs}/${targetHQs}`);
+  if (sc.winPct) progParts.push(`CITY ${snap.control.pct}%/${sc.winPct}%`);
+  if (sc.winBlocks) progParts.push(`BLOCKS ${snap.control.counts.player}/${sc.winBlocks}`);
+  if (sc.maxHeatFail) progParts.push(`HEAT ${snap.heat}%/${sc.maxHeatFail}% MAX`);
+  const progress = progParts.join(" · ");
+
+  // 1. Out of Ops -> Always tell player to advance the turn!
+  if (snap.opsLeft <= 0) {
+    return {
+      pill: `MISSION · ${sc.title.toUpperCase()}`,
+      progress,
+      title: `Turn ${snap.turn} Complete — Advance to Collect Income`,
+      body: `You used all <b>${snap.maxOps} Ops</b> this turn (installing <b>+AUG</b> cyberware is still free). Click the glowing <b>END TURN ▸</b> button (or press <b>Space</b>) to collect <b>+₵${snap.control.crIncome}</b> &amp; <b>+◈${snap.control.intelIncome}</b>.`,
+      targetBlockId: null,
+      pulseSelector: "#btn-endturn",
+    };
+  }
+
+  // 2. Heat approaching cap or Crackdown -> Point straight to NMPD Precinct or a Park/Hab!
+  const heatDanger = sc.maxHeatFail ? snap.heat >= sc.maxHeatFail - 15 : snap.heat >= 62;
+  if (heatDanger) {
+    const canBribe = snap.credits >= 50;
+    const coolBlock = canBribe
+      ? game.getBlock("nmpd_precinct")
+      : snap.blocks.find((b) => b.owner !== "player" && (b.type === "park" || b.type === "residential"));
+    return {
+      pill: `⚠ HEAT ALERT · ${sc.title.toUpperCase()}`,
+      progress,
+      title: sc.maxHeatFail
+        ? `Keep Heat Below ${sc.maxHeatFail}% (Mission Limit!)`
+        : "Police Heat High — Cool Down Before Crackdown",
+      body: canBribe
+        ? `Click <b>NMPD Precinct HQ</b> to <b>Bribe Captain (-35% Heat)</b> for ₵50, or click any <b>Park / Hab-Block</b> to <b>Persuade Locals (-18% Heat)</b>.`
+        : `Click <b>${coolBlock?.name || "a Park/Hab-Block"}</b> and run <b>Persuade Locals (-18% Heat &amp; +₵20)</b> to lower Police Heat.`,
+      targetBlockId: coolBlock?.id || "nmpd_precinct",
+      pulseSelector: null,
+    };
+  }
+
+  // 3. Mission-specific smart tactical guidance!
+  const enemyHQ = snap.blocks.find((b) => b.isHQ && b.owner !== "player");
+  const powerBlock = snap.blocks.find((b) => b.type === "power" && b.blackoutTurns === 0);
+  const intelNode = snap.blocks.find((b) => b.owner !== "player" && (b.type === "office" || b.type === "radar" || b.isHQ));
+  const easyNeighbor = snap.blocks.find(
+    (b) => b.owner !== "player" && !b.isHQ && game.effectiveSecurity(b) <= 2 && game.getNeighbors(b.id, 24).some((n) => n.owner === "player")
+  );
+  const cashClub = snap.blocks.find((b) => b.owner !== "player" && (b.type === "nightclub" || b.type === "commercial"));
+
+  if (sc.id === "blackout_protocol") {
+    if (enemyHQ && enemyHQ.blackoutTurns === 0 && !enemyHQ.recon) {
+      if (snap.intel < 25 && intelNode) {
+        return {
+          pill: `MISSION · ${sc.title.toUpperCase()}`,
+          progress,
+          title: `Goal: ${sc.goalShort}`,
+          body: `You need <b>◈25 Intel</b> &amp; <b>₵90</b> to assault a Megacorp HQ. Click <b>${intelNode.name}</b> (floating ◆ marker) and run <b>Wiretap Data Grid (+◈28 Intel &amp; +14% assault odds)</b>!`,
+          targetBlockId: intelNode.id,
+          pulseSelector: null,
+        };
+      }
+      return {
+        pill: `MISSION · ${sc.title.toUpperCase()}`,
+        progress,
+        title: `Goal: ${sc.goalShort}`,
+        body: `Soften rival HQs first! Click <b>${enemyHQ.name}</b> to <b>Wiretap (+◈28 Intel &amp; +14% odds)</b>, or hit <b>${powerBlock?.name || "Power Sub West"}</b> for an <b>EMP Blackout (-2 Security)</b>. Only ◆ Diamond buildings are clickable.`,
+        targetBlockId: enemyHQ.id,
+        pulseSelector: null,
+      };
+    }
+    if (enemyHQ && (snap.credits < 90 || snap.intel < 25)) {
+      const needCr = snap.credits < 90;
+      return {
+        pill: `MISSION · ${sc.title.toUpperCase()}`,
+        progress,
+        title: `Goal: ${sc.goalShort}`,
+        body: needCr
+          ? `Need <b>₵90</b> to assault <b>${enemyHQ.name}</b>. Send a Light Cycle to <b>Siphon Accounts</b> at <b>${cashClub?.name || "NEON PULSE Club"}</b> for quick cash, or End Turn (+₵${snap.control.crIncome}/t).`
+          : `Need <b>◈25 Intel</b> to assault <b>${enemyHQ.name}</b>. Run <b>Wiretap Data Grid</b> on <b>${intelNode?.name || enemyHQ.name}</b> (+◈28 Intel).`,
+        targetBlockId: needCr ? (cashClub?.id || "neon_pulse") : (intelNode?.id || enemyHQ.id),
+        pulseSelector: null,
+      };
+    }
+    return {
+      pill: `MISSION · ${sc.title.toUpperCase()}`,
+      progress,
+      title: `Goal: ${sc.goalShort}`,
+      body: enemyHQ
+        ? `Ready to strike! Click <b>${enemyHQ.name}</b> and launch <b>Assault Megacorp HQ</b> (or install <b>+AUG</b> Cyberware on your squad first to boost odds).`
+        : `Push for your final objective — click any glowing ◆ Landmark to act.`,
+      targetBlockId: enemyHQ?.id || null,
+      pulseSelector: null,
+    };
+  }
+
+  if (sc.id === "hostile_takeover") {
+    return {
+      pill: `MISSION · ${sc.title.toUpperCase()}`,
+      progress,
+      title: `Goal: ${sc.goalShort}`,
+      body: enemyHQ
+        ? `Install <b>Gauss Carbine (+3 CMB)</b> via <b>+AUG</b>, then <b>Wiretap</b> or <b>Assault ${enemyHQ.name}</b>! You have <b>${snap.opsLeft} Op(s)</b> left this turn.`
+        : `Seize the remaining Megacorp HQ to win!`,
+      targetBlockId: enemyHQ?.id || null,
+      pulseSelector: null,
+    };
+  }
+
+  // Free Play, Ghost in the Grid, Iron Rain
+  const suggested = easyNeighbor || cashClub || enemyHQ;
+  return {
+    pill: `${sc.kind === "challenge" ? "MISSION" : "SANDBOX"} · ${sc.title.toUpperCase()}`,
+    progress,
+    title: `Goal: ${sc.goalShort}`,
+    body: suggested
+      ? `You have <b>${snap.opsLeft} Op(s)</b> left. Click any <b>◆ Diamond building</b> (try <b>${suggested.name}</b>) or a dot on the <b>City Radar</b> to expand, siphon Credits, or wiretap Intel.`
+      : `Click any <b>◆ Diamond building</b> to run operations. Press <b>HELP</b> anytime for building roles.`,
+    targetBlockId: suggested?.id || null,
+    pulseSelector: null,
+  };
 }
 
 function renderTutorial(snap) {
   const bar = document.getElementById("tutorial-bar");
+  const content = document.getElementById("tut-content");
+  const progEl = document.getElementById("tut-progress");
+  const collapseBtn = document.getElementById("btn-tut-collapse");
   document.querySelectorAll(".tut-pulse").forEach((el) => el.classList.remove("tut-pulse"));
 
-  if (inTitleMenu || snap.scenarioId !== "tutorial" || snap.outcome) {
+  if (inTitleMenu || snap.outcome) {
     bar.hidden = true;
     wb.setTutorialTarget(null);
     return;
   }
 
-  let advanced = false;
-  while (tutorialStep < TUTORIAL_STEPS.length - 1 && TUTORIAL_STEPS[tutorialStep].isDone(snap)) {
-    tutorialStep++;
-    advanced = true;
-  }
-  if (advanced) sfx.hint();
-
-  const step = TUTORIAL_STEPS[tutorialStep];
   bar.hidden = false;
-  document.getElementById("tut-step-pill").textContent = `TRAINING · STEP ${tutorialStep + 1}/${TUTORIAL_STEPS.length}`;
-  document.getElementById("tut-title").textContent = step.title;
-  document.getElementById("tut-body").innerHTML = step.body;
-  document.getElementById("btn-tut-focus").hidden = !step.targetBlockId;
-  document.getElementById("btn-tut-skip").hidden = tutorialStep >= TUTORIAL_STEPS.length - 1;
+  bar.classList.toggle("is-collapsed", advisorCollapsed);
+  if (content) content.hidden = advisorCollapsed;
+  if (collapseBtn) collapseBtn.textContent = advisorCollapsed ? "+" : "−";
 
-  wb.setTutorialTarget(step.targetBlockId || null);
+  if (snap.scenarioId === "tutorial") {
+    bar.classList.remove("is-mission");
+    let advanced = false;
+    while (tutorialStep < TUTORIAL_STEPS.length - 1 && TUTORIAL_STEPS[tutorialStep].isDone(snap)) {
+      tutorialStep++;
+      advanced = true;
+    }
+    if (advanced) sfx.hint();
 
-  if (step.pulseSelector) {
-    const el = document.querySelector(step.pulseSelector);
-    if (el && !el.disabled) el.classList.add("tut-pulse");
+    const step = TUTORIAL_STEPS[tutorialStep];
+    lastSuggestedTargetId = step.targetBlockId || null;
+    document.getElementById("tut-step-pill").textContent = `TRAINING · STEP ${tutorialStep + 1}/${TUTORIAL_STEPS.length}`;
+    if (progEl) progEl.textContent = `BLOCKS ${snap.control.counts.player}/${snap.scenario.winBlocks}`;
+    document.getElementById("tut-title").textContent = step.title;
+    document.getElementById("tut-body").innerHTML = step.body;
+    document.getElementById("btn-tut-focus").hidden = !step.targetBlockId;
+    document.getElementById("btn-tut-skip").hidden = tutorialStep >= TUTORIAL_STEPS.length - 1;
+
+    wb.setTutorialTarget(step.targetBlockId || null);
+
+    if (step.pulseSelector) {
+      const el = document.querySelector(step.pulseSelector);
+      if (el && !el.disabled) el.classList.add("tut-pulse");
+    }
+    return;
   }
+
+  // Missions & Free Play: live persistent Mission Objective + Contextual Next-Step Advisor!
+  bar.classList.add("is-mission");
+  const adv = buildMissionAdvisor(snap);
+  lastSuggestedTargetId = adv.targetBlockId || null;
+  document.getElementById("tut-step-pill").textContent = adv.pill;
+  if (progEl) progEl.textContent = adv.progress;
+  document.getElementById("tut-title").textContent = adv.title;
+  document.getElementById("tut-body").innerHTML = adv.body;
+  document.getElementById("btn-tut-focus").hidden = !adv.targetBlockId;
+  document.getElementById("btn-tut-skip").hidden = true;
+  wb.setTutorialTarget(null);
 }
 
 function renderWire(snap) {
@@ -527,11 +794,12 @@ function launchScenario(scenarioId) {
   openAugAgentId = null;
   outcomeRecorded = false;
   tutorialStep = 0;
+  advisorCollapsed = false;
   inTitleMenu = false;
 
   wb.setTitleOrbit(false);
   wb.buildCity(seed);
-  wb.attachGame(game.getSnapshot(), (id) => selectBlock(id, false), handleBlockHover);
+  wb.attachGame(game.getSnapshot(), (id) => selectBlock(id, false), handleBlockHover, handleAmbientClick);
 
   const preset = scenarioId === "blackout_protocol" || scenarioId === "hostile_takeover" ? "corpo" : "midtown";
   wb.setCameraPreset(preset);
@@ -648,6 +916,11 @@ if (radarCanvas) {
   });
 }
 
+function handleAmbientClick() {
+  if (inTitleMenu) return;
+  showToast("Ambient city block — click buildings with a floating ◆ Diamond (or dots on the City Radar) to run ops.");
+}
+
 function handleBlockHover(blockId, clientX, clientY) {
   if (!hoverTip || inTitleMenu) {
     if (hoverTip) hoverTip.style.display = "none";
@@ -660,10 +933,11 @@ function handleBlockHover(blockId, clientX, clientY) {
   const b = game.getBlock(blockId);
   if (!b) return;
   const fac = FACTIONS[b.owner] || FACTIONS.neutral;
+  const role = BUILDING_ROLES[b.type];
   const sec = game.effectiveSecurity(b);
-  hoverTip.innerHTML = `<b style="color:${fac.color}">${b.name}</b><small>${fac.name} · SEC ${sec} · +₵${b.cr}/t +◈${b.intel}/t</small>`;
-  hoverTip.style.left = `${Math.min(window.innerWidth - 210, clientX + 14)}px`;
-  hoverTip.style.top = `${Math.min(window.innerHeight - 60, clientY + 14)}px`;
+  hoverTip.innerHTML = `<b style="color:${fac.color}">◆ ${b.name}</b><small>${role ? role.short : b.type} · ${fac.name} · SEC ${sec} · +₵${b.cr}/t +◈${b.intel}/t</small>`;
+  hoverTip.style.left = `${Math.min(window.innerWidth - 260, clientX + 14)}px`;
+  hoverTip.style.top = `${Math.min(window.innerHeight - 64, clientY + 14)}px`;
   hoverTip.style.display = "block";
 }
 
@@ -786,18 +1060,42 @@ document.getElementById("btn-mode-resume").addEventListener("click", () => {
   if (active) game = active;
   inTitleMenu = false;
   wb.setTitleOrbit(false);
-  wb.attachGame(game.getSnapshot(), (id) => selectBlock(id, false), handleBlockHover);
+  wb.attachGame(game.getSnapshot(), (id) => selectBlock(id, false), handleBlockHover, handleAmbientClick);
   wb.setCameraPreset("midtown");
   document.querySelectorAll(".cam-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.preset === "midtown"));
   renderAll();
 });
 
-// Tutorial helper buttons
+// 30-Second Field Manual Modal (? GUIDE)
+const guideModal = document.getElementById("modal-guide");
+function toggleGuideModal(forceState = null) {
+  if (!guideModal) return;
+  const nextHidden = forceState === null ? !guideModal.hidden : !forceState;
+  guideModal.hidden = nextHidden;
+  document.getElementById("btn-guide")?.classList.toggle("is-active", !nextHidden);
+}
+document.getElementById("btn-guide")?.addEventListener("click", () => {
+  sfx.click();
+  toggleGuideModal();
+});
+document.getElementById("btn-guide-close")?.addEventListener("click", () => {
+  sfx.click();
+  toggleGuideModal(false);
+});
+document.getElementById("btn-guide-ok")?.addEventListener("click", () => {
+  sfx.click();
+  toggleGuideModal(false);
+});
+guideModal?.addEventListener("click", (e) => {
+  if (e.target === guideModal) toggleGuideModal(false);
+});
+
+// Mission Objective & Tutorial advisor helper buttons
 document.getElementById("btn-tut-focus").addEventListener("click", () => {
-  const targetId = TUTORIAL_STEPS[tutorialStep]?.targetBlockId;
+  const targetId = lastSuggestedTargetId || TUTORIAL_STEPS[tutorialStep]?.targetBlockId;
   if (targetId) {
     sfx.click();
-    wb.focusBlock(targetId, 13.5);
+    selectBlock(targetId, true);
   }
 });
 document.getElementById("btn-tut-skip").addEventListener("click", () => {
@@ -807,11 +1105,25 @@ document.getElementById("btn-tut-skip").addEventListener("click", () => {
     renderAll();
   }
 });
+document.getElementById("btn-tut-collapse")?.addEventListener("click", () => {
+  sfx.click();
+  advisorCollapsed = !advisorCollapsed;
+  renderTutorial(game.getSnapshot());
+});
 
 // Keyboard shortcuts
 window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && guideModal && !guideModal.hidden) {
+    toggleGuideModal(false);
+    return;
+  }
   const outOpen = !document.getElementById("modal-outcome").hidden;
   if (inTitleMenu || outOpen) return;
+  if (e.key === "?") {
+    toggleGuideModal();
+    return;
+  }
+  if (guideModal && !guideModal.hidden) return;
   const presetKeys = { "1": "city", "2": "corpo", "3": "midtown", "4": "residential", "5": "harbor" };
   if (presetKeys[e.key]) {
     const preset = presetKeys[e.key];
@@ -971,6 +1283,6 @@ document.getElementById("btn-outcome-menu").addEventListener("click", () => {
 });
 
 // Boot live orbiting 3D New Meridian behind the Title Command Deck!
-wb.attachGame(game.getSnapshot(), (blockId) => selectBlock(blockId, false), handleBlockHover);
+wb.attachGame(game.getSnapshot(), (blockId) => selectBlock(blockId, false), handleBlockHover, handleAmbientClick);
 wb.setCameraPreset("city");
 renderAll();

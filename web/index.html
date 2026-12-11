@@ -6,7 +6,7 @@
   <title>BLACKWIRE — New Meridian 3D Syndicate Strategy</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@600;700&display=swap">
-  <link rel="stylesheet" href="./css/blackwire_v2.css?v=19">
+  <link rel="stylesheet" href="./css/blackwire_v2.css?v=20">
   <script type="importmap">
     {
       "imports": {
@@ -24,20 +24,20 @@
     <div class="hud-brand">
       <h1>BLACKWIRE</h1>
       <div class="res-strip">
-        <div class="res-pill cr" title="Credits — Pays for Ops, Bribes & Cyberware">
-          <b id="val-cr">₵135</b><span class="delta" id="val-cr-d">+75</span>
+        <div class="res-pill cr" title="Credits (₵) — Pays for Ops, Bribes & Cyberware. Earned automatically each turn (+₵/t) or via Siphon Accounts on Clubs & Shops.">
+          <b id="val-cr">₵135</b><span class="delta" id="val-cr-d">+75/t</span>
         </div>
-        <div class="res-pill intel" title="Intel — Reveals Rival Strikes & Unlocks HQ Assaults">
-          <b id="val-intel">◈20</b><span class="delta" id="val-intel-d">+12</span>
+        <div class="res-pill intel" title="Intel (◈) — Needed for HQ Assaults & EMP Blackouts. Earned each turn (+◈/t) or +◈28 via Wiretap Data Grid on Offices, Radars & HQs.">
+          <b id="val-intel">◈20</b><span class="delta" id="val-intel-d">+12/t</span>
         </div>
-        <div class="res-pill heat-low" id="pill-heat" title="Police Heat — 40% spawns Roadblocks, 70% triggers NMPD Crackdown">
+        <div class="res-pill heat-low" id="pill-heat" title="Police Heat — 40% spawns Police APCs & roadblocks; 70% triggers NMPD Crackdown. Cool down at Parks, Hab-Blocks, or NMPD Precinct.">
           <span>HEAT</span><b id="val-heat">0% LOW</b>
         </div>
         <div class="res-pill goal" id="pill-goal" title="Mission Objective">
           <span>CITY</span><b id="val-ctrl">8%</b><span>· HQ</span><b id="val-hq">0/3</b>
         </div>
-        <div class="res-pill ops">
-          <span id="val-turn">T1</span><span>· OPS</span><b id="val-ops">2/2</b>
+        <div class="res-pill ops" id="pill-ops" title="Operations Remaining This Turn — You get 2 Ops per turn. When both pips are empty, click END TURN ▸ to collect income & advance.">
+          <span id="val-turn">T1</span><span>· OPS</span><b id="val-ops">2/2</b><span class="ops-pips" id="ops-pips"><i class="pip is-on"></i><i class="pip is-on"></i></span>
         </div>
       </div>
     </div>
@@ -51,9 +51,10 @@
       <button id="btn-rain" class="is-active" title="[R] Toggle Rain">RAIN</button>
       <button id="btn-music" class="is-active" title="[M] Toggle Adaptive Soundtrack">MUS</button>
       <button id="btn-sfx" class="is-active" title="Toggle Sound Effects & Voice">SFX</button>
-      <button id="btn-mix" title="Open Pro Audio Bus Mixer (Music / SFX / Voice / Rain)">MIX</button>
+      <button id="btn-mix" title="Open Pro Audio Bus Mixer (Music / SFX / Voice)">MIX</button>
+      <button id="btn-guide" title="[?] Open 30-Second Field Guide & Building Roles">HELP</button>
       <button id="btn-menu" title="Open Title Screen, Tutorial & Missions Menu">MENU</button>
-      <button class="btn-endturn" id="btn-endturn" title="[Space] End Turn">END TURN ▸</button>
+      <button class="btn-endturn" id="btn-endturn" title="[Space] End Turn & Collect Income">END TURN ▸</button>
     </div>
   </header>
 
@@ -81,17 +82,23 @@
     <div class="mix-note">Strict single-track music (Focus or Full) · Auto-ducks for Voice &amp; Tactical SFX</div>
   </div>
 
-  <!-- GUIDED INTERACTIVE TUTORIAL ADVISOR BANNER (Active during Tutorial Mission) -->
+  <!-- UNIVERSAL MISSION OBJECTIVE & LIVE TACTICAL ADVISOR BANNER (Active in Tutorial, Missions & Free Play!) -->
   <div class="tutorial-bar" id="tutorial-bar" hidden>
     <div class="tut-head">
-      <span class="tut-pill" id="tut-step-pill">TRAINING · STEP 1/7</span>
+      <div class="tut-head-left">
+        <span class="tut-pill" id="tut-step-pill">MISSION OBJECTIVE</span>
+        <span class="tut-progress" id="tut-progress"></span>
+      </div>
       <div class="tut-btns">
-        <button id="btn-tut-focus" title="Fly camera to tutorial target">⌖ SHOW TARGET</button>
-        <button id="btn-tut-skip" title="Advance to next hint">SKIP ▸</button>
+        <button id="btn-tut-focus" title="Fly camera to suggested target">⌖ SHOW TARGET</button>
+        <button id="btn-tut-skip" title="Advance to next training hint">SKIP ▸</button>
+        <button id="btn-tut-collapse" title="Minimize / Expand Mission Objective Bar">−</button>
       </div>
     </div>
-    <div class="tut-title" id="tut-title">Select NEON PULSE Club</div>
-    <div class="tut-body" id="tut-body"></div>
+    <div id="tut-content">
+      <div class="tut-title" id="tut-title">Select NEON PULSE Club</div>
+      <div class="tut-body" id="tut-body"></div>
+    </div>
   </div>
 
   <!-- LEFT DOCK: CLASSIC BULLFROG 4-AGENT SQUAD PANEL -->
@@ -230,6 +237,36 @@
     </div>
   </div>
 
+  <!-- 30-SECOND TACTICAL FIELD GUIDE MODAL (Always 1 click away via ? GUIDE!) -->
+  <div class="modal-backdrop" id="modal-guide" hidden>
+    <div class="modal-card guide-card">
+      <div class="guide-head">
+        <h2>FIELD MANUAL // HOW TO PLAY</h2>
+        <button id="btn-guide-close">✕ CLOSE</button>
+      </div>
+      <p>Quick reference for commanding your 4-Agent Syndicate across New Meridian:</p>
+      <div class="guide-grid">
+        <div class="guide-box">
+          <h3>1. WHICH BUILDINGS ARE CLICKABLE?</h3>
+          <p>Only the <b>24 Strategic Landmarks</b> marked with a floating <b>◆ Diamond</b> and glowing ground border (or shown as dots on the bottom-right <b>City Radar</b>) have ops. Other skyline towers are ambient city scenery.</p>
+        </div>
+        <div class="guide-box">
+          <h3>2. TURN FLOW · 2 OPS → END TURN</h3>
+          <p>Watch your <b>OPS ● ●</b> pips in the top bar. You get <b>2 Operations per turn</b> (installing <b>+AUG</b> Cyberware is free!). When both pips are empty (<b>○ ○</b>), click the glowing <b>END TURN ▸</b> button (or press <b>Space</b>) to collect income and advance.</p>
+        </div>
+        <div class="guide-box">
+          <h3>3. HOW TO EARN CREDITS (₵) &amp; INTEL (◈)</h3>
+          <p><b>Credits (₵):</b> Collected every turn from your cyan blocks (<b>+₵/t</b>) + instant cash by sending a Light Cycle to <b>Siphon Accounts</b> on Clubs &amp; Shops.<br><b>Intel (◈):</b> Collected every turn (<b>+◈/t</b>) + instant <b>+◈28</b> via <b>Wiretap Data Grid</b> on Offices, Radars, or HQs.</p>
+        </div>
+        <div class="guide-box">
+          <h3>4. WHY BUILDINGS HAVE DIFFERENT OPS</h3>
+          <p><b>⚡ Power Plants:</b> EMP Blackout cuts nearby Security <b>-2</b>.<br><b>◈ Radars / Offices:</b> Wiretap for <b>+◈28 Intel</b> &amp; +14% assault odds.<br><b>₵ Clubs / Shops:</b> Fast Light Cycle cash siphons.<br><b>🚨 NMPD Precinct:</b> Bribe Captain (<b>-35% Heat</b> &amp; clears Lockdowns).<br><b>✚ Clinic:</b> Heals squad &amp; -20% Cyberware cost.<br><b>🌿 Parks / Habs:</b> Persuade Locals (<b>-18% Heat</b>).</p>
+        </div>
+      </div>
+      <button class="modal-cta" id="btn-guide-ok">GOT IT — BACK TO NEW MERIDIAN ▸</button>
+    </div>
+  </div>
+
   <!-- VICTORY / DEFEAT DEBRIEF MODAL WITH MEDAL & REPLAY METRICS -->
   <div class="modal-backdrop" id="modal-outcome" hidden>
     <div class="modal-card">
@@ -244,6 +281,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/game/ui.js?v=19"></script>
+  <script type="module" src="./js/game/ui.js?v=20"></script>
 </body>
 </html>

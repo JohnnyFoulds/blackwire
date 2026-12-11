@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { createSyndicateTextures } from "./textures.js?v=19";
-import { createAssetKit } from "./assets.js?v=19";
+import { createSyndicateTextures } from "./textures.js?v=20";
+import { createAssetKit } from "./assets.js?v=20";
 
 /**
  * Large 8x8 Non-Grid Cyberpunk Metropolis Composer & 36-Piece Asset Kit Gallery (v5).
@@ -194,6 +194,7 @@ export class SyndicateWorkbench {
     this.heatRoadblocks = [];
     this.onBlockSelect = null;
     this.onBlockHover = null;
+    this.onAmbientClick = null;
     this.hoveredBlockId = null;
     this.tutorialTargetId = null;
     this.titleOrbit = false;
@@ -301,6 +302,7 @@ export class SyndicateWorkbench {
           // Selected an interactive 3D game landmark!
         } else {
           this._commandSquadAt(e.clientX, e.clientY);
+          if (this.onAmbientClick) this.onAmbientClick();
         }
       }
       this.dragging = false;
@@ -1363,9 +1365,10 @@ export class SyndicateWorkbench {
   }
 
   /** Attach live BLACKWIRE gameplay callbacks & render 3D territory markers on all 24 landmarks */
-  attachGame(initialSnapshot, onBlockSelect, onBlockHover = null) {
+  attachGame(initialSnapshot, onBlockSelect, onBlockHover = null, onAmbientClick = null) {
     this.onBlockSelect = onBlockSelect;
     this.onBlockHover = onBlockHover;
+    this.onAmbientClick = onAmbientClick;
     this.gameSnapshot = initialSnapshot;
     if (this.mode === "city") {
       this._buildTerritoryOverlays(initialSnapshot);
@@ -1397,21 +1400,23 @@ export class SyndicateWorkbench {
     if (this.mode !== "city") return;
     if (this.territoryMarkers.size === 0) this._buildTerritoryOverlays(snap);
 
-    const factionHex = { player: 0x22d3ee, rival_a: 0xf43f5e, rival_b: 0xf5b02e, neutral: 0x64748b };
+    const factionHex = { player: 0x22d3ee, rival_a: 0xf43f5e, rival_b: 0xf5b02e, neutral: 0x94a3b8 };
     const intentSet = new Set(Object.values(snap.rivalIntents || {}));
 
     for (const b of snap.blocks) {
       const m = this.territoryMarkers.get(b.id);
       if (!m) continue;
-      const col = factionHex[b.owner] || 0x64748b;
+      const col = factionHex[b.owner] || 0x94a3b8;
       m.userData.borderMat.color.setHex(col);
-      m.userData.borderMat.opacity = b.owner === "neutral" ? 0.34 : 0.78;
+      m.userData.borderMat.opacity = b.owner === "neutral" ? 0.58 : 0.84;
       m.userData.beaconMat.color.setHex(col);
       if (m.userData.skyBeamMat) {
         m.userData.skyBeamMat.color.setHex(b.owner === "player" ? 0x22d3ee : b.owner === "rival_a" ? 0xf43f5e : 0xfacc15);
       }
-      m.userData.selMat.opacity = b.id === snap.selectedBlockId ? 0.90 : 0.0;
-      m.userData.selMat.color.setHex(0xffffff);
+      const isSelected = b.id === snap.selectedBlockId;
+      const isHovered = b.id === this.hoveredBlockId;
+      m.userData.selMat.opacity = isSelected ? 0.92 : isHovered ? 0.62 : 0.0;
+      m.userData.selMat.color.setHex(isSelected ? 0xffffff : 0x67e8f9);
       m.userData.warnMat.opacity = intentSet.has(b.id) ? 0.88 : 0.0;
       if (m.userData.blackoutGroup) m.userData.blackoutGroup.visible = b.blackoutTurns > 0;
 
@@ -2181,7 +2186,18 @@ export class SyndicateWorkbench {
     const id = hits.length > 0 ? hits[0].object.userData.blockId : null;
     this.renderer.domElement.style.cursor = id ? "pointer" : "grab";
     if (id !== this.hoveredBlockId) {
+      const prevId = this.hoveredBlockId;
       this.hoveredBlockId = id;
+      const selId = this.gameSnapshot?.selectedBlockId;
+      for (const bid of [prevId, id]) {
+        if (!bid) continue;
+        const m = this.territoryMarkers.get(bid);
+        if (!m) continue;
+        const isSel = bid === selId;
+        const isHov = bid === id;
+        m.userData.selMat.opacity = isSel ? 0.92 : isHov ? 0.62 : 0.0;
+        m.userData.selMat.color.setHex(isSel ? 0xffffff : 0x67e8f9);
+      }
       if (this.onBlockHover) this.onBlockHover(id, clientX, clientY);
     } else if (id && this.onBlockHover) {
       this.onBlockHover(id, clientX, clientY);

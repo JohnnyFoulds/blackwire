@@ -22,8 +22,8 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 0 12px;
+  gap: 6px;
+  padding: 0 9px;
   background: rgba(9, 13, 24, 0.88);
   border: 1px solid rgba(34, 211, 238, 0.42);
   border-radius: 6px;
@@ -35,14 +35,15 @@ html, body {
 .hud-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
+  min-width: 0;
 }
 .hud-brand h1 {
   margin: 0;
   font-family: "Rajdhani", sans-serif;
-  font-size: 21px;
+  font-size: 18px;
   font-weight: 700;
-  letter-spacing: 0.15em;
+  letter-spacing: 0.12em;
   color: #22d3ee;
   text-shadow: 0 0 12px rgba(34, 211, 238, 0.45);
 }
@@ -50,20 +51,20 @@ html, body {
 .res-strip {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 11px;
+  gap: 5px;
+  font-size: 10.5px;
 }
 .res-pill {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
+  gap: 3px;
+  padding: 3px 6px;
   border-radius: 4px;
   background: rgba(15, 23, 42, 0.85);
   border: 1px solid rgba(148, 163, 184, 0.24);
 }
-.res-pill b { font-size: 12px; }
-.res-pill .delta { font-size: 10px; color: #34d399; }
+.res-pill b { font-size: 11px; }
+.res-pill .delta { font-size: 9.5px; color: #34d399; }
 .res-pill.cr b { color: #fde68a; }
 .res-pill.intel b { color: #a5f3fc; }
 .res-pill.heat-low b { color: #22d3ee; }
@@ -77,7 +78,12 @@ html, body {
 .hud-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.hud-actions button {
+  padding: 4px 6px;
+  font-size: 9.5px;
 }
 
 button {
@@ -104,9 +110,9 @@ button.is-active {
   background: linear-gradient(135deg, #0891b2, #2563eb);
   border-color: #38bdf8;
   color: #fff;
-  padding: 6px 12px;
-  font-size: 11px;
-  letter-spacing: 0.06em;
+  padding: 5px 10px !important;
+  font-size: 10.5px !important;
+  letter-spacing: 0.05em;
   box-shadow: 0 0 14px rgba(34, 211, 238, 0.35);
 }
 .btn-endturn:hover { background: linear-gradient(135deg, #06b6d4, #3b82f6); }
@@ -985,4 +991,190 @@ button.is-active {
   display: grid;
   grid-template-columns: 1.3fr 1fr;
   gap: 8px;
+}
+
+/* === V20 CLARITY & MISSION UX OVERHAUL === */
+
+/* Visual Action Pips & Pulsing End-Turn Ready State */
+.ops-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 3px;
+}
+.ops-pips .pip {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid rgba(103, 232, 249, 0.55);
+  background: rgba(15, 23, 42, 0.9);
+  transition: all 0.2s ease;
+}
+.ops-pips .pip.is-on {
+  background: #22d3ee;
+  border-color: #a5f3fc;
+  box-shadow: 0 0 8px rgba(34, 211, 238, 0.9);
+}
+.res-pill.ops.is-empty {
+  border-color: rgba(250, 204, 21, 0.78);
+  background: rgba(113, 63, 18, 0.36);
+}
+.res-pill.ops.is-empty b { color: #fde047; }
+
+@keyframes endTurnReadyPulse {
+  0%, 100% { box-shadow: 0 0 12px rgba(250, 204, 21, 0.55), 0 0 22px rgba(34, 211, 238, 0.45); transform: scale(1); }
+  50% { box-shadow: 0 0 24px rgba(250, 204, 21, 0.95), 0 0 32px rgba(34, 211, 238, 0.75); transform: scale(1.03); }
+}
+.btn-endturn.is-ready {
+  background: linear-gradient(135deg, #d97706, #0891b2);
+  border-color: #fde047;
+  color: #ffffff;
+  font-weight: 700;
+  animation: endTurnReadyPulse 1.3s infinite ease-in-out;
+}
+.btn-endturn.is-has-ops {
+  background: rgba(15, 28, 48, 0.92);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+  box-shadow: none;
+}
+.btn-endturn.is-has-ops:hover {
+  background: rgba(14, 116, 144, 0.35);
+  border-color: #22d3ee;
+  color: #fff;
+}
+
+/* Building Specialty Callout Inside Target Card */
+.building-role {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 5px 7px;
+  margin-bottom: 8px;
+  border-radius: 4px;
+  background: rgba(14, 116, 144, 0.14);
+  border-left: 2px solid #22d3ee;
+  font-size: 9.5px;
+  line-height: 1.35;
+  color: #cbd5e1;
+}
+.building-role b { color: #67e8f9; white-space: nowrap; }
+
+/* Clear Lock Reason Badge on Disabled Ops */
+.op-btn:disabled {
+  opacity: 0.76;
+  background: rgba(15, 20, 34, 0.85);
+  border-color: rgba(148, 163, 184, 0.24);
+}
+.op-lock-reason {
+  margin-top: 5px;
+  padding: 3px 6px;
+  border-radius: 3px;
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  background: rgba(244, 63, 94, 0.16);
+  border: 1px solid rgba(244, 63, 94, 0.45);
+  color: #fda4af;
+}
+.op-lock-reason.is-ops {
+  background: rgba(250, 204, 21, 0.16);
+  border-color: rgba(250, 204, 21, 0.55);
+  color: #fde047;
+}
+
+/* One-Click End Turn Banner Inside Target Card When 0/2 Ops Left */
+.card-endturn-cta {
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 5px;
+  font-family: "Rajdhani", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  background: linear-gradient(135deg, #d97706, #0891b2);
+  border: 1px solid #fde047;
+  color: #ffffff;
+  text-align: center;
+  animation: endTurnReadyPulse 1.35s infinite ease-in-out;
+}
+.card-endturn-cta:hover { filter: brightness(1.1); }
+
+/* Universal Mission Objective & Advisor Bar Enhancements */
+.tutorial-bar.is-mission {
+  border-color: rgba(34, 211, 238, 0.65);
+  box-shadow: 0 0 24px rgba(34, 211, 238, 0.18);
+}
+.tutorial-bar.is-mission .tut-pill {
+  background: rgba(34, 211, 238, 0.16);
+  border-color: rgba(34, 211, 238, 0.58);
+  color: #67e8f9;
+}
+.tutorial-bar.is-mission .tut-btns button {
+  border-color: rgba(34, 211, 238, 0.45);
+  color: #a5f3fc;
+}
+.tutorial-bar.is-collapsed {
+  padding: 6px 10px;
+  width: auto;
+  min-width: 280px;
+}
+.tutorial-bar.is-collapsed .tut-head { margin-bottom: 0; }
+.tut-head-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.tut-progress {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #fde68a;
+  letter-spacing: 0.03em;
+}
+
+/* 30-Second Tactical Field Guide Modal */
+.guide-card {
+  width: 650px;
+  max-width: calc(100vw - 28px);
+}
+.guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.guide-head h2 { margin: 0; font-size: 24px; }
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+  margin: 10px 0 14px;
+}
+.guide-box {
+  padding: 9px 11px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(34, 211, 238, 0.28);
+}
+.guide-box h3 {
+  margin: 0 0 5px;
+  font-family: "Rajdhani", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #fde047;
+}
+.guide-box p {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+.guide-box b { color: #67e8f9; }
+@media (max-width: 720px) {
+  .guide-grid { grid-template-columns: 1fr; }
 }
