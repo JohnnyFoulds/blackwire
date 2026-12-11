@@ -420,11 +420,22 @@ button.is-active {
 }
 .now-playing {
   margin-top: 5px;
+  padding: 3px 5px;
+  border-radius: 3px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(34, 211, 238, 0.25);
   font-size: 8.5px;
-  color: #94a3b8;
+  color: #67e8f9;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.now-playing:hover {
+  background: rgba(14, 116, 144, 0.35);
+  border-color: #22d3ee;
+  color: #e0f2fe;
 }
 
 /* 3D LANDMARK HOVER CURSOR TOOLTIP */

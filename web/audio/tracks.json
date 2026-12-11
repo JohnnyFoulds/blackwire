@@ -1,9 +1,27 @@
 {
-  "version": 2,
+  "version": 3,
   "provider": "suno",
+  "model": "v6",
   "mcp_endpoint": "https://api.suno.com/mcp",
   "directory": "./audio/",
-  "installed": [],
+  "installed": [
+    "neon_meridian_theme.mp3",
+    "midtown_rain_noir.mp3",
+    "static_in_the_pulse.mp3",
+    "chrome_and_sirens.mp3",
+    "crown_of_glass.mp3",
+    "sfx_cyber_rain.mp3",
+    "sfx_emp_blackout.mp3",
+    "sfx_chopper_pass.mp3",
+    "vo_deploy.mp3"
+  ],
+  "playlist": [
+    "briefing",
+    "low_heat",
+    "club",
+    "crackdown",
+    "victory"
+  ],
   "tracks": {
     "briefing": {
       "file": "neon_meridian_theme.mp3",
@@ -15,27 +33,27 @@
     },
     "low_heat": {
       "file": "midtown_rain_noir.mp3",
-      "title": "Rain Over Midtown",
+      "title": "Rain Over New Meridian",
       "has_vocals": false,
       "bpm": 92,
       "loop": true,
-      "volume": 0.36
+      "volume": 0.38
+    },
+    "elevated_heat": {
+      "file": "neon_meridian_theme.mp3",
+      "title": "Neon Meridian (Blackwire Protocol)",
+      "has_vocals": true,
+      "bpm": 98,
+      "loop": true,
+      "volume": 0.44
     },
     "club": {
       "file": "static_in_the_pulse.mp3",
-      "title": "Static in the Pulse (NEON PULSE Club)",
+      "title": "Static in the Pulse (NEON PULSE)",
       "has_vocals": true,
       "bpm": 124,
       "loop": true,
-      "volume": 0.40
-    },
-    "elevated_heat": {
-      "file": "corpo_heist_pulse.mp3",
-      "title": "Firewall Breach",
-      "has_vocals": false,
-      "bpm": 112,
-      "loop": true,
-      "volume": 0.40
+      "volume": 0.42
     },
     "crackdown": {
       "file": "chrome_and_sirens.mp3",
@@ -43,7 +61,7 @@
       "has_vocals": true,
       "bpm": 130,
       "loop": true,
-      "volume": 0.46
+      "volume": 0.45
     },
     "victory": {
       "file": "crown_of_glass.mp3",
@@ -54,12 +72,35 @@
       "volume": 0.48
     },
     "defeat": {
-      "file": "flatline_dirge.mp3",
-      "title": "Flatline in the Rain",
+      "file": "midtown_rain_noir.mp3",
+      "title": "Rain Over New Meridian",
       "has_vocals": false,
-      "bpm": 72,
-      "loop": false,
-      "volume": 0.44
+      "bpm": 92,
+      "loop": true,
+      "volume": 0.36
+    }
+  },
+  "sfx": {
+    "rain_loop": {
+      "file": "sfx_cyber_rain.mp3",
+      "title": "New Meridian Soft Rain Loop",
+      "loop": true,
+      "volume": 0.14
+    },
+    "emp_blackout": {
+      "file": "sfx_emp_blackout.mp3",
+      "title": "EMP Blackout Pulse",
+      "volume": 0.45
+    },
+    "chopper_flyby": {
+      "file": "sfx_chopper_pass.mp3",
+      "title": "Stealth Chopper Flyby",
+      "volume": 0.36
+    },
+    "vo_deploy": {
+      "file": "vo_deploy.mp3",
+      "title": "Blackwire Deploy Dispatch VO",
+      "volume": 0.58
     }
   }
 }

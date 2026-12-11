@@ -1,6 +1,6 @@
-import { SyndicateWorkbench } from "../kit/city_composer.js?v=8";
-import { BlackwireGame, AUGMENTS, FACTIONS } from "./rules.js?v=8";
-import { sfx } from "./sfx_v2.js?v=8";
+import { SyndicateWorkbench } from "../kit/city_composer.js?v=9";
+import { BlackwireGame, AUGMENTS, FACTIONS } from "./rules.js?v=9";
+import { sfx } from "./sfx_v2.js?v=9";
 
 const SAVE_KEY = "blackwire_v2_save";
 
@@ -433,9 +433,9 @@ function renderAll() {
   renderOutcome(snap);
   wb.syncGameState(snap);
   const selBlock = game.getBlock(snap.selectedBlockId);
-  sfx.setMoodState({ heat: snap.heat, selectedType: selBlock?.type || null, outcome: snap.outcome });
+  sfx.setMoodState({ heat: snap.heat, selectedType: selBlock?.type || null, outcome: snap.outcome, turn: snap.turn });
   const npEl = document.getElementById("now-playing");
-  if (npEl) npEl.textContent = `♪ ${sfx.getNowPlayingLabel()}`;
+  if (npEl) npEl.textContent = `♪ ${sfx.getNowPlayingLabel()} ⏭`;
   persistGame();
 }
 
@@ -469,7 +469,8 @@ document.getElementById("btn-sfx").addEventListener("click", (e) => {
 });
 
 function startFreshCampaign() {
-  sfx.click();
+  sfx.manualTrackOverride = false;
+  sfx.playDeployVO();
   seed = Math.floor(1000 + Math.random() * 9000);
   game = new BlackwireGame(seed);
   openAugAgentId = null;
@@ -534,11 +535,23 @@ document.getElementById("btn-endturn").addEventListener("click", () => {
 
 document.getElementById("btn-start-game").addEventListener("click", () => {
   sfx.unlock();
-  sfx.takeover();
+  sfx.playDeployVO();
   document.getElementById("modal-brief").hidden = true;
   wb.setCameraPreset("midtown");
   document.querySelectorAll(".cam-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.preset === "midtown"));
 });
+
+const npBtn = document.getElementById("now-playing");
+sfx.onTrackChange = (label) => {
+  if (npBtn) npBtn.textContent = `♪ ${label} ⏭`;
+};
+if (npBtn) {
+  npBtn.addEventListener("click", () => {
+    const label = sfx.nextTrack();
+    document.getElementById("btn-music")?.classList.add("is-active");
+    showToast(`Now Playing: ${label}`);
+  });
+}
 
 document.getElementById("btn-restart").addEventListener("click", startFreshCampaign);
 

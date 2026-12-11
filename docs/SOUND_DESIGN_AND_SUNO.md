@@ -4,37 +4,35 @@ This document defines the complete 4-layer audio architecture for **BLACKWIRE** 
 
 ---
 
-## 1. Connecting Your Suno Subscription via MCP (`https://api.suno.com/mcp`)
+## 1. Live Suno v6 Integration (`https://api.suno.com/mcp`)
 
-Suno's official remote MCP server uses **Streamable HTTP + OAuth 2.1 browser sign-in** (no manual API keys — generations use your existing Suno credits and sync to your Suno library).
+Suno's official remote MCP server uses **Streamable HTTP + OAuth 2.1 browser sign-in** via `mcp-remote` (`~/.gemini/config/mcp_config.json`).
 
-### How to Enable Suno MCP in Antigravity
-1. Add the `suno` server to your global Antigravity MCP config at `~/.gemini/config/mcp_config.json` (or via **Additional Options `...` → MCP Servers**):
+**Status: LIVE & INSTALLED.** All **9 original Suno `v6` MP3 tracks** (5 full songs, 1 seamless soft rain loop, 2 tactical SFX, and 1 dispatcher voiceover) have been generated via Suno MCP, downloaded into `web/audio/`, and wired directly into `web/audio/tracks.json` and `web/js/game/sfx_v2.js` with smooth crossfading and click-to-skip track cycling on the `♪ SUNO` Now Playing bar.
 
-```json
-{
-  "mcpServers": {
-    "suno": {
-      "url": "https://api.suno.com/mcp"
-    }
-  }
-}
-```
-
-2. Reload/connect the `suno` MCP server and complete the **OAuth 2.1 browser sign-in** prompt with your Suno account.
-3. Once connected, tell the agent: **"Generate the BLACKWIRE soundtrack from `docs/SOUND_DESIGN_AND_SUNO.md` and save the MP3s into `web/audio/`."**
-4. Our game's adaptive audio engine (`web/js/game/sfx_v2.js` + `web/audio/tracks.json`) **automatically detects and smoothly crossfades** every MP3 placed in `web/audio/` — with zero code changes needed!
+### Installed Suno `v6` Audio Library (`web/audio/`)
+| File | Type | Role / Trigger |
+| :--- | :--- | :--- |
+| `neon_meridian_theme.mp3` | Original Vocal Anthem (3:27) | Turn 1 Briefing / Elevated Heat (`40–69%`) |
+| `midtown_rain_noir.mp3` | Noir Instrumental (3:09) | Low-Heat Street Exploration (`0–39%`) & Defeat |
+| `static_in_the_pulse.mp3` | Original Vocal Club Electro (3:19) | `NEON PULSE Club` focus & manual playlist skip |
+| `chrome_and_sirens.mp3` | Original Vocal Darksynth (3:37) | NMPD Crackdown (`70%+` Heat) & HQ Assaults |
+| `crown_of_glass.mp3` | Original Vocal Victory Finale (2:29) | Syndicate Victory Modal |
+| `sfx_cyber_rain.mp3` | Seamless Soft Rain Loop (0:20) | Subtle ambient city rain (`0.14` vol, synced to `RAIN` / `SFX`) |
+| `sfx_emp_blackout.mp3` | Tactical SFX (0:14) | Power Substation EMP Blackout Ops |
+| `sfx_chopper_pass.mp3` | Tactical SFX (0:10) | Stealth Black Helicopter Dispatches |
+| `vo_deploy.mp3` | Female Dispatcher Voiceover (0:16) | Triggered on `DEPLOY SQUAD TO NEW MERIDIAN ▸` |
 
 ---
 
-## 2. Four-Layer Immersive Audio Architecture
+## 2. Four-Layer Immersive Audio Architecture (Zero Procedural Noise!)
 
 | Layer | Purpose | Source | Dynamic Behavior |
 | :--- | :--- | :--- | :--- |
-| **Layer 1: Adaptive Soundtrack & Original Songs** | Emotional identity, district vibe, and tension escalation | **Suno MP3s** (`web/audio/*.mp3`) with seamless procedural dark-synth pad fallback | Smooth 1.8s crossfade driven by **Police Heat** (`LOW` → `ELEVATED` → `CRACKDOWN`), **`NEON PULSE` Club focus**, and **Victory/Defeat** |
-| **Layer 2: Living City Atmosphere Bed** | Constant rainy cyberpunk presence | Real-time WebAudio pink-noise rain + low-pass `55Hz/110Hz` city hum | Auto-fades rain in/out when you toggle **`RAIN`**; rises in tension when Heat climbs |
-| **Layer 3: Tactical Unit & Action Foley** | Tactile weight for every click & dispatched 3D unit | Procedural WebAudio (`sfx_v2.js`) | Unique signatures for **Light Cycle** turbine whoosh, **Black Chopper** rotor thump, **EMP Drone** power-down boom, **APC** rev, **Wiretap** telemetry chirp, **CyberMed** chime |
-| **Layer 4: Voice / City-Wire Stingers** | Atmospheric cyberpunk worldbuilding | Optional Suno spoken-word / vocoder clips (`web/audio/vo_*.mp3`) | Triggered on Turn 1 deploy, first Megacorp HQ assault, NMPD Crackdown, and Victory |
+| **Layer 1: Adaptive Soundtrack & Original Songs** | Emotional identity, district vibe, and tension escalation | **Real Suno `v6` MP3s** (`web/audio/*.mp3`) — zero bleepy synth loops | Smooth 1.7s crossfade driven by **Police Heat** (`LOW` → `ELEVATED` → `CRACKDOWN`), **`NEON PULSE` Club focus**, and **Victory/Defeat**; click **`♪ SUNO · ... ⏭`** below the radar to cycle any song anytime |
+| **Layer 2: Soft Rain Atmosphere** | Subtle rainy cyberpunk atmosphere (zero harsh white noise) | **Suno `sfx_cyber_rain.mp3`** seamless loop at gentle `0.14` volume | Auto-pauses/resumes cleanly when toggling **`RAIN`** or **`SFX`** |
+| **Layer 3: Tactical Unit & Action Foley** | Tactile weight for clicks & dispatched 3D units | **Suno SFX** (`sfx_emp_blackout.mp3`, `sfx_chopper_pass.mp3`) + quiet minimal WebAudio UI clicks | EMP Blackout bass drop, Stealth Black Chopper rotor flyby, and soft UI confirmation tones |
+| **Layer 4: Voice Dispatch Cue** | Atmospheric cyberpunk briefing immersion | **Suno VO** (`vo_deploy.mp3`) | Female cyber-dispatcher uplink announcement upon deploying your 4-agent squad |
 
 ---
 

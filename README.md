@@ -41,7 +41,7 @@ make test
   - Drag or `WASD` / Arrow keys to pan across the 8×8 metropolis; scroll wheel (`+`/`-`) to zoom from full skyline to street level.
   - **`1–5`:** Jump districts (`SKY`, `CORPO`, `MID`, `HAB`, `DOCKS`).
   - **`Tab`:** Cycle `NEXT ▸` target landmark; **Click any dot on `CITY RADAR`** (bottom-right) to select & focus immediately.
-  - **`Space`:** End Turn · **`R`:** Toggle Rain · **`M`:** Toggle Music (`MUS`) · **`NEW`:** Start a fresh seeded campaign (auto-saves to `localStorage`).
+  - **`Space`:** End Turn · **`R`:** Toggle Rain · **`M`:** Toggle Suno Music (`MUS`) · **Click `♪ SUNO · ... ⏭`** below the radar to cycle original Suno `v6` tracks anytime · **`NEW`:** Start a fresh seeded campaign (auto-saves to `localStorage`).
 
 ---
 
@@ -63,13 +63,16 @@ blackwire/
 ├── web/
 │   ├── index.html                     # Playable BLACKWIRE 3D game
 │   ├── kit.html                       # Standalone 3D Metropolis & Asset Kit Workbench
+│   ├── audio/
+│   │   ├── tracks.json                # Suno v6 adaptive soundtrack, rain loop, SFX & VO manifest
+│   │   └── *.mp3                      # 9 original Suno v6 MP3 tracks (5 songs, rain, EMP, chopper, VO)
 │   ├── css/
 │   │   └── blackwire_v2.css           # Bullfrog-meets-Night-City HUD styles
 │   └── js/
 │       ├── game/
 │       │   ├── rules.js               # Pure deterministic game mechanics engine (ESM)
 │       │   ├── ui.js                  # Game HUD controller, 3D binding & dispatch orchestration
-│       │   └── sfx_v2.js              # Procedural WebAudio cyberpunk synth SFX
+│       │   └── sfx_v2.js              # Suno v6 adaptive music crossfader, VO & tactical SFX engine
 │       └── kit/
 │           ├── textures.js            # Procedural 512px PBR diffuse/bump/roughness & neon signage
 │           ├── assets.js              # 40+ modular 3D buildings, vehicles, aircraft & street props
