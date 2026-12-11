@@ -141,7 +141,7 @@ export function createGridAssetKit(tex) {
   }
 
   /** 1. MONOLITHIC OBSIDIAN GRID SKYSCRAPER (Sloped Buttresses, Chamfered Crown & Pure-White Spine!) */
-  function buildCorpoSkyscraper(w = 4.6, d = 4.2, floors = 7, variant = 0) {
+  function buildCorpoSkyscraper(w = 4.6, d = 4.2, floors = 7, variant = 0, isHelipad = false) {
     const g = new THREE.Group();
     const h = Math.max(5.5, floors * 1.15);
     const accent = variant % 3 === 1 ? matWhite : matCyan;
@@ -196,17 +196,30 @@ export function createGridAssetKit(tex) {
     addNeonFrame(g, w * 0.62, crownH, d * 0.62, 0.9 + h, matWhite, { corners: true, roof: true, thick: 0.06 });
 
     // Glowing Helipad / Data Disc Halo on top
+    const roofDeckY = 0.9 + h + crownH;
     const halo = noShad(new THREE.Mesh(new THREE.TorusGeometry(w * 0.24, 0.05, 8, 24), matCyan));
     halo.rotation.x = Math.PI / 2;
-    halo.position.y = 0.9 + h + crownH + 0.06;
+    halo.position.y = roofDeckY + 0.05;
     g.add(halo);
 
-    // Tall laser needle spire
-    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.14, 2.2, 6), matSlateEdge);
-    spire.position.y = 0.9 + h + crownH + 1.1;
-    const tip = noShad(new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), matWhite));
-    tip.position.y = 0.9 + h + crownH + 2.25;
-    g.add(spire, tip);
+    if (isHelipad) {
+      // Dedicated flat rooftop Helipad (clear glowing 'H' deck, zero spire obstructing the chopper!)
+      const barL = noShad(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.03, 0.95), matCyan));
+      barL.position.set(-0.34, roofDeckY + 0.03, 0);
+      const barR = noShad(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.03, 0.95), matCyan));
+      barR.position.set(0.34, roofDeckY + 0.03, 0);
+      const barMid = noShad(new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.03, 0.11), matCyan));
+      barMid.position.set(0, roofDeckY + 0.03, 0);
+      g.add(barL, barR, barMid);
+      g.userData.helipadY = roofDeckY + 0.04;
+    } else {
+      // Tall laser needle spire on non-helipad towers
+      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.14, 2.2, 6), matSlateEdge);
+      spire.position.y = roofDeckY + 1.1;
+      const tip = noShad(new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), matWhite));
+      tip.position.y = roofDeckY + 2.25;
+      g.add(spire, tip);
+    }
 
     return shadowify(g);
   }

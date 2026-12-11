@@ -1,7 +1,7 @@
 import * as THREE from "../../vendor/three.module.min.js";
 import { createSyndicateTextures, createGridTextures } from "./textures.js?v=28";
 import { createAssetKit } from "./assets.js?v=28";
-import { createGridAssetKit } from "./grid_assets.js?v=28";
+import { createGridAssetKit } from "./grid_assets.js?v=32";
 
 /**
  * Large 8x8 Non-Grid Cyberpunk Metropolis Composer & 36-Piece Asset Kit Gallery (v5).
@@ -837,15 +837,16 @@ export class SyndicateWorkbench {
             plaza.position.set(px, 0, pz);
             this.root.add(plaza);
           } else if (r === 0 || (c <= 1 && r <= 2)) {
+            const isHelipadTower = c === 3 && r === 0;
             const floors = r === 0 ? 7 + Math.floor(rng() * 3) : 6 + Math.floor(rng() * 2);
-            const tw = this.kit.buildCorpoSkyscraper(4.6, 4.2, floors, idx + seed);
+            const tw = this.kit.buildCorpoSkyscraper(4.6, 4.2, floors, idx + seed, isHelipadTower);
             tw.position.set(px, 0, pz);
             this.root.add(tw);
-            const twTopY = recordPlotHeight(px, pz, tw);
-            // Park a stealth black extraction helicopter right on a Downtown helipad (scrambles at 70% Heat!)
-            if (c === 3 && r === 0) {
+            recordPlotHeight(px, pz, tw);
+            // Park a stealth black extraction helicopter flush on the Downtown helipad (scrambles at 70% Heat!)
+            if (isHelipadTower) {
               const parkedChopper = this.kit.buildBlackHelicopter({ hasSpotlight: false, isParked: true });
-              const roofH = this.cityStyle === "grid" ? twTopY + 0.12 : 1.45 + floors * 0.72 + 0.55;
+              const roofH = typeof tw.userData.helipadY === "number" ? tw.userData.helipadY : 1.45 + floors * 0.72 + 0.55;
               parkedChopper.position.set(px, roofH, pz);
               parkedChopper.rotation.y = Math.PI * 0.25;
               this.root.add(parkedChopper);
