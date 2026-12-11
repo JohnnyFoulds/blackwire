@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { createSyndicateTextures } from "./textures.js";
-import { createAssetKit } from "./assets.js";
+import { createSyndicateTextures } from "./textures.js?v=8";
+import { createAssetKit } from "./assets.js?v=8";
 
 /**
  * Large 8x8 Non-Grid Cyberpunk Metropolis Composer & 36-Piece Asset Kit Gallery (v5).
@@ -30,16 +30,16 @@ function mulberry32(seed) {
 
 const MOODS = {
   neon: {
-    bg: 0x0b0e19,
-    fog: 0x0b0e19,
-    fogDensity: 0.0042,
-    hemiSky: 0x8cc9f5,
-    hemiGround: 0x241733,
-    hemiInt: 0.98,
-    sunColor: 0xffcfa3,
-    sunInt: 1.48,
+    bg: 0x050812,
+    fog: 0x060a16,
+    fogDensity: 0.0040,
+    hemiSky: 0x7dd3fc,
+    hemiGround: 0x10182b,
+    hemiInt: 1.05,
+    sunColor: 0xaad4ff,
+    sunInt: 1.55,
     rimColor: 0x22d3ee,
-    rimInt: 0.92,
+    rimInt: 1.15,
     warmPylons: true,
   },
   sodium: {
@@ -125,12 +125,12 @@ export class SyndicateWorkbench {
     this.renderer.toneMappingExposure = 1.14;
     container.appendChild(this.renderer.domElement);
 
-    this.hemi = new THREE.HemisphereLight(0x8cc9f5, 0x241733, 0.98);
+    this.hemi = new THREE.HemisphereLight(0x7dd3fc, 0x10182b, 1.05);
     this.scene.add(this.hemi);
 
     const maxTex = this.renderer.capabilities.maxTextureSize || 2048;
     const shadowRes = maxTex >= 4096 ? 4096 : 2048;
-    this.sun = new THREE.DirectionalLight(0xffcfa3, 1.48);
+    this.sun = new THREE.DirectionalLight(0xaad4ff, 1.55);
     this.sun.position.set(-42, 68, 34);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(shadowRes, shadowRes);
@@ -143,12 +143,12 @@ export class SyndicateWorkbench {
     this.sun.shadow.bias = -0.0005;
     this.scene.add(this.sun);
 
-    this.rim = new THREE.DirectionalLight(0x22d3ee, 0.92);
+    this.rim = new THREE.DirectionalLight(0x22d3ee, 1.15);
     this.rim.position.set(42, 24, -38);
     this.scene.add(this.rim);
 
-    // Subtle secondary magenta cyberpunk rim bounce (kept light so wet asphalt stays cool slate!)
-    this.magentaFill = new THREE.DirectionalLight(0xf43f5e, 0.14);
+    // Crisp hot-magenta side rim light (gives true Cyberpunk 2077 cyan/magenta edge highlights!)
+    this.magentaFill = new THREE.DirectionalLight(0xf43f5e, 0.24);
     this.magentaFill.position.set(-34, 16, -28);
     this.scene.add(this.magentaFill);
 
@@ -335,7 +335,7 @@ export class SyndicateWorkbench {
     this.sun.intensity = m.sunInt;
     this.rim.color.setHex(m.rimColor);
     this.rim.intensity = m.rimInt;
-    this.magentaFill.intensity = moodKey === "neon" ? 0.14 : 0.05;
+    this.magentaFill.intensity = moodKey === "neon" ? 0.24 : 0.05;
     if (this.mode === "city") this.buildCity(this.seed);
     else this.buildGallery();
   }
@@ -471,10 +471,10 @@ export class SyndicateWorkbench {
     const matInterInd = new THREE.MeshStandardMaterial({
       map: this.tex.roadInter,
       emissiveMap: this.tex.roadInter,
-      emissive: new THREE.Color(0x523a14),
-      emissiveIntensity: 0.46,
-      roughness: 0.40,
-      metalness: 0.50,
+      emissive: new THREE.Color(0x1e3a5f),
+      emissiveIntensity: 0.42,
+      roughness: 0.36,
+      metalness: 0.48,
     });
     const matInterZebra = new THREE.MeshStandardMaterial({
       map: this.tex.interZebra,

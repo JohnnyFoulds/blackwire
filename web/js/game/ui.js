@@ -1,6 +1,6 @@
-import { SyndicateWorkbench } from "../kit/city_composer.js?v=7";
-import { BlackwireGame, AUGMENTS, FACTIONS } from "./rules.js?v=7";
-import { sfx } from "./sfx_v2.js?v=7";
+import { SyndicateWorkbench } from "../kit/city_composer.js?v=8";
+import { BlackwireGame, AUGMENTS, FACTIONS } from "./rules.js?v=8";
+import { sfx } from "./sfx_v2.js?v=8";
 
 const SAVE_KEY = "blackwire_v2_save";
 

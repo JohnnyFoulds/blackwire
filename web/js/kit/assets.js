@@ -86,6 +86,9 @@ export function createAssetKit(tex) {
   const matCorpoSigns = tex.corpoSigns.map((t) => new THREE.MeshBasicMaterial({ map: t }));
   const matShopSigns = tex.shopSigns.map((t) => new THREE.MeshBasicMaterial({ map: t }));
   const matMegaBillboards = tex.megaBillboards.map((t) => new THREE.MeshBasicMaterial({ map: t }));
+  const matHoloWallAds = tex.holoWallAds.map(
+    (t) => new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.92 })
+  );
   const matParkingSign = new THREE.MeshBasicMaterial({ map: tex.parkingSign });
   const matClinicSign = new THREE.MeshBasicMaterial({ map: tex.clinicSign });
   const matClubSign = new THREE.MeshBasicMaterial({ map: tex.clubSign });
@@ -93,7 +96,7 @@ export function createAssetKit(tex) {
   const matNeonCyan = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
   const matNeonMagenta = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
   const matNeonViolet = new THREE.MeshBasicMaterial({ color: 0xc084fc });
-  const matNeonAmber = new THREE.MeshBasicMaterial({ color: 0xf5b02e });
+  const matNeonAmber = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
   const matPoolCyan = new THREE.MeshBasicMaterial({ map: tex.poolCyan, transparent: true, depthWrite: false });
   const matPoolMagenta = new THREE.MeshBasicMaterial({ map: tex.poolMagenta, transparent: true, depthWrite: false });
   const matBaseAO = new THREE.MeshBasicMaterial({ color: 0x090b10, transparent: true, opacity: 0.36, depthWrite: false });
@@ -618,9 +621,9 @@ export function createAssetKit(tex) {
     const fF2 = makeRailing(w * 0.35, 0.52); fF2.position.set(w * 0.32, 0.06, d / 2);
     g.add(fB, fL, fR, fF1, fF2);
 
-    // Stylized Bullfrog autumn-olive trees (warm ochre/olive clustered foliage!)
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4b382a, roughness: 0.9 });
-    const leafColors = [0x8c873e, 0x727834, 0x9e8c3c];
+    // Cyberpunk emerald-teal stylized urban trees + glowing cyan path lights
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x2a3342, roughness: 0.8 });
+    const leafColors = [0x155e54, 0x115e59, 0x166534];
     const treeSpots = [
       [-1.3, -1.1], [0.2, -1.2], [1.4, -0.9],
       [-1.2, 0.8], [1.2, 0.9],
@@ -1292,7 +1295,8 @@ export function createAssetKit(tex) {
     shaft.position.y = podH + shaftH / 2;
     g.add(shaft);
 
-    // Architectural corner structural ribs running up the tower
+    // Architectural corner structural ribs + glowing vertical Cyberpunk 2077 LED edge strips & giant Wall Holo-Ad!
+    const vertNeonMat = [matNeonCyan, matNeonMagenta, matNeonAmber, matNeonViolet][variant % 4];
     for (const sx of [-shaftW / 2, shaftW / 2]) {
       for (const sz of [-shaftD / 2, shaftD / 2]) {
         const fin = new THREE.Mesh(new THREE.BoxGeometry(0.24, shaftH + 0.15, 0.24), matDarkSteel);
@@ -1300,6 +1304,17 @@ export function createAssetKit(tex) {
         g.add(fin);
       }
     }
+    // Glowing vertical neon light-bar running up the front-right architectural fin!
+    const ledFin = new THREE.Mesh(new THREE.BoxGeometry(0.08, shaftH * 0.94, 0.08), vertNeonMat);
+    ledFin.position.set(shaftW / 2 + 0.11, podH + shaftH / 2, shaftD / 2 + 0.11);
+    ledFin.userData.noShadow = true;
+    g.add(ledFin);
+
+    // Towering glowing Cyberpunk 2077 vertical holographic billboard mounted along the side facade!
+    const holoAd = new THREE.Mesh(new THREE.BoxGeometry(0.08, Math.min(3.4, shaftH * 0.62), 1.35), matHoloWallAds[variant % matHoloWallAds.length]);
+    holoAd.position.set(shaftW / 2 + 0.24, podH + shaftH * 0.56, 0);
+    holoAd.userData.noShadow = true;
+    g.add(holoAd);
 
     for (let f = 0; f < lowerFloors; f++) {
       const y = podH + f * floorH + floorH * 0.52;
@@ -1400,18 +1415,20 @@ export function createAssetKit(tex) {
     base.position.y = shopH / 2;
     g.add(base);
 
-    // Twin bright retail shopfronts + colorful retro-cyberpunk corrugated awnings!
-    const awningColors = [0x9f2c24, 0x1e5a6b, 0x7c4a1e, 0x4c2a69];
-    const awningMat = new THREE.MeshStandardMaterial({ color: awningColors[signIdx % awningColors.length], roughness: 0.65 });
+    // Twin bright retail shopfronts + glowing Cyberpunk neon awnings + cyan/magenta sidewalk reflections!
+    const awningColors = [0xbe123c, 0x0e7490, 0x7e22ce, 0xca8a04];
+    const awningMat = new THREE.MeshStandardMaterial({ color: awningColors[signIdx % awningColors.length], roughness: 0.45, metalness: 0.35 });
+    const shopPool = signIdx % 2 === 0 ? matPoolCyan : matPoolMagenta;
     for (const sx of [-1.05, 1.05]) {
-      const win = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.78, 0.10), matWarmWin);
+      const win = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.78, 0.10), signIdx % 2 === 0 ? matCoolWin : matWarmWin);
       win.position.set(sx, 0.48, d / 2 + 0.03);
       const awn = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.10, 0.56), awningMat);
       awn.position.set(sx, 0.96, d / 2 + 0.25);
       awn.rotation.x = 0.26;
-      const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 1.35), matPoolWarm);
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 1.55), shopPool);
       pool.rotation.x = -Math.PI / 2;
-      pool.position.set(sx, 0.024, d / 2 + 0.72);
+      pool.position.set(sx, 0.024, d / 2 + 0.76);
+      pool.userData.noShadow = true;
       g.add(win, awn, pool);
     }
     // Side storefront on +X face so corners look alive!
@@ -1744,20 +1761,22 @@ export function createAssetKit(tex) {
     return shadowify(g);
   }
 
-  /** 27. LIVING-CITY STREET PROPS (Curbside Streetlamps, Benches, Planters, Vending Kiosk, Traffic Signal) */
+  /** 27. FUTURISTIC CYBERPUNK STREETLAMP (Cool Ice-Cyan / Sodium LED Pylon!) */
   function buildStreetLamp(warm = true) {
     const g = new THREE.Group();
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 2.15, 8), matDarkSteel);
-    pole.position.y = 1.075;
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.05, 0.05), matDarkSteel);
-    arm.position.set(0.24, 2.12, 0);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.07, 0.14), matObsidian);
-    head.position.set(0.46, 2.09, 0);
-    const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.10), warm ? matWarmGlow : matGreenGlow);
-    bulb.position.set(0.46, 2.04, 0);
-    const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), warm ? matPoolWarm : matPoolGreen);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 2.2, 8), matDarkSteel);
+    pole.position.y = 1.10;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.05, 0.05), matDarkSteel);
+    arm.position.set(0.26, 2.16, 0);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.07, 0.14), matObsidian);
+    head.position.set(0.48, 2.13, 0);
+    const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.10), warm ? matNeonCyan : matGreenGlow);
+    bulb.position.set(0.48, 2.08, 0);
+    bulb.userData.noShadow = true;
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.75), warm ? matPoolCyan : matPoolGreen);
     pool.rotation.x = -Math.PI / 2;
-    pool.position.set(0.42, 0.022, 0);
+    pool.position.set(0.45, 0.022, 0);
+    pool.userData.noShadow = true;
     g.add(pole, arm, head, bulb, pool);
     return shadowify(g);
   }

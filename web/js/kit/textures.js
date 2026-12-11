@@ -35,36 +35,40 @@ function toTex(canvas, isColor = true) {
 }
 
 export function createSyndicateTextures() {
-  // 1. Concrete Plaza (Color + Bump + Wet-Puddle Roughness!)
+  // 1. Futuristic Rain-Slick Midnight Blue-Slate Cyber Plaza (Color + Bump + Glossy Puddle Roughness!)
   const [cPlaza, ctxP] = makeCanvas(512, 512);
   const [cPlazaB, ctxPB] = makeCanvas(512, 512);
   const [cPlazaR, ctxPR] = makeCanvas(512, 512);
 
-  ctxP.fillStyle = "#8a8570";
+  ctxP.fillStyle = "#1e2636";
   ctxP.fillRect(0, 0, 512, 512);
   ctxPB.fillStyle = "#c8c8c8";
   ctxPB.fillRect(0, 0, 512, 512);
-  ctxPR.fillStyle = "#d8d8d8"; // dry concrete rough
+  ctxPR.fillStyle = "#989898"; // rain-damp concrete
   ctxPR.fillRect(0, 0, 512, 512);
 
-  // Subtle wet rain-puddle sheen patches (darker roughness = glossy reflection!)
-  for (const [px, py, rad] of [[140, 180, 95], [380, 340, 110], [290, 90, 70]]) {
+  // Glossy rain-puddle patches reflecting cyber-cyan & magenta sky light!
+  for (const [px, py, rad, col] of [
+    [140, 180, 105, "rgba(34,211,238,0.16)"],
+    [380, 340, 115, "rgba(244,63,94,0.13)"],
+    [290, 90, 80, "rgba(56,189,248,0.14)"],
+  ]) {
     const rg = ctxPR.createRadialGradient(px, py, 10, px, py, rad);
-    rg.addColorStop(0, "#242424");
-    rg.addColorStop(0.6, "#555555");
-    rg.addColorStop(1, "rgba(216,216,216,0)");
+    rg.addColorStop(0, "#141414");
+    rg.addColorStop(0.6, "#3a3a3a");
+    rg.addColorStop(1, "rgba(152,152,152,0)");
     ctxPR.fillStyle = rg;
     ctxPR.fillRect(px - rad, py - rad, rad * 2, rad * 2);
 
     const pg = ctxP.createRadialGradient(px, py, 10, px, py, rad);
-    pg.addColorStop(0, "rgba(32,36,30,0.22)");
-    pg.addColorStop(1, "rgba(32,36,30,0)");
+    pg.addColorStop(0, col);
+    pg.addColorStop(1, "rgba(14,20,34,0)");
     ctxP.fillStyle = pg;
     ctxP.fillRect(px - rad, py - rad, rad * 2, rad * 2);
   }
 
-  // Crisp 8x8 concrete paving slab joints in Color + Bump!
-  ctxP.strokeStyle = "rgba(36, 38, 30, 0.55)";
+  // Crisp futuristic 8x8 architectural titanium-slate paving joints
+  ctxP.strokeStyle = "rgba(9, 13, 22, 0.80)";
   ctxP.lineWidth = 3;
   ctxPB.strokeStyle = "#1a1a1a";
   ctxPB.lineWidth = 4;
@@ -74,56 +78,54 @@ export function createSyndicateTextures() {
     ctxPB.beginPath(); ctxPB.moveTo(i, 0); ctxPB.lineTo(i, 512); ctxPB.stroke();
     ctxPB.beginPath(); ctxPB.moveTo(0, i); ctxPB.lineTo(512, i); ctxPB.stroke();
   }
-  // Subtle slab-to-slab weathering tone variance
   for (let y = 0; y < 512; y += 64) {
     for (let x = 0; x < 512; x += 64) {
       const shade = ((x * 7 + y * 13) % 23) - 11;
-      ctxP.fillStyle = shade > 0 ? `rgba(255,250,235,${shade * 0.005})` : `rgba(20,22,18,${-shade * 0.007})`;
+      ctxP.fillStyle = shade > 0 ? `rgba(148,186,245,${shade * 0.005})` : `rgba(6,10,18,${-shade * 0.009})`;
       ctxP.fillRect(x + 2, y + 2, 60, 60);
-      ctxP.strokeStyle = "rgba(230,225,205,0.22)";
+      ctxP.strokeStyle = "rgba(100,150,210,0.14)";
       ctxP.lineWidth = 1;
       ctxP.strokeRect(x + 3, y + 3, 58, 58);
     }
   }
-  addNoise(ctxP, 512, 512, 0.04, 0.06);
-  addNoise(ctxPB, 512, 512, 0.03, 0.09);
+  addNoise(ctxP, 512, 512, 0.03, 0.04);
+  addNoise(ctxPB, 512, 512, 0.03, 0.08);
 
-  // 2. Ribbed Steel Grate Roadway (Color + Bump!)
+  // 2. Industrial Gunmetal Ribbed Steel Roadway (Cool Cyber-Slate + Acid-Yellow Rails!)
   const [cRoad, ctxR] = makeCanvas(512, 512);
   const [cRoadB, ctxRB] = makeCanvas(512, 512);
-  ctxR.fillStyle = "#363c48";
+  ctxR.fillStyle = "#161d29";
   ctxR.fillRect(0, 0, 512, 512);
   ctxRB.fillStyle = "#707070";
   ctxRB.fillRect(0, 0, 512, 512);
 
   for (let x = 0; x < 512; x += 16) {
-    ctxR.fillStyle = "rgba(14, 18, 24, 0.62)";
+    ctxR.fillStyle = "rgba(6, 10, 18, 0.72)";
     ctxR.fillRect(x, 28, 5, 456);
-    ctxR.fillStyle = "rgba(155, 168, 188, 0.16)";
+    ctxR.fillStyle = "rgba(96, 148, 210, 0.16)";
     ctxR.fillRect(x + 5, 28, 3, 456);
     ctxRB.fillStyle = "#181818";
     ctxRB.fillRect(x, 28, 5, 456);
     ctxRB.fillStyle = "#e0e0e0";
     ctxRB.fillRect(x + 5, 28, 4, 456);
   }
-  // Signature Bullfrog Red & White Curbs
+  // Cyberpunk 2077 Acid-Yellow & Charcoal Industrial Curbs
   for (let x = 0; x < 512; x += 64) {
-    ctxR.fillStyle = (x / 64) % 2 === 0 ? "#cc4436" : "#dfd9cc";
-    ctxR.fillRect(x, 0, 64, 28);
-    ctxR.fillRect(x, 484, 64, 28);
+    ctxR.fillStyle = (x / 64) % 2 === 0 ? "#facc15" : "#252f40";
+    ctxR.fillRect(x, 0, 64, 24);
+    ctxR.fillRect(x, 488, 64, 24);
     ctxRB.fillStyle = "#ffffff";
-    ctxRB.fillRect(x, 0, 62, 28);
-    ctxRB.fillRect(x, 484, 62, 28);
+    ctxRB.fillRect(x, 0, 62, 24);
+    ctxRB.fillRect(x, 488, 62, 24);
   }
-  // Double amber center rail lines
-  ctxR.fillStyle = "#ebb23b";
-  ctxR.fillRect(0, 242, 512, 10);
-  ctxR.fillRect(0, 260, 512, 10);
-  // Subtle tire grooves
-  ctxR.fillStyle = "rgba(10,12,16,0.28)";
+  // Electric Cyan-Yellow Center Guide Strips
+  ctxR.fillStyle = "#22d3ee";
+  ctxR.fillRect(0, 244, 512, 8);
+  ctxR.fillRect(0, 260, 512, 8);
+  ctxR.fillStyle = "rgba(4,8,14,0.34)";
   ctxR.fillRect(0, 96, 512, 68);
   ctxR.fillRect(0, 348, 512, 68);
-  addNoise(ctxR, 512, 512, 0.03, 0.05);
+  addNoise(ctxR, 512, 512, 0.025, 0.04);
 
   // 3. 4-Way Hazard Intersection with Glowing Amber Roundabout Hub
   const [cInter, ctxI] = makeCanvas(512, 512);
@@ -187,34 +189,37 @@ export function createSyndicateTextures() {
   ctxI.lineWidth = 7;
   ctxI.beginPath(); ctxI.arc(256, 256, 44, 0, Math.PI * 2); ctxI.stroke();
 
-  // 4. Terracotta Sandstone Masonry (Color + Bump!)
+  // 4. Futuristic Brushed Titanium-Slate Composite Wall Cladding (Replaces brown brick!)
   const [cBrick, ctxB] = makeCanvas(512, 256);
   const [cBrickB, ctxBB] = makeCanvas(512, 256);
   const bg = ctxB.createLinearGradient(0, 0, 0, 256);
-  bg.addColorStop(0, "#c29272");
-  bg.addColorStop(0.65, "#a06f53");
-  bg.addColorStop(1, "#6b4532");
+  bg.addColorStop(0, "#46556e");
+  bg.addColorStop(0.55, "#303c50");
+  bg.addColorStop(1, "#1c2433");
   ctxB.fillStyle = bg;
   ctxB.fillRect(0, 0, 512, 256);
   ctxBB.fillStyle = "#d0d0d0";
   ctxBB.fillRect(0, 0, 512, 256);
 
-  // Real staggered ashlar stone/brick courses in diffuse & bump!
-  ctxB.strokeStyle = "rgba(42, 22, 14, 0.45)";
-  ctxB.lineWidth = 2;
+  // Clean futuristic interlocking architectural panels + subtle cyan tech-seam highlights
+  ctxB.strokeStyle = "rgba(12, 18, 28, 0.65)";
+  ctxB.lineWidth = 3;
   ctxBB.strokeStyle = "#222222";
-  ctxBB.lineWidth = 3;
-  for (let row = 0; row < 16; row++) {
-    const y = row * 16;
+  ctxBB.lineWidth = 4;
+  for (let row = 0; row < 8; row++) {
+    const y = row * 32;
     ctxB.beginPath(); ctxB.moveTo(0, y); ctxB.lineTo(512, y); ctxB.stroke();
     ctxBB.beginPath(); ctxBB.moveTo(0, y); ctxBB.lineTo(512, y); ctxBB.stroke();
-    const off = (row % 2) * 24;
-    for (let x = off; x < 512; x += 48) {
-      ctxB.beginPath(); ctxB.moveTo(x, y); ctxB.lineTo(x, y + 16); ctxB.stroke();
-      ctxBB.beginPath(); ctxBB.moveTo(x, y); ctxBB.lineTo(x, y + 16); ctxBB.stroke();
+    const off = (row % 2) * 32;
+    for (let x = off; x < 512; x += 64) {
+      ctxB.beginPath(); ctxB.moveTo(x, y); ctxB.lineTo(x, y + 32); ctxB.stroke();
+      ctxBB.beginPath(); ctxBB.moveTo(x, y); ctxBB.lineTo(x, y + 32); ctxBB.stroke();
     }
   }
-  addNoise(ctxB, 512, 256, 0.04, 0.06);
+  // Subtle recessed cyan micro-LED panel accent line
+  ctxB.fillStyle = "rgba(34, 211, 238, 0.35)";
+  ctxB.fillRect(0, 62, 512, 3);
+  addNoise(ctxB, 512, 256, 0.025, 0.04);
 
   // 5. Industrial Steel Roof Deck (Color + Bump!)
   const [cRoof, ctxRf] = makeCanvas(512, 512);
@@ -246,24 +251,24 @@ export function createSyndicateTextures() {
   }
   addNoise(ctxRf, 512, 512, 0.03, 0.05);
 
-  // 6. Rusty Maroon Corrugated Metal (Color + Bump!)
+  // 6. Anodized Gunmetal-Cobalt Ribbed Cyber-Armor Metal (Replaces muddy brown rust!)
   const [cRust, ctxRs] = makeCanvas(256, 256);
   const [cRustB, ctxRsB] = makeCanvas(256, 256);
-  ctxRs.fillStyle = "#593736";
+  ctxRs.fillStyle = "#243045";
   ctxRs.fillRect(0, 0, 256, 256);
   ctxRsB.fillStyle = "#808080";
   ctxRsB.fillRect(0, 0, 256, 256);
   for (let x = 0; x < 256; x += 14) {
-    ctxRs.fillStyle = "rgba(25, 12, 12, 0.48)";
+    ctxRs.fillStyle = "rgba(8, 14, 24, 0.56)";
     ctxRs.fillRect(x, 0, 5, 256);
-    ctxRs.fillStyle = "rgba(185, 125, 112, 0.22)";
+    ctxRs.fillStyle = "rgba(96, 165, 250, 0.22)";
     ctxRs.fillRect(x + 5, 0, 3, 256);
     ctxRsB.fillStyle = "#1c1c1c";
     ctxRsB.fillRect(x, 0, 5, 256);
     ctxRsB.fillStyle = "#efefef";
     ctxRsB.fillRect(x + 5, 0, 4, 256);
   }
-  addNoise(ctxRs, 256, 256, 0.04, 0.07);
+  addNoise(ctxRs, 256, 256, 0.03, 0.05);
 
   // 7. Hazard Stripes & Checkered Bay Shutter
   const [cHaz, ctxH] = makeCanvas(128, 64);
@@ -325,25 +330,25 @@ export function createSyndicateTextures() {
   ctxBl.fillText("SYNTH-X", -4, 4);
   ctxBl.restore();
 
-  // 9. Weathered Olive-Ochre Urban Park Grass Turf (Images 5, 11, 13!)
+  // 9. Cyberpunk Emerald-Teal Urban Park Turf
   const [cGrass, ctxG] = makeCanvas(256, 256);
-  ctxG.fillStyle = "#6e6b3a";
+  ctxG.fillStyle = "#1a3c36";
   ctxG.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 4200; i++) {
     const gx = Math.abs((Math.sin(i * 19.19) * 43758.5) % 1) * 256;
     const gy = Math.abs((Math.sin(i * 91.37) * 43758.5) % 1) * 256;
     const pick = i % 3;
-    ctxG.fillStyle = pick === 0 ? "rgba(148,142,68,0.55)" : pick === 1 ? "rgba(68,74,34,0.5)" : "rgba(182,158,76,0.35)";
+    ctxG.fillStyle = pick === 0 ? "rgba(52,211,153,0.32)" : pick === 1 ? "rgba(15,42,38,0.55)" : "rgba(34,211,238,0.20)";
     ctxG.fillRect(gx, gy, 3, 2);
   }
 
-  // 10. Brutalist Cast-Concrete Architectural Wall (Color + Bump) for High-Rises, Hab-Towers & Garages
+  // 10. Cool Brutalist Silver-Slate Cyber Concrete Wall (Color + Bump — zero brown!)
   const [cConcWall, ctxCW] = makeCanvas(512, 512);
   const [cConcWallB, ctxCWB] = makeCanvas(512, 512);
   const cwg = ctxCW.createLinearGradient(0, 0, 0, 512);
-  cwg.addColorStop(0, "#918c7d");
-  cwg.addColorStop(0.55, "#7d796c");
-  cwg.addColorStop(1, "#5c594f");
+  cwg.addColorStop(0, "#505d73");
+  cwg.addColorStop(0.55, "#3a4559");
+  cwg.addColorStop(1, "#232b3a");
   ctxCW.fillStyle = cwg;
   ctxCW.fillRect(0, 0, 512, 512);
   ctxCWB.fillStyle = "#c4c4c4";
@@ -447,63 +452,103 @@ export function createSyndicateTextures() {
   const clubSign = makeSignTex("#260c24", "#f43f5e", "NEON PULSE", "#f9a8d4", false);
   const policeSign = makeSignTex("#0e1c36", "#38bdf8", "NMPD HQ", "#bae6fd", false);
 
-  // 14. Clean Wet Urban Asphalt Road (Downtown / Midtown / Residential — breaks repetitive ribbed-steel grid!)
+  // 14. Sleek Rain-Slick Obsidian Cyberpunk 2077 Asphalt Road (Deep Charcoal-Blue + Cyan/White Lanes!)
   const [cAsph, ctxA] = makeCanvas(512, 512);
-  ctxA.fillStyle = "#262b35";
+  ctxA.fillStyle = "#0e131e";
   ctxA.fillRect(0, 0, 512, 512);
-  // Subtle concrete curbs (clean slate-grey, not red/white industrial!)
-  ctxA.fillStyle = "#6c727c";
-  ctxA.fillRect(0, 0, 512, 22);
-  ctxA.fillRect(0, 490, 512, 22);
-  ctxA.fillStyle = "#161a21";
-  ctxA.fillRect(0, 22, 512, 5);
-  ctxA.fillRect(0, 485, 512, 5);
-  // Subtle tire tracks & wet sheen
-  ctxA.fillStyle = "rgba(10,14,20,0.34)";
+  // Dark Titanium Curbs with subtle cyan edge-lit LED trim!
+  ctxA.fillStyle = "#334155";
+  ctxA.fillRect(0, 0, 512, 18);
+  ctxA.fillRect(0, 494, 512, 18);
+  ctxA.fillStyle = "rgba(34, 211, 238, 0.55)";
+  ctxA.fillRect(0, 18, 512, 4);
+  ctxA.fillRect(0, 490, 512, 4);
+  // Wet gloss tire channels
+  ctxA.fillStyle = "rgba(56,189,248,0.08)";
   ctxA.fillRect(0, 88, 512, 74);
   ctxA.fillRect(0, 350, 512, 74);
-  // Crisp dashed white center divider
-  ctxA.fillStyle = "#d8dee9";
+  // Crisp futuristic white-cyan dashed center divider
+  ctxA.fillStyle = "#bae6fd";
   for (let x = 24; x < 512; x += 96) {
-    ctxA.fillRect(x, 250, 52, 12);
+    ctxA.fillRect(x, 250, 52, 10);
   }
-  addNoise(ctxA, 512, 512, 0.04, 0.05);
+  addNoise(ctxA, 512, 512, 0.03, 0.04);
 
-  // 15. Clean Urban Zebra Crosswalk Intersection (Midtown / Downtown / Residential!)
+  // 15. Futuristic Neon-Accented Zebra Crosswalk Intersection
   const [cZebra, ctxZ] = makeCanvas(512, 512);
-  ctxZ.fillStyle = "#262b35";
+  ctxZ.fillStyle = "#0e131e";
   ctxZ.fillRect(0, 0, 512, 512);
-  // Crisp white zebra crosswalk stripes on all 4 edges
-  ctxZ.fillStyle = "#d8dee9";
+  ctxZ.fillStyle = "#e0f2fe";
   for (let i = 64; i <= 424; i += 44) {
-    ctxZ.fillRect(i, 18, 22, 56);
-    ctxZ.fillRect(i, 438, 22, 56);
-    ctxZ.fillRect(18, i, 56, 22);
-    ctxZ.fillRect(438, i, 56, 22);
+    ctxZ.fillRect(i, 18, 20, 54);
+    ctxZ.fillRect(i, 440, 20, 54);
+    ctxZ.fillRect(18, i, 54, 20);
+    ctxZ.fillRect(440, i, 54, 20);
   }
-  // Subtle intersection box markings
-  ctxZ.strokeStyle = "rgba(148, 163, 184, 0.30)";
+  ctxZ.strokeStyle = "rgba(34, 211, 238, 0.42)";
   ctxZ.lineWidth = 4;
   ctxZ.strokeRect(86, 86, 340, 340);
-  addNoise(ctxZ, 512, 512, 0.03, 0.05);
+  // Subtle futuristic intersection guidance diamond
+  ctxZ.strokeStyle = "rgba(250, 204, 21, 0.38)";
+  ctxZ.lineWidth = 3;
+  ctxZ.beginPath();
+  ctxZ.moveTo(256, 180); ctxZ.lineTo(332, 256); ctxZ.lineTo(256, 332); ctxZ.lineTo(180, 256);
+  ctxZ.closePath(); ctxZ.stroke();
+  addNoise(ctxZ, 512, 512, 0.025, 0.04);
 
-  // 16. Downtown Grand Boulevard (sleek dark wet asphalt with glowing cyan-amber center guide strip!)
+  // 16. Downtown Hyper-Boulevard (Jet-Black Wet Asphalt + Electric Cyan Smart Lanes + CP2077 Acid-Yellow Median!)
   const [cBlvd, ctxBv] = makeCanvas(512, 512);
-  ctxBv.fillStyle = "#1f2530";
+  ctxBv.fillStyle = "#090d16";
   ctxBv.fillRect(0, 0, 512, 512);
-  ctxBv.fillStyle = "#7c8594";
-  ctxBv.fillRect(0, 0, 512, 24);
-  ctxBv.fillRect(0, 488, 512, 24);
-  // Twin glowing cyan cyber-lane guide dots + amber median strip
-  ctxBv.fillStyle = "#38bdf8";
+  ctxBv.fillStyle = "#334155";
+  ctxBv.fillRect(0, 0, 512, 20);
+  ctxBv.fillRect(0, 492, 512, 20);
+  ctxBv.fillStyle = "#22d3ee";
   for (let x = 16; x < 512; x += 64) {
-    ctxBv.fillRect(x, 124, 28, 6);
-    ctxBv.fillRect(x, 382, 28, 6);
+    ctxBv.fillRect(x, 122, 34, 7);
+    ctxBv.fillRect(x, 383, 34, 7);
   }
-  ctxBv.fillStyle = "#f5b02e";
+  ctxBv.fillStyle = "#facc15";
   ctxBv.fillRect(0, 244, 512, 8);
   ctxBv.fillRect(0, 260, 512, 8);
-  addNoise(ctxBv, 512, 512, 0.03, 0.05);
+  addNoise(ctxBv, 512, 512, 0.025, 0.04);
+
+  // 16b. Towering Cyberpunk 2077 Vertical Holographic Building Wall Ads!
+  const makeVertHoloAd = (bg, accent1, accent2, topTxt, midTxt) => {
+    const [c, ctx] = makeCanvas(160, 384);
+    const g = ctx.createLinearGradient(0, 0, 160, 384);
+    g.addColorStop(0, bg);
+    g.addColorStop(1, "#070b14");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 160, 384);
+    ctx.strokeStyle = accent1;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(5, 5, 150, 374);
+    // Bold CP2077 geometric graphic emblem
+    ctx.fillStyle = accent2;
+    ctx.beginPath(); ctx.arc(80, 108, 42, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(30, 108); ctx.lineTo(130, 108); ctx.stroke();
+    ctx.fillStyle = accent1;
+    ctx.font = "bold 26px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(topTxt, 80, 210);
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 22px monospace";
+    ctx.fillText(midTxt, 80, 250);
+    // Futuristic scanlines & barcode
+    ctx.fillStyle = accent1;
+    for (let x = 24; x < 136; x += 10) {
+      ctx.fillRect(x, 300, (x % 20 === 0 ? 6 : 3), 46);
+    }
+    return toTex(c, true);
+  };
+  const holoWallAds = [
+    makeVertHoloAd("#260a1e", "#f43f5e", "#22d3ee", "CYBER", "2077"),
+    makeVertHoloAd("#091e2b", "#22d3ee", "#facc15", "KINETIX", "NEURAL"),
+    makeVertHoloAd("#262109", "#facc15", "#f43f5e", "SYNTH-X", "OVERDRIVE"),
+  ];
 
   // 17. Dark Rippled Cyberpunk Canal Water
   const [cWater, ctxW] = makeCanvas(256, 256);
@@ -603,6 +648,7 @@ export function createSyndicateTextures() {
     corpoSigns,
     shopSigns,
     megaBillboards,
+    holoWallAds,
     parkingSign,
     clinicSign,
     clubSign,
