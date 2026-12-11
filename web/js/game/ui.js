@@ -221,6 +221,7 @@ function renderTargetCard(snap) {
         showToast(res.msg, true);
         return;
       }
+      sfx.playUnitDispatch(res.unit);
       if (res.success) {
         if (op.fx === "blackout") sfx.blackout();
         else if (op.fx === "wiretap") sfx.wiretap();
@@ -292,6 +293,8 @@ function renderAll() {
   renderWire(snap);
   renderOutcome(snap);
   wb.syncGameState(snap);
+  const selBlock = game.getBlock(snap.selectedBlockId);
+  sfx.setMoodState({ heat: snap.heat, selectedType: selBlock?.type || null, outcome: snap.outcome });
 }
 
 // Wire top controls
@@ -307,6 +310,7 @@ document.querySelectorAll(".cam-btn").forEach((btn) => {
 document.getElementById("btn-rain").addEventListener("click", (e) => {
   sfx.click();
   const on = wb.toggleRain();
+  sfx.setRain(on);
   e.currentTarget.classList.toggle("is-active", on);
 });
 

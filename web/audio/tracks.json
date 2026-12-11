@@ -1,9 +1,65 @@
 {
-  "about": "Drop Suno-generated cyberpunk instrumental MP3s into web/audio/ using the filenames below (prompts in docs/SUNO_AUDIO_BRIEF.md). Until MP3s are added, BLACKWIRE plays its live Web Audio analog noir synth & rain engine automatically.",
-  "tracks": [
-    { "file": "audio/neon-rain.mp3", "title": "Neon Rain", "state": "calm" },
-    { "file": "audio/signal-wire.mp3", "title": "Signal & Wire", "state": "intrigue" },
-    { "file": "audio/hostile-takeover.mp3", "title": "Hostile Takeover", "state": "war" },
-    { "file": "audio/orbital-ascent.mp3", "title": "Orbital Ascent", "state": "orbital" }
-  ]
+  "version": 2,
+  "provider": "suno",
+  "mcp_endpoint": "https://api.suno.com/mcp",
+  "directory": "./audio/",
+  "installed": [],
+  "tracks": {
+    "briefing": {
+      "file": "neon_meridian_theme.mp3",
+      "title": "Neon Meridian (Blackwire Protocol)",
+      "has_vocals": true,
+      "bpm": 98,
+      "loop": true,
+      "volume": 0.42
+    },
+    "low_heat": {
+      "file": "midtown_rain_noir.mp3",
+      "title": "Rain Over Midtown",
+      "has_vocals": false,
+      "bpm": 92,
+      "loop": true,
+      "volume": 0.36
+    },
+    "club": {
+      "file": "static_in_the_pulse.mp3",
+      "title": "Static in the Pulse (NEON PULSE Club)",
+      "has_vocals": true,
+      "bpm": 124,
+      "loop": true,
+      "volume": 0.40
+    },
+    "elevated_heat": {
+      "file": "corpo_heist_pulse.mp3",
+      "title": "Firewall Breach",
+      "has_vocals": false,
+      "bpm": 112,
+      "loop": true,
+      "volume": 0.40
+    },
+    "crackdown": {
+      "file": "chrome_and_sirens.mp3",
+      "title": "Chrome & Sirens",
+      "has_vocals": true,
+      "bpm": 130,
+      "loop": true,
+      "volume": 0.46
+    },
+    "victory": {
+      "file": "crown_of_glass.mp3",
+      "title": "Crown of Glass",
+      "has_vocals": true,
+      "bpm": 108,
+      "loop": false,
+      "volume": 0.48
+    },
+    "defeat": {
+      "file": "flatline_dirge.mp3",
+      "title": "Flatline in the Rain",
+      "has_vocals": false,
+      "bpm": 72,
+      "loop": false,
+      "volume": 0.44
+    }
+  }
 }

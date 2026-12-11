@@ -49,8 +49,9 @@ blackwire/
 ├── Makefile                           # Serve, test-rules, test, sim, bundle targets
 ├── docs/
 │   ├── ARCHITECTURE_AND_GAMEPLAY.md   # Full v2 rules, unit dispatch map & 3D kit catalog
+│   ├── SOUND_DESIGN_AND_SUNO.md       # 4-layer sound design, Suno MCP setup & original song lyrics
 │   ├── SPEC.md                        # Original Tellurion-derived v1 engine spec
-│   └── SUNO_AUDIO_BRIEF.md            # Suno soundtrack & SFX prompt brief
+│   └── SUNO_AUDIO_BRIEF.md            # Early Suno brief (superseded by SOUND_DESIGN_AND_SUNO.md)
 ├── tools/
 │   ├── test_rules.mjs                 # Unit tests + 150-game automated balance verification
 │   ├── bundle_python.py               # Legacy Pyodide bundle builder
