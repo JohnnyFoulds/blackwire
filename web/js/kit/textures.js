@@ -551,6 +551,17 @@ export function createSyndicateTextures() {
     makeMegaAd("#0d1e2b", "#38bdf8", "#a855f7", "KINETIX", "CYBERWARE AUGMENTS"),
   ];
 
+  // 19b. Vertical Gradient Texture for Fading Tron Light-Cycle Ribbons (bright hot crest -> soft neon wall)
+  const [cTrail, ctxTr] = makeCanvas(64, 64);
+  const trg = ctxTr.createLinearGradient(0, 0, 0, 64);
+  trg.addColorStop(0.0, "rgba(255,255,255,0.98)");
+  trg.addColorStop(0.16, "rgba(255,255,255,0.82)");
+  trg.addColorStop(0.45, "rgba(220,245,255,0.52)");
+  trg.addColorStop(0.85, "rgba(180,235,255,0.22)");
+  trg.addColorStop(1.0, "rgba(150,220,255,0.02)");
+  ctxTr.fillStyle = trg;
+  ctxTr.fillRect(0, 0, 64, 64);
+
   // 19. Soft Light Pools (Warm Sodium, Industrial Green, Cyber Cyan, Neon Magenta!)
   const makePool = (r, g, b) => {
     const [c, ctx] = makeCanvas(128, 128);
@@ -600,5 +611,6 @@ export function createSyndicateTextures() {
     poolGreen: makePool(198, 245, 140),
     poolCyan: makePool(56, 189, 248),
     poolMagenta: makePool(244, 63, 94),
+    lightTrail: toTex(cTrail, true),
   };
 }

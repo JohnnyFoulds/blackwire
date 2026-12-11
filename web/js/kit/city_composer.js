@@ -171,6 +171,7 @@ export class SyndicateWorkbench {
     this.keys = new Set();
 
     this.vehicles = [];
+    this.cycleTrails = [];
     this.drones = [];
     this.flyingAVs = [];
     this.helicopters = [];
@@ -330,6 +331,7 @@ export class SyndicateWorkbench {
       });
     }
     this.vehicles = [];
+    this.cycleTrails = [];
     this.drones = [];
     this.flyingAVs = [];
     this.helicopters = [];
@@ -846,17 +848,20 @@ export class SyndicateWorkbench {
       { axis: "z", lane: 10 + 0.64, pos: 8, dir: -1, speed: 3.1, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x4b6b5c, 0xf43f5e) },
       { axis: "z", lane: 20 + 0.64, pos: -8, dir: -1, speed: 2.8, max: 39.0, min: -39, mesh: this.kit.buildSpinnerCar(0x708299, 0x22d3ee) },
       { axis: "z", lane: 30 - 0.64, pos: 14, dir: 1, speed: 2.3, max: 39.0, min: -39, mesh: this.kit.buildCargoHauler() },
-      // High-speed TRON LIGHT CYCLES streaking down the neon avenues & across the canal bridge!
-      { axis: "x", lane: -20 - 0.64, pos: -22, dir: -1, speed: 6.4, max: 19.5, min: -39, mesh: this.kit.buildLightCycle(0x22d3ee, false) },
-      { axis: "x", lane: 0 - 0.64, pos: 12, dir: -1, speed: 5.8, max: 19.5, min: -39, mesh: this.kit.buildLightCycle(0xf43f5e, false) },
-      { axis: "x", lane: -10 + 0.64, pos: 18, dir: 1, speed: 6.2, max: 39.0, min: -39, mesh: this.kit.buildLightCycle(0x22d3ee, false) },
-      { axis: "z", lane: -10 + 0.64, pos: 4, dir: -1, speed: 6.0, max: 39.0, min: -39, mesh: this.kit.buildLightCycle(0xf5b02e, false) },
-      { axis: "z", lane: 10 - 0.64, pos: 12, dir: 1, speed: 5.9, max: 39.0, min: -39, mesh: this.kit.buildLightCycle(0xc084fc, false) },
-      { axis: "x", lane: 10 + 0.64, pos: -6, dir: 1, speed: 5.6, max: 19.5, min: -39, mesh: this.kit.buildLightCycle(0x22d3ee, false) },
+      // High-speed TRON LIGHT CYCLES with dynamic world-space fading neon trails (independent fade rates!)
+      { axis: "x", lane: -20 - 0.64, pos: -22, dir: -1, speed: 6.4, max: 19.5, min: -39, isCycle: true, trailHex: 0x22d3ee, fadeRate: 0.62, mesh: this.kit.buildLightCycle(0x22d3ee, false) },
+      { axis: "x", lane: 0 - 0.64, pos: 12, dir: -1, speed: 5.8, max: 19.5, min: -39, isCycle: true, trailHex: 0xf43f5e, fadeRate: 0.56, mesh: this.kit.buildLightCycle(0xf43f5e, false) },
+      { axis: "x", lane: -10 + 0.64, pos: 18, dir: 1, speed: 6.2, max: 39.0, min: -39, isCycle: true, trailHex: 0x22d3ee, fadeRate: 0.52, mesh: this.kit.buildLightCycle(0x22d3ee, false) },
+      { axis: "z", lane: -10 + 0.64, pos: 4, dir: -1, speed: 6.0, max: 39.0, min: -39, isCycle: true, trailHex: 0xf5b02e, fadeRate: 0.66, mesh: this.kit.buildLightCycle(0xf5b02e, false) },
+      { axis: "z", lane: 10 - 0.64, pos: 12, dir: 1, speed: 5.9, max: 39.0, min: -39, isCycle: true, trailHex: 0xc084fc, fadeRate: 0.58, mesh: this.kit.buildLightCycle(0xc084fc, false) },
+      { axis: "x", lane: 10 + 0.64, pos: -6, dir: 1, speed: 5.6, max: 19.5, min: -39, isCycle: true, trailHex: 0x22d3ee, fadeRate: 0.60, mesh: this.kit.buildLightCycle(0x22d3ee, false) },
     ];
     for (const vc of vConfigs) {
       this.root.add(vc.mesh);
       this.vehicles.push(vc);
+      if (vc.isCycle) {
+        this._attachDynamicCycleTrail(vc);
+      }
     }
 
     // 11. 4-AGENT SYNDICATE SQUAD (Midtown corner beside the Night Market & Nightclub!)
@@ -971,6 +976,36 @@ export class SyndicateWorkbench {
     if (this.onHudUpdate) {
       this.onHudUpdate({ mode: "gallery", preset: "gallery", label: "36-PIECE CITY KIT GALLERY", seed: this.seed, mood: this.mood });
     }
+  }
+
+  /** Pre-allocate a smooth world-space ring buffer of fading light-ribbon segments behind each Light Cycle */
+  _attachDynamicCycleTrail(vc) {
+    const segCount = 26;
+    const segLen = 0.42;
+    const segGeo = new THREE.PlaneGeometry(segLen, 0.46);
+    const segments = [];
+    for (let i = 0; i < segCount; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: vc.trailHex,
+        map: this.tex.lightTrail,
+        transparent: true,
+        opacity: 0.0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const mesh = new THREE.Mesh(segGeo, mat);
+      mesh.visible = false;
+      this.root.add(mesh);
+      segments.push({ mesh, age: 1.0 });
+    }
+    this.cycleTrails.push({
+      vc,
+      segments,
+      cursor: 0,
+      lastStampPos: vc.pos,
+      fadeRate: vc.fadeRate || 0.6,
+    });
   }
 
   _commandSquadAt(clientX, clientY) {
@@ -1092,9 +1127,13 @@ export class SyndicateWorkbench {
     }
 
     for (const v of this.vehicles) {
+      const prevPos = v.pos;
       v.pos += v.speed * v.dir * dt;
-      if (v.pos > v.max) v.pos = v.min;
-      if (v.pos < v.min) v.pos = v.max;
+      let wrapped = false;
+      if (v.pos > v.max) { v.pos = v.min; wrapped = true; }
+      if (v.pos < v.min) { v.pos = v.max; wrapped = true; }
+      v._wrapped = wrapped;
+      v._prevPos = prevPos;
       if (v.axis === "x") {
         v.mesh.position.set(v.pos, 0.025, v.lane);
         v.mesh.rotation.y = v.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -1106,6 +1145,49 @@ export class SyndicateWorkbench {
         const flash = Math.floor(t * 7) % 2 === 0;
         v.mesh.userData.sirenRed.visible = flash;
         v.mesh.userData.sirenBlue.visible = !flash;
+      }
+    }
+
+    // Update dynamic world-space fading Light-Cycle ribbons (independent decay rate per bike!)
+    for (const tr of this.cycleTrails) {
+      const vc = tr.vc;
+      if (vc._wrapped) {
+        tr.lastStampPos = vc.pos;
+        for (const s of tr.segments) {
+          s.age = 1.0;
+          s.mesh.visible = false;
+        }
+        continue;
+      }
+      const distMoved = Math.abs(vc.pos - tr.lastStampPos);
+      if (distMoved >= 0.34) {
+        const rearOffset = 0.72 * vc.dir;
+        const stampPos = vc.pos - rearOffset;
+        const seg = tr.segments[tr.cursor];
+        tr.cursor = (tr.cursor + 1) % tr.segments.length;
+        seg.age = 0.0;
+        seg.mesh.visible = true;
+        if (vc.axis === "x") {
+          seg.mesh.position.set(stampPos, 0.25, vc.lane);
+          seg.mesh.rotation.y = 0;
+        } else {
+          seg.mesh.position.set(vc.lane, 0.25, stampPos);
+          seg.mesh.rotation.y = Math.PI / 2;
+        }
+        tr.lastStampPos = vc.pos;
+      }
+      for (const s of tr.segments) {
+        if (!s.mesh.visible) continue;
+        s.age += dt * tr.fadeRate;
+        if (s.age >= 1.0) {
+          s.mesh.visible = false;
+        } else {
+          const life = 1.0 - s.age;
+          // Smooth quadratic fade + gentle vertical taper as the trail dissolves in the rain!
+          s.mesh.material.opacity = life * life * 0.88;
+          s.mesh.scale.y = 0.25 + life * 0.75;
+          s.mesh.position.y = 0.05 + (0.20 * (0.25 + life * 0.75));
+        }
       }
     }
 
