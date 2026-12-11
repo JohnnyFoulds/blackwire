@@ -4,9 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BLACKWIRE — New Meridian 3D Syndicate Strategy</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=22">
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png?v=22">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=22">
+  <meta name="theme-color" content="#070c18">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@600;700&display=swap">
-  <link rel="stylesheet" href="./css/blackwire_v2.css?v=21">
+  <link rel="stylesheet" href="./css/blackwire_v2.css?v=22">
   <script type="importmap">
     {
       "imports": {
@@ -171,6 +175,15 @@
   <!-- FLOATING 3D LANDMARK HOVER TOOLTIP -->
   <div class="hover-tip" id="hover-tip"></div>
 
+  <!-- ENEMY & CITY TURN ACTIVITY REPORT BANNER (Shows every Rival/NMPD move with 1-click LOCATE!) -->
+  <div class="enemy-report" id="enemy-report" hidden>
+    <div class="er-head">
+      <span class="er-title" id="er-title">⚡ ENEMY TURN REPORT</span>
+      <button id="btn-er-close" title="Dismiss report">✕</button>
+    </div>
+    <div class="er-list" id="er-list"></div>
+  </div>
+
   <!-- FLOATING ACTION FEEDBACK TOAST -->
   <div class="toast" id="toast"></div>
 
@@ -283,6 +296,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/game/ui.js?v=21"></script>
+  <script type="module" src="./js/game/ui.js?v=22"></script>
 </body>
 </html>

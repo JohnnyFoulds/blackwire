@@ -1322,3 +1322,96 @@ button.is-active {
   border-left: 2px solid #22d3ee;
   color: #bae6fd;
 }
+
+/* === V22 ENEMY TURN ACTIVITY REPORT BANNER === */
+.enemy-report {
+  position: fixed;
+  bottom: 54px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 448px;
+  max-width: calc(100vw - 590px);
+  min-width: 320px;
+  background: rgba(11, 13, 26, 0.95);
+  border: 1px solid rgba(245, 176, 46, 0.72);
+  border-radius: 7px;
+  padding: 8px 10px;
+  z-index: 28;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.62), 0 0 24px rgba(245, 176, 46, 0.22);
+}
+.enemy-report[hidden] { display: none !important; }
+.enemy-report.is-alert {
+  border-color: rgba(244, 63, 94, 0.88);
+  box-shadow: 0 8px 34px rgba(0, 0, 0, 0.68), 0 0 28px rgba(244, 63, 94, 0.34);
+}
+.er-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+}
+.er-title {
+  font-family: "Rajdhani", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #fde047;
+}
+.enemy-report.is-alert .er-title { color: #fb7185; }
+.er-head button {
+  padding: 1px 6px;
+  font-size: 9px;
+}
+.er-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.er-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.88);
+  border-left: 2px solid #f5b02e;
+  font-size: 10px;
+  line-height: 1.3;
+  color: #e2e8f0;
+}
+.er-row.is-alert { border-left-color: #f43f5e; background: rgba(76, 5, 25, 0.42); }
+.er-row.is-nmpd { border-left-color: #38bdf8; background: rgba(12, 74, 110, 0.36); }
+.er-row.is-def { border-left-color: #34d399; }
+.er-row.is-wire { border-left-color: #c084fc; }
+.er-row-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.er-tag {
+  font-size: 8px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  background: rgba(245, 176, 46, 0.22);
+  color: #fde68a;
+}
+.er-row.is-alert .er-tag { background: rgba(244, 63, 94, 0.28); color: #fda4af; }
+.er-row.is-nmpd .er-tag { background: rgba(56, 189, 248, 0.24); color: #bae6fd; }
+.er-row.is-def .er-tag { background: rgba(52, 211, 153, 0.22); color: #6ee7b7; }
+.er-row.is-wire .er-tag { background: rgba(192, 132, 252, 0.24); color: #e9d5ff; }
+.er-loc-btn {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  font-size: 8.5px;
+  border-color: rgba(34, 211, 238, 0.55);
+  color: #67e8f9;
+}
+.er-loc-btn:hover { background: rgba(34, 211, 238, 0.22); color: #fff; }

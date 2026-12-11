@@ -1,6 +1,6 @@
-import { SyndicateWorkbench } from "../kit/city_composer.js?v=20";
-import { BlackwireGame, AUGMENTS, FACTIONS, SCENARIOS } from "./rules.js?v=20";
-import { sfx } from "./sfx_v2.js?v=20";
+import { SyndicateWorkbench } from "../kit/city_composer.js?v=22";
+import { BlackwireGame, AUGMENTS, FACTIONS, SCENARIOS } from "./rules.js?v=22";
+import { sfx } from "./sfx_v2.js?v=22";
 
 const SAVE_KEY = "blackwire_v2_save";
 const RECORDS_KEY = "blackwire_records_v1";
@@ -55,6 +55,8 @@ let game = savedGame || new BlackwireGame(2077, "freeplay");
 let seed = game.seed;
 let openAugAgentId = null;
 let toastTimer = null;
+let enemyReportTimer = null;
+let enemyReportHover = false;
 let inTitleMenu = true;
 let outcomeRecorded = false;
 let tutorialStep = 0;
@@ -483,6 +485,11 @@ function renderTargetCard(snap) {
         showToast(res.summary, true);
       }
       renderAll();
+      if (game.opsLeft === 0 && !game.outcome && game.turn <= 3) {
+        setTimeout(() => {
+          if (game.opsLeft === 0 && !game.outcome && !inTitleMenu) sfx.playDispatchVO("vo_turn_ready");
+        }, 1150);
+      }
     });
     opHost.appendChild(btn);
   }
@@ -833,6 +840,7 @@ function launchScenario(scenarioId) {
   outcomeRecorded = false;
   tutorialStep = 0;
   advisorCollapsed = false;
+  hideEnemyReport();
   inTitleMenu = false;
 
   wb.setTitleOrbit(false);
@@ -1333,13 +1341,110 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
+function hideEnemyReport() {
+  const el = document.getElementById("enemy-report");
+  if (el) el.hidden = true;
+  clearTimeout(enemyReportTimer);
+}
+
+function showEnemyReport(turn, events, isAlert) {
+  const host = document.getElementById("enemy-report");
+  const titleEl = document.getElementById("er-title");
+  const listEl = document.getElementById("er-list");
+  if (!host || !listEl || !events || events.length === 0) {
+    hideEnemyReport();
+    return;
+  }
+  host.classList.toggle("is-alert", Boolean(isAlert));
+  if (titleEl) {
+    titleEl.textContent = isAlert
+      ? `⚠ TURN ${turn} HOSTILE ALERT — ENEMY ACTION`
+      : `⚡ TURN ${turn} ENEMY & CITY ACTIVITY`;
+  }
+  listEl.innerHTML = "";
+  for (const ev of events) {
+    const isPlayerHit = ev.type === "rival_capture" && ev.msg.includes("your syndicate");
+    const cls = isPlayerHit
+      ? "is-alert"
+      : ev.type === "lockdown"
+      ? "is-nmpd"
+      : ev.type === "rival_repelled"
+      ? "is-def"
+      : ev.type === "city_event"
+      ? "is-wire"
+      : "";
+    const tag = isPlayerHit
+      ? "TURF LOST"
+      : ev.type === "lockdown"
+      ? "NMPD"
+      : ev.type === "rival_repelled"
+      ? "DEFENDED"
+      : ev.type === "city_event"
+      ? "CITY WIRE"
+      : ev.faction === "rival_b"
+      ? "IRON VEIL"
+      : "KINETIX";
+
+    const row = document.createElement("div");
+    row.className = `er-row ${cls}`;
+    row.innerHTML = `
+      <div class="er-row-left">
+        <span class="er-tag">${tag}</span>
+        <span>${ev.msg}</span>
+      </div>
+      ${ev.blockId ? `<button class="er-loc-btn" data-block="${ev.blockId}" title="Jump camera straight to this building">⌖ LOCATE</button>` : ""}
+    `;
+    listEl.appendChild(row);
+  }
+  listEl.querySelectorAll(".er-loc-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const bid = btn.dataset.block;
+      if (bid) selectBlock(bid, true);
+    });
+  });
+
+  host.hidden = false;
+  clearTimeout(enemyReportTimer);
+  enemyReportTimer = setTimeout(() => {
+    if (!enemyReportHover) hideEnemyReport();
+  }, 9500);
+}
+
+const enemyReportEl = document.getElementById("enemy-report");
+document.getElementById("btn-er-close")?.addEventListener("click", () => {
+  sfx.click();
+  hideEnemyReport();
+});
+enemyReportEl?.addEventListener("mouseenter", () => { enemyReportHover = true; });
+enemyReportEl?.addEventListener("mouseleave", () => {
+  enemyReportHover = false;
+  clearTimeout(enemyReportTimer);
+  enemyReportTimer = setTimeout(() => { if (!enemyReportHover) hideEnemyReport(); }, 3500);
+});
+
 document.getElementById("btn-endturn").addEventListener("click", () => {
   if (game.outcome || inTitleMenu) return;
+  const prevHeat = game.heat;
   const res = game.endTurn();
   if (!res.ok) return;
-  const hadAlert = res.events.some((ev) => ev.type === "lockdown" || (ev.type === "rival_capture" && ev.msg.includes("your syndicate")));
+
+  const hitCrackdown = game.heat >= 70 && prevHeat < 70;
+  const turfLost = res.events.some((ev) => ev.type === "rival_capture" && ev.msg.includes("your syndicate"));
+  const hadLockdown = res.events.some((ev) => ev.type === "lockdown");
+  const hadDefend = res.events.some((ev) => ev.type === "rival_repelled");
+  const hadExpand = res.events.some((ev) => ev.type === "rival_capture" && !ev.msg.includes("your syndicate"));
+  const hadAlert = hitCrackdown || turfLost || hadLockdown;
+
+  // Trigger crisp tactical SFX + highest-priority Suno Dispatcher voice announcement!
   if (hadAlert) sfx.alert();
   else sfx.endTurn();
+
+  if (hitCrackdown) sfx.playDispatchVO("vo_crackdown");
+  else if (turfLost) sfx.playDispatchVO("vo_turf_lost");
+  else if (hadLockdown) sfx.playDispatchVO("vo_lockdown");
+  else if (hadDefend) sfx.playDispatchVO("vo_defense_held");
+  else if (hadExpand) sfx.playDispatchVO("vo_rival_expand");
+
   for (const ev of res.events) {
     if (ev.blockId) {
       wb.dispatchActionUnit({
@@ -1352,6 +1457,7 @@ document.getElementById("btn-endturn").addEventListener("click", () => {
       });
     }
   }
+  showEnemyReport(res.turn, res.events, hadAlert);
   showToast(`Turn ${res.turn} — Collected +₵${res.income.cr} & +◈${res.income.intel}`, hadAlert);
   renderAll();
 });

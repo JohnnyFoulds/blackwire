@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#10253f"/>
+      <stop offset="65%" stop-color="#081020"/>
+      <stop offset="100%" stop-color="#050812"/>
+    </radialGradient>
+    <linearGradient id="cyanGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a5f3fc"/>
+      <stop offset="48%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <linearGradient id="magSlash" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#fb7185"/>
+      <stop offset="100%" stop-color="#e11d48"/>
+    </linearGradient>
+    <filter id="glow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="1.8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Obsidian rounded tech badge -->
+  <rect x="2" y="2" width="60" height="60" rx="13" fill="url(#bg)" stroke="#22d3ee" stroke-width="2.6"/>
+  <!-- Inner circuit corner accents -->
+  <path d="M12 18 V12 H18 M46 12 H52 V18 M52 46 V52 H46 M18 52 H12 V46" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
+
+  <!-- Glowing Isometric BLACKWIRE Neural Diamond Frame -->
+  <polygon points="32,9 53,32 32,55 11,32" fill="rgba(34,211,238,0.12)" stroke="url(#cyanGlow)" stroke-width="3.4" stroke-linejoin="round" filter="url(#glow)"/>
+
+  <!-- Neon Magenta Power-Grid Cross Conduit -->
+  <line x1="15" y1="32" x2="49" y2="32" stroke="url(#magSlash)" stroke-width="3.2" stroke-linecap="round" filter="url(#glow)"/>
+
+  <!-- Hot-White Central Neural Core Diamond -->
+  <polygon points="32,20 42,32 32,44 22,32" fill="#071122" stroke="#67e8f9" stroke-width="2.4" stroke-linejoin="round"/>
+  <polygon points="32,25 37,32 32,39 27,32" fill="#e0f2fe" filter="url(#glow)"/>
+</svg>

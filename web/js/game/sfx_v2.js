@@ -590,7 +590,22 @@ class BlackwireAudioEngine {
     const meta = this.availableSfx.get(sfxKey);
     if (!meta) return false;
     this._ensureContext();
+    if (isVoice && this.activeVoEl) {
+      try {
+        this.activeVoEl.pause();
+        this.activeVoEl.currentTime = 0;
+      } catch {
+        // Ignore
+      }
+      this.activeVoEl = null;
+    }
     const el = new Audio(meta.url);
+    if (isVoice) {
+      this.activeVoEl = el;
+      el.addEventListener("ended", () => {
+        if (this.activeVoEl === el) this.activeVoEl = null;
+      });
+    }
     const targetBus = isVoice ? this.voBus : this.sfxBus;
     const routed = this._routeElementToBus(el, targetBus);
     const busFallback = isVoice ? this.mix.vo : this.mix.sfx;
@@ -621,6 +636,13 @@ class BlackwireAudioEngine {
     this.unlock();
     if (!this.sfxEnabled) return;
     this._playClipOneShot("vo_deploy", true, 0.36, 5200);
+  }
+
+  /** Play a crisp Cyberpunk Dispatcher voice announcement cleanly (single voice at a time, auto-ducks music!) */
+  playDispatchVO(voKey) {
+    this.unlock();
+    if (!this.sfxEnabled) return false;
+    return this._playClipOneShot(voKey, true, 0.34, 4600);
   }
 
   toggleSfx() {
