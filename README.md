@@ -1,0 +1,79 @@
+# BLACKWIRE — New Meridian 3D Syndicate Strategy
+
+An isometric 3D cyberpunk covert-syndicate strategy game inspired by **1993 Bullfrog *Syndicate*** and **Night City**, built with **Three.js** procedural PBR assets, a deterministic turn-based strategy engine, and gameplay-driven 3D tactical unit dispatches.
+
+---
+
+## Quick Start
+
+```bash
+# Serve the web app (defaults to http://127.0.0.1:8080)
+make serve-web
+```
+
+Then open:
+- **Playable 3D Game:** `http://127.0.0.1:8080/index.html`
+- **3D Metropolis & 40-Piece Asset Kit Workbench:** `http://127.0.0.1:8080/kit.html`
+
+### Run Automated Tests
+
+```bash
+# Run JS game rules unit tests + 150-game Monte-Carlo balance soak
+make test-rules
+
+# Run Python deterministic simulation engine tests (legacy core)
+make test
+```
+
+---
+
+## How to Play (`index.html`)
+
+- **Goal:** Start from 1 Midtown safehouse with your **4-Agent Squad** (`VEX`, `KIRA`, `ROOK`, `NYX`).
+  - **Win:** Control **60% of New Meridian** (15/24 landmarks) **OR** seize all **3 Gold-Crowned Megacorp HQ Towers** in Corpo Downtown.
+  - **Lose:** Rival syndicates (**Kinetix Corp** or **Iron Veil**) reach city hegemony (11+ blocks), you lose your last controlled block, or your entire squad flatlines without funds to revive.
+- **Turn Loop:**
+  1. Click any glowing 3D landmark on the map (or press `NEXT ▸` in the Target Card).
+  2. Run **2 Operations per Turn** — each op displays exact Credits/Intel cost, honest Success %, Heat impact, and the **3D Tactical Unit** it will dispatch across the city.
+  3. Click **`+AUG`** on any agent in the left Bullfrog squad panel to install cyberware (`Optics Mk.II`, `Subdermal Armor`, `Persuadertron`, `Gauss Carbine`).
+  4. Hit **`END TURN ▸`** to collect Credits & Intel, resolve Rival Syndicate counter-strikes, and watch NMPD Police Heat react in 3D.
+- **Camera Controls:** Drag or `WASD` / Arrow keys to pan across the 8×8 metropolis, scroll wheel (`+`/`-`) to zoom from full skyline to street level, or use top district jump presets (`SKY`, `CORPO`, `MID`, `HAB`, `DOCKS`).
+
+---
+
+## Project Layout
+
+```text
+blackwire/
+├── README.md                          # Project overview & quickstart
+├── Makefile                           # Serve, test-rules, test, sim, bundle targets
+├── docs/
+│   ├── ARCHITECTURE_AND_GAMEPLAY.md   # Full v2 rules, unit dispatch map & 3D kit catalog
+│   ├── SPEC.md                        # Original Tellurion-derived v1 engine spec
+│   └── SUNO_AUDIO_BRIEF.md            # Suno soundtrack & SFX prompt brief
+├── tools/
+│   ├── test_rules.mjs                 # Unit tests + 150-game automated balance verification
+│   ├── bundle_python.py               # Legacy Pyodide bundle builder
+│   └── simulate.py                    # Legacy Python simulation soak harness
+├── web/
+│   ├── index.html                     # Playable BLACKWIRE 3D game
+│   ├── kit.html                       # Standalone 3D Metropolis & Asset Kit Workbench
+│   ├── css/
+│   │   └── blackwire_v2.css           # Bullfrog-meets-Night-City HUD styles
+│   └── js/
+│       ├── game/
+│       │   ├── rules.js               # Pure deterministic game mechanics engine (ESM)
+│       │   ├── ui.js                  # Game HUD controller, 3D binding & dispatch orchestration
+│       │   └── sfx_v2.js              # Procedural WebAudio cyberpunk synth SFX
+│       └── kit/
+│           ├── textures.js            # Procedural 512px PBR diffuse/bump/roughness & neon signage
+│           ├── assets.js              # 40+ modular 3D buildings, vehicles, aircraft & street props
+│           └── city_composer.js       # 8x8 Non-Grid Metropolis composer, VFX & mission dispatcher
+└── python/                            # Original Python deterministic simulation core & pytest suite
+```
+
+---
+
+## Documentation
+
+See [`docs/ARCHITECTURE_AND_GAMEPLAY.md`](docs/ARCHITECTURE_AND_GAMEPLAY.md) for the complete game mechanics specification, balance verification results, tactical unit dispatch table, and full 3D asset catalog.
