@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { createSyndicateTextures } from "./textures.js?v=18";
-import { createAssetKit } from "./assets.js?v=18";
+import { createSyndicateTextures } from "./textures.js?v=19";
+import { createAssetKit } from "./assets.js?v=19";
 
 /**
  * Large 8x8 Non-Grid Cyberpunk Metropolis Composer & 36-Piece Asset Kit Gallery (v5).
@@ -171,6 +171,7 @@ export class SyndicateWorkbench {
     this.keys = new Set();
 
     this.vehicles = [];
+    this.patrolCycles = [];
     this.cycleTrails = [];
     this.drones = [];
     this.blockDrones = new Map();
@@ -371,6 +372,7 @@ export class SyndicateWorkbench {
       });
     }
     this.vehicles = [];
+    this.patrolCycles = [];
     this.cycleTrails = [];
     this.drones = [];
     this.blockDrones.clear();
@@ -969,9 +971,6 @@ export class SyndicateWorkbench {
       { role: "police", minHeat: 40, axis: "x", lane: -20 - 0.64, pos: 10, dir: -1, speed: 3.3, max: 19.5, min: -39, mesh: this.kit.buildArmoredAPC(true) },
       { role: "police", minHeat: 70, axis: "x", lane: 10 - 0.64, pos: 8, dir: -1, speed: 3.1, max: 19.5, min: -39, mesh: this.kit.buildArmoredAPC(true) },
       { role: "police", minHeat: 70, axis: "z", lane: -10 + 0.64, pos: 16, dir: -1, speed: 3.2, max: 39.0, min: -39, mesh: this.kit.buildArmoredAPC(true) },
-
-      // Earned BLACKWIRE Syndicate Light-Cycle Courier — ONLY unlocks once your Syndicate controls 6+ blocks!
-      { role: "syndicate_cycle", minBlocks: 6, axis: "x", lane: -10 + 0.64, pos: -12, dir: 1, speed: 6.2, max: 39.0, min: -39, isCycle: true, trailHex: 0x22d3ee, fadeRate: 0.56, mesh: this.kit.buildLightCycle(0x22d3ee, false) },
     ];
     for (const vc of vConfigs) {
       const startVis = vc.role === "civilian" && vc.tier === 1;
@@ -983,9 +982,53 @@ export class SyndicateWorkbench {
       else vc.mesh.position.set(vc.lane, 0.025, vc.pos);
       this.root.add(vc.mesh);
       this.vehicles.push(vc);
-      if (vc.isCycle) {
-        this._attachDynamicCycleTrail(vc);
-      }
+    }
+
+    // 10b. EARNED MULTI-TURN SYNDICATE LIGHT-CYCLE COURIERS (Unlock as your Syndicate expands — 0 on Turn 1!)
+    // Follow exact open right-hand avenue loops with continuous long-fading glowing neon light-ribbons!
+    const patrolCycleSpecs = [
+      {
+        minBlocks: 3, // Unlocks right after your first captured block!
+        colorHex: 0x22d3ee,
+        speed: 8.8,
+        trailLifetime: 3.4,
+        loop: [
+          new THREE.Vector3(-9.44, 0.03, 9.44),
+          new THREE.Vector3(-9.44, 0.03, -19.44),
+          new THREE.Vector3(9.44, 0.03, -19.44),
+          new THREE.Vector3(9.44, 0.03, 9.44),
+        ],
+      },
+      {
+        minBlocks: 7, // Second electric magenta Recon Cycle joins once you hold 7+ blocks!
+        colorHex: 0xf43f5e,
+        speed: 9.2,
+        trailLifetime: 3.4,
+        loop: [
+          new THREE.Vector3(-29.44, 0.03, 19.44),
+          new THREE.Vector3(-29.44, 0.03, -9.44),
+          new THREE.Vector3(-10.56, 0.03, -9.44),
+          new THREE.Vector3(-10.56, 0.03, 19.44),
+        ],
+      },
+    ];
+    for (const spec of patrolCycleSpecs) {
+      const mesh = this.kit.buildLightCycle(spec.colorHex, false);
+      mesh.visible = false;
+      mesh.position.copy(spec.loop[0]);
+      this.root.add(mesh);
+      const ribbon = this._createRibbonTrail(spec.colorHex, spec.trailLifetime, 180);
+      this.patrolCycles.push({
+        mesh,
+        ribbon,
+        minBlocks: spec.minBlocks,
+        loop: spec.loop,
+        segIdx: 0,
+        segT: 0,
+        speed: spec.speed,
+        curSpeed: spec.speed,
+        waitTime: 0,
+      });
     }
 
     // 11. 4-AGENT SYNDICATE SQUAD (Midtown corner beside the Night Market & Nightclub!)
@@ -1491,15 +1534,21 @@ export class SyndicateWorkbench {
       }
     }
 
-    // 4. Meaningful Street Traffic, Police APCs, Earned Syndicate Light Cycle & Citizens!
+    // 4. Meaningful Street Traffic, Police APCs, Earned Syndicate Light Cycles & Citizens!
     for (const vc of this.vehicles) {
       if (vc.role === "civilian") {
         vc.mesh.visible = vc.tier === 1 ? true : !isCrackdown && (turn >= 4 || controlPct >= 25);
       } else if (vc.role === "police") {
         vc.mesh.visible = heat >= (vc.minHeat || 40);
-      } else if (vc.role === "syndicate_cycle") {
-        vc.mesh.visible = playerCount >= (vc.minBlocks || 6);
       }
+    }
+    for (const pc of this.patrolCycles) {
+      const shouldShow = playerCount >= pc.minBlocks;
+      if (!shouldShow && pc.mesh.visible) {
+        pc.ribbon.pts.length = 0;
+        this._syncRibbonBuffers(pc.ribbon);
+      }
+      pc.mesh.visible = shouldShow;
     }
     for (const av of this.flyingAVs) {
       av.mesh.visible = av.tier === 1 || turn >= 4 || heat >= 40;
@@ -1624,10 +1673,397 @@ export class SyndicateWorkbench {
     this.titleOrbit = Boolean(enabled);
   }
 
+  /** Exact open-street edge check on New Meridian's 7x7 intersection graph (coords = [-30..+30] step 10). */
+  _isOpenRoadEdge(ix1, iz1, ix2, iz2) {
+    if (ix1 < -3 || ix1 > 3 || iz1 < -3 || iz1 > 3) return false;
+    if (ix2 < -3 || ix2 > 3 || iz2 < -3 || iz2 > 3) return false;
+    if (Math.abs(ix1 - ix2) + Math.abs(iz1 - iz2) !== 1) return false;
+    if (iz1 === iz2) {
+      // Horizontal road: East Canal sits between ix=2 (x=20) and ix=3 (x=30); bridges ONLY at z=-10 & z=+20!
+      const minX = Math.min(ix1, ix2);
+      if (minX === 2 && iz1 !== -1 && iz1 !== 2) return false;
+      return true;
+    }
+    // Vertical road: respect Twin-Tower Campus, Central Park & Car-Free Midtown Noodle Market Alley!
+    const minZ = Math.min(iz1, iz2);
+    if (ix1 === -2 && (minZ === -3 || minZ === 0)) return false;
+    if (ix1 === 0 && minZ === 0) return false;
+    return true;
+  }
+
+  /** BFS shortest open-street path between two grid intersections (ix, iz in -3..+3). */
+  _findGridPath(start, goal) {
+    const key = (n) => `${n.ix},${n.iz}`;
+    const q = [start];
+    const prev = new Map([[key(start), null]]);
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    while (q.length) {
+      const cur = q.shift();
+      if (cur.ix === goal.ix && cur.iz === goal.iz) {
+        const out = [];
+        let p = cur;
+        while (p) {
+          out.push(p);
+          p = prev.get(key(p));
+        }
+        return out.reverse();
+      }
+      for (const [dx, dz] of dirs) {
+        const nx = cur.ix + dx;
+        const nz = cur.iz + dz;
+        const nk = `${nx},${nz}`;
+        if (!prev.has(nk) && this._isOpenRoadEdge(cur.ix, cur.iz, nx, nz)) {
+          prev.set(nk, cur);
+          q.push({ ix: nx, iz: nz });
+        }
+      }
+    }
+    return [start, goal];
+  }
+
+  /**
+   * Build a guaranteed 100% paved-road multi-block street route for ground mission units.
+   * For Light Cycles, guarantees a scenic multi-block approach (3–5 blocks with crisp 90° turns)
+   * PLUS a 2-block getaway streak past the target so players can savor the glowing ribbon!
+   */
+  _buildRoadRoute(srcX, srcZ, dstX, dstZ, { isCycle = false, cruiseY = 0.03 } = {}) {
+    const clampG = (v) => Math.max(-3, Math.min(3, Math.round(v / 10)));
+    // Snap destination to the front-facing street corner beside the target block
+    const dstNode = { ix: clampG(dstX - 2), iz: clampG(dstZ + 2) };
+    let srcNode = { ix: clampG(srcX), iz: clampG(srcZ) };
+
+    let approach = this._findGridPath(srcNode, dstNode);
+
+    if (isCycle) {
+      // Ensure a dramatic scenic run (3–5 open blocks with >= 2 turns!) if origin is too close or straight-line
+      const countTurns = (pts) => {
+        let turns = 0;
+        for (let i = 1; i < pts.length - 1; i++) {
+          const dx1 = pts[i].ix - pts[i - 1].ix;
+          const dz1 = pts[i].iz - pts[i - 1].iz;
+          const dx2 = pts[i + 1].ix - pts[i].ix;
+          const dz2 = pts[i + 1].iz - pts[i].iz;
+          if (dx1 !== dx2 || dz1 !== dz2) turns++;
+        }
+        return turns;
+      };
+
+      if (approach.length < 4 || countTurns(approach) < 1) {
+        let bestPath = approach;
+        let bestScore = -1e9;
+        for (let ix = -2; ix <= 2; ix++) {
+          for (let iz = -2; iz <= 2; iz++) {
+            const p = this._findGridPath({ ix, iz }, dstNode);
+            const hops = p.length - 1;
+            if (hops < 3 || hops > 5) continue;
+            const turns = countTurns(p);
+            // Prefer central visible Midtown/Downtown avenues with 2+ crisp 90° corners!
+            const centerBonus = -(Math.abs(ix) + Math.abs(iz)) * 0.6;
+            const nearSrc = -Math.hypot(ix - srcNode.ix, iz - srcNode.iz) * 0.25;
+            const score = turns * 4.5 + (hops === 4 ? 3.0 : 1.5) + centerBonus + nearSrc;
+            if (score > bestScore) {
+              bestScore = score;
+              bestPath = p;
+            }
+          }
+        }
+        approach = bestPath;
+      }
+
+      // Append a dramatic 2-block getaway streak turning cleanly around a corner past the target!
+      const getaway = [];
+      let cur = dstNode;
+      let prevNode = approach.length >= 2 ? approach[approach.length - 2] : null;
+      const visited = new Set(approach.map((n) => `${n.ix},${n.iz}`));
+      for (let step = 0; step < 2; step++) {
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        const prevDx = prevNode ? cur.ix - prevNode.ix : 0;
+        const prevDz = prevNode ? cur.iz - prevNode.iz : 0;
+        let pick = null;
+        let pickScore = -1e9;
+        for (const [dx, dz] of dirs) {
+          const nx = cur.ix + dx;
+          const nz = cur.iz + dz;
+          if (!this._isOpenRoadEdge(cur.ix, cur.iz, nx, nz)) continue;
+          if (prevNode && nx === prevNode.ix && nz === prevNode.iz) continue; // never U-turn into own ribbon
+          const isTurn = dx !== prevDx || dz !== prevDz;
+          const fresh = !visited.has(`${nx},${nz}`);
+          const inCore = Math.abs(nx) <= 2 && Math.abs(nz) <= 2;
+          const sc = (fresh ? 5 : 0) + (isTurn ? 3.5 : 1.0) + (inCore ? 2.0 : 0);
+          if (sc > pickScore) {
+            pickScore = sc;
+            pick = { ix: nx, iz: nz };
+          }
+        }
+        if (!pick) break;
+        getaway.push(pick);
+        visited.add(`${pick.ix},${pick.iz}`);
+        prevNode = cur;
+        cur = pick;
+      }
+
+      const fullNodes = [...approach, ...getaway];
+      const fxTriggerIdx = approach.length - 1;
+      // Convert intersections to crisp lane-offset world coordinates (slight right-hand curb offset on roads!)
+      const waypoints = fullNodes.map((n, idx) => {
+        const prev = idx > 0 ? fullNodes[idx - 1] : null;
+        const next = idx < fullNodes.length - 1 ? fullNodes[idx + 1] : null;
+        let ox = 0;
+        let oz = 0;
+        const laneOff = 0.56;
+        if (prev && next) {
+          const d1x = n.ix - prev.ix, d1z = n.iz - prev.iz;
+          const d2x = next.ix - n.ix, d2z = next.iz - n.iz;
+          // Right-hand lane vector of incoming & outgoing legs intersect cleanly!
+          const r1x = -d1z * laneOff, r1z = d1x * laneOff;
+          const r2x = -d2z * laneOff, r2z = d2x * laneOff;
+          ox = d1x === d2x && d1z === d2z ? r1x : (r1x || r2x);
+          oz = d1x === d2x && d1z === d2z ? r1z : (r1z || r2z);
+        } else if (next) {
+          const dx = next.ix - n.ix, dz = next.iz - n.iz;
+          ox = -dz * laneOff;
+          oz = dx * laneOff;
+        } else if (prev) {
+          const dx = n.ix - prev.ix, dz = n.iz - prev.iz;
+          ox = -dz * laneOff;
+          oz = dx * laneOff;
+        }
+        return new THREE.Vector3(n.ix * 10 + ox, cruiseY, n.iz * 10 + oz);
+      });
+      return { waypoints, fxTriggerIdx };
+    }
+
+    // Standard ground vehicle (Spinner / APC): clean open-road approach to the target block's streetfront
+    if (approach.length < 2) {
+      const alt = { ix: Math.max(-2, Math.min(2, dstNode.ix + (dstNode.ix <= 0 ? 1 : -1))), iz: dstNode.iz };
+      approach = this._findGridPath(alt, dstNode);
+    }
+    const waypoints = approach.map((n) => new THREE.Vector3(n.ix * 10, cruiseY, n.iz * 10));
+    return { waypoints, fxTriggerIdx: waypoints.length - 1 };
+  }
+
+  /**
+   * Build a continuous 3-layer procedural Neon Light-Ribbon mesh (zero gaps, razor-sharp 90° turns!):
+   *  - Layer A: Translucent vertical neon energy wall tapering smoothly as it fades
+   *  - Layer B: Blazing white-hot laser crest riding along the top edge of the wall
+   *  - Layer C: Flat wet-road neon reflection halo illuminating the obsidian hex street underneath
+   */
+  _createRibbonTrail(colorHex = 0x22d3ee, lifetime = 3.2, maxPts = 180) {
+    const group = new THREE.Group();
+    const indices = [];
+    for (let i = 0; i < maxPts - 1; i++) {
+      const v = i * 2;
+      indices.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
+    }
+
+    const makeLayer = (opacity) => {
+      const geo = new THREE.BufferGeometry();
+      const pos = new Float32Array(maxPts * 2 * 3);
+      const col = new Float32Array(maxPts * 2 * 3);
+      geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+      geo.setIndex(indices);
+      geo.setDrawRange(0, 0);
+      const mat = new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        opacity,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.frustumCulled = false;
+      mesh.userData.noShadow = true;
+      group.add(mesh);
+      return { geo, pos, col, mat, mesh };
+    };
+
+    const wall = makeLayer(0.92);
+    const crest = makeLayer(0.98);
+    const floor = makeLayer(0.84);
+    this.root.add(group);
+
+    const baseCol = new THREE.Color(colorHex);
+    return {
+      group,
+      wall,
+      crest,
+      floor,
+      baseCol,
+      lifetime,
+      maxPts,
+      pts: [], // newest at index 0 -> oldest at tail
+    };
+  }
+
+  _syncRibbonBuffers(ribbon) {
+    const pts = ribbon.pts;
+    const n = Math.min(pts.length, ribbon.maxPts);
+    const drawCount = n >= 2 ? (n - 1) * 6 : 0;
+    const { wall, crest, floor, baseCol } = ribbon;
+    const br = baseCol.r;
+    const bg = baseCol.g;
+    const bb = baseCol.b;
+
+    for (let i = 0; i < n; i++) {
+      const p = pts[i];
+      const life = Math.max(0, 1.0 - p.age);
+      // Smooth independent decay: luminous core holds strong, then tapers gently into the wet rain!
+      const wallFade = Math.pow(life, 1.35);
+      const lowFade = Math.pow(life, 1.65);
+      const crestFade = Math.pow(life, 1.12);
+      const floorFade = Math.pow(life, 1.75);
+
+      const yBot = 0.045;
+      const yTop = yBot + 0.64 * (0.20 + 0.80 * Math.pow(life, 0.72));
+
+      // Tangent along ribbon for perpendicular floor glow strip
+      let tx = 0;
+      let tz = 1;
+      if (i === 0 && n > 1) {
+        tx = pts[0].x - pts[1].x;
+        tz = pts[0].z - pts[1].z;
+      } else if (i === n - 1 && n > 1) {
+        tx = pts[n - 2].x - pts[n - 1].x;
+        tz = pts[n - 2].z - pts[n - 1].z;
+      } else if (n > 2) {
+        tx = pts[i - 1].x - pts[i + 1].x;
+        tz = pts[i - 1].z - pts[i + 1].z;
+      }
+      const tLen = Math.hypot(tx, tz) || 1;
+      const nx = -tz / tLen;
+      const nz = tx / tLen;
+      const halfW = 0.52 * (0.35 + 0.65 * life);
+
+      const vi = i * 6;
+      // 1. Vertical Neon Energy Wall (bottom -> top)
+      wall.pos[vi + 0] = p.x;
+      wall.pos[vi + 1] = yBot;
+      wall.pos[vi + 2] = p.z;
+      wall.pos[vi + 3] = p.x;
+      wall.pos[vi + 4] = yTop;
+      wall.pos[vi + 5] = p.z;
+
+      const topR = Math.min(1, (br * 0.45 + 0.55) * wallFade * 1.25);
+      const topG = Math.min(1, (bg * 0.45 + 0.55) * wallFade * 1.25);
+      const topB = Math.min(1, (bb * 0.45 + 0.55) * wallFade * 1.25);
+      wall.col[vi + 0] = Math.min(1, br * 0.78 * lowFade);
+      wall.col[vi + 1] = Math.min(1, bg * 0.78 * lowFade);
+      wall.col[vi + 2] = Math.min(1, bb * 0.78 * lowFade);
+      wall.col[vi + 3] = topR;
+      wall.col[vi + 4] = topG;
+      wall.col[vi + 5] = topB;
+
+      // 2. Razor-Sharp Hot-White Top Laser Crest
+      crest.pos[vi + 0] = p.x;
+      crest.pos[vi + 1] = Math.max(yBot, yTop - 0.065);
+      crest.pos[vi + 2] = p.z;
+      crest.pos[vi + 3] = p.x;
+      crest.pos[vi + 4] = yTop + 0.040;
+      crest.pos[vi + 5] = p.z;
+
+      const cr = Math.min(1, (br * 0.22 + 0.78) * crestFade);
+      const cg = Math.min(1, (bg * 0.22 + 0.78) * crestFade);
+      const cb = Math.min(1, (bb * 0.22 + 0.78) * crestFade);
+      crest.col[vi + 0] = cr * 0.88;
+      crest.col[vi + 1] = cg * 0.88;
+      crest.col[vi + 2] = cb * 0.88;
+      crest.col[vi + 3] = cr;
+      crest.col[vi + 4] = cg;
+      crest.col[vi + 5] = cb;
+
+      // 3. Wet-Road Neon Ground Reflection Strip
+      floor.pos[vi + 0] = p.x - nx * halfW;
+      floor.pos[vi + 1] = 0.044;
+      floor.pos[vi + 2] = p.z - nz * halfW;
+      floor.pos[vi + 3] = p.x + nx * halfW;
+      floor.pos[vi + 4] = 0.044;
+      floor.pos[vi + 5] = p.z + nz * halfW;
+
+      floor.col[vi + 0] = Math.min(1, br * 0.56 * floorFade);
+      floor.col[vi + 1] = Math.min(1, bg * 0.56 * floorFade);
+      floor.col[vi + 2] = Math.min(1, bb * 0.56 * floorFade);
+      floor.col[vi + 3] = Math.min(1, br * 0.56 * floorFade);
+      floor.col[vi + 4] = Math.min(1, bg * 0.56 * floorFade);
+      floor.col[vi + 5] = Math.min(1, bb * 0.56 * floorFade);
+    }
+
+    for (const layer of [wall, crest, floor]) {
+      layer.geo.attributes.position.needsUpdate = true;
+      layer.geo.attributes.color.needsUpdate = true;
+      layer.geo.setDrawRange(0, drawCount);
+    }
+  }
+
+  _updateRibbonTrail(ribbon, dt, emitterPos, emitActive) {
+    const pts = ribbon.pts;
+    const ageStep = dt / ribbon.lifetime;
+    for (let i = 0; i < pts.length; i++) pts[i].age += ageStep;
+    while (pts.length > 0 && pts[pts.length - 1].age >= 1.0) pts.pop();
+
+    if (emitActive && emitterPos) {
+      if (pts.length === 0) {
+        pts.push({ x: emitterPos.x, z: emitterPos.z, age: 0 });
+        pts.push({ x: emitterPos.x, z: emitterPos.z, age: 0.001 });
+      } else {
+        // Keep head seamlessly welded to the rear wheel of the Light Cycle!
+        pts[0].x = emitterPos.x;
+        pts[0].z = emitterPos.z;
+        pts[0].age = 0;
+
+        const prev = pts[1];
+        const dx = emitterPos.x - prev.x;
+        const dz = emitterPos.z - prev.z;
+        const dist = Math.hypot(dx, dz);
+
+        let sharpTurn = false;
+        if (pts.length >= 3 && dist >= 0.08) {
+          const prev2 = pts[2];
+          const pdx = prev.x - prev2.x;
+          const pdz = prev.z - prev2.z;
+          const pLen = Math.hypot(pdx, pdz);
+          if (pLen > 0.01) {
+            const dot = (dx * pdx + dz * pdz) / (dist * pLen);
+            if (dot < 0.96) sharpTurn = true;
+          }
+        }
+
+        if (dist >= 0.34 || sharpTurn) {
+          pts.splice(1, 0, { x: emitterPos.x, z: emitterPos.z, age: 0 });
+          if (pts.length > ribbon.maxPts) pts.pop();
+        }
+      }
+    }
+
+    this._syncRibbonBuffers(ribbon);
+    return pts.length > 1;
+  }
+
+  /** Pin an exact crisp 90° intersection corner vertex into a ribbon trail! */
+  _stampRibbonCorner(ribbon, x, z) {
+    if (!ribbon) return;
+    if (ribbon.pts.length === 0) {
+      ribbon.pts.push({ x, z, age: 0 }, { x, z, age: 0.001 });
+    } else {
+      ribbon.pts.splice(1, 0, { x, z, age: 0 });
+      if (ribbon.pts.length > ribbon.maxPts) ribbon.pts.pop();
+    }
+  }
+
+  _disposeRibbonTrail(ribbon) {
+    if (!ribbon) return;
+    this.root.remove(ribbon.group);
+    for (const layer of [ribbon.wall, ribbon.crest, ribbon.floor]) {
+      layer.geo.dispose();
+      layer.mat.dispose();
+    }
+  }
+
   /**
    * Dispatch a REAL 3D tactical vehicle/aircraft/drone from origin block -> target block for every gameplay action!
-   * Ground units (Light Cycles, Spinners, APCs) cruise road corridors (leaving fading trails for Light Cycles!),
-   * while aircraft (Stealth Black Helicopters, EMP Drones, Flying AVs) soar directly over the skyline with searchlights!
+   * Ground units (Light Cycles, Spinners, APCs) navigate real paved road corridors (leaving continuous fading neon
+   * light-ribbons around 90° street corners for Light Cycles!), while aircraft soar over the skyline with searchlights!
    */
   dispatchActionUnit({ fromBlockId, toBlockId, unit = "spinner", colorHex = 0x22d3ee, fxType = "takeover", affectedIds = [] }) {
     if (!this.gameSnapshot || this.mode !== "city") return;
@@ -1636,18 +2072,17 @@ export class SyndicateWorkbench {
     const src = this.gameSnapshot.blocks.find((b) => b.id === fromBlockId) || dst;
 
     const isAir = unit === "chopper" || unit === "drone" || unit === "av";
-    const cruiseY = unit === "chopper" ? 8.2 : unit === "av" ? 9.6 : unit === "drone" ? 4.4 : 0.04;
+    const cruiseY = unit === "chopper" ? 8.2 : unit === "av" ? 9.6 : unit === "drone" ? 4.4 : 0.03;
 
     let startX = src.x;
     let startZ = src.z;
-    if (Math.hypot(dst.x - src.x, dst.z - src.z) < 2.0) {
-      // Launch dramatically from nearby avenue / airspace if acting on the block you're already standing on
-      startX = dst.x - (isAir ? 14 : 11);
-      startZ = dst.z + (isAir ? 9 : 5);
+    if (isAir && Math.hypot(dst.x - src.x, dst.z - src.z) < 2.0) {
+      startX = dst.x - 14;
+      startZ = dst.z + 9;
     }
 
     let mesh;
-    let trailSegments = null;
+    let ribbon = null;
     if (unit === "chopper") {
       mesh = this.kit.buildBlackHelicopter({ hasSpotlight: true, isParked: false });
     } else if (unit === "drone") {
@@ -1658,42 +2093,31 @@ export class SyndicateWorkbench {
       mesh = this.kit.buildArmoredAPC(true);
     } else if (unit === "cycle") {
       mesh = this.kit.buildLightCycle(colorHex, false);
-      // Pre-allocate dedicated fading trail segments for this mission Light Cycle!
-      const segGeo = new THREE.PlaneGeometry(0.45, 0.46);
-      trailSegments = [];
-      for (let i = 0; i < 18; i++) {
-        const mat = new THREE.MeshBasicMaterial({
-          color: colorHex,
-          map: this.tex.lightTrail,
-          transparent: true,
-          opacity: 0.0,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-        });
-        const seg = new THREE.Mesh(segGeo, mat);
-        seg.visible = false;
-        this.root.add(seg);
-        trailSegments.push({ mesh: seg, age: 1.0 });
-      }
+      // Continuous glowing 3-layer neon light-ribbon (fades over 3.2s independently of bike speed!)
+      ribbon = this._createRibbonTrail(colorHex, 3.2, 180);
     } else {
       mesh = this.kit.buildSpinnerCar(colorHex === 0x22d3ee ? 0x3b5978 : 0x6b3a44, colorHex);
     }
 
-    // Build waypoints: Air units fly direct; Ground units follow realistic 90-degree city street L-path!
-    const waypoints = isAir
-      ? [
-          new THREE.Vector3(startX, cruiseY, startZ),
-          new THREE.Vector3(dst.x, cruiseY, dst.z),
-        ]
-      : [
-          new THREE.Vector3(startX, cruiseY, Math.round(startZ / 10) * 10),
-          new THREE.Vector3(Math.round(dst.x / 10) * 10, cruiseY, Math.round(startZ / 10) * 10),
-          new THREE.Vector3(Math.round(dst.x / 10) * 10, cruiseY, dst.z + 3.0),
-          new THREE.Vector3(dst.x - 1.8, cruiseY, dst.z + 3.0),
-        ];
+    // Air units fly direct; Ground units follow exact paved city streets (with scenic multi-block turns for Light Cycles!)
+    let waypoints;
+    let fxTriggerIdx;
+    if (isAir) {
+      waypoints = [
+        new THREE.Vector3(startX, cruiseY, startZ),
+        new THREE.Vector3(dst.x, cruiseY, dst.z),
+      ];
+      fxTriggerIdx = 1;
+    } else {
+      const route = this._buildRoadRoute(startX, startZ, dst.x, dst.z, { isCycle: unit === "cycle", cruiseY });
+      waypoints = route.waypoints;
+      fxTriggerIdx = route.fxTriggerIdx;
+    }
 
     mesh.position.copy(waypoints[0]);
+    if (waypoints.length >= 2) {
+      mesh.rotation.y = Math.atan2(waypoints[1].x - waypoints[0].x, waypoints[1].z - waypoints[0].z);
+    }
     this.root.add(mesh);
 
     this.activeMissions.push({
@@ -1701,17 +2125,18 @@ export class SyndicateWorkbench {
       unit,
       isAir,
       waypoints,
+      fxTriggerIdx,
+      fxFired: false,
       segIdx: 0,
       segT: 0,
-      speed: unit === "cycle" ? 24 : unit === "av" ? 26 : unit === "chopper" ? 18 : 16,
+      // Readable cinematic speed for Light Cycles (11.8 u/s -> ~3.2s scenic approach + ~1.7s getaway run!)
+      speed: unit === "cycle" ? 11.8 : unit === "av" ? 24 : unit === "chopper" ? 17 : 13.5,
       arrived: false,
       holdTime: 0,
-      maxHold: isAir ? 1.8 : 1.1,
+      maxHold: isAir ? 1.8 : unit === "cycle" ? 0.0 : 1.0,
       fxType,
       affectedIds: affectedIds.length ? affectedIds : [toBlockId],
-      trailSegments,
-      trailCursor: 0,
-      lastTrailPos: waypoints[0].clone(),
+      ribbon,
     });
   }
 
@@ -1996,16 +2421,33 @@ export class SyndicateWorkbench {
         m.segT += (m.speed * dt) / segLen;
         if (m.segT >= 1.0) {
           m.mesh.position.copy(b);
+          if (m.ribbon) this._stampRibbonCorner(m.ribbon, b.x, b.z);
           m.segIdx++;
           m.segT = 0;
+          // Trigger target op shockwave right as the Light Cycle / unit hits the target block!
+          if (!m.fxFired && m.segIdx >= m.fxTriggerIdx) {
+            m.fxFired = true;
+            this.playOpFx(m.affectedIds, m.fxType);
+          }
           if (m.segIdx >= m.waypoints.length - 1) {
             m.arrived = true;
-            this.playOpFx(m.affectedIds, m.fxType);
+            if (!m.fxFired) {
+              m.fxFired = true;
+              this.playOpFx(m.affectedIds, m.fxType);
+            }
+            if (m.ribbon) {
+              // Bike finishes getaway run and slips off-grid while its glowing ribbon lingers & fades cleanly!
+              m.mesh.visible = false;
+            }
+          } else {
+            const nxtA = m.waypoints[m.segIdx];
+            const nxtB = m.waypoints[m.segIdx + 1];
+            m.mesh.rotation.y = Math.atan2(nxtB.x - nxtA.x, nxtB.z - nxtA.z);
           }
         } else {
           m.mesh.position.lerpVectors(a, b, m.segT);
           m.mesh.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
-          // Ground mission units smoothly weave laterally around any stopped ambient car or roadblock!
+          // Ground mission units smoothly weave laterally around any stopped ambient car!
           if (!m.isAir) {
             let dodge = 0;
             const fwdX = Math.sin(m.mesh.rotation.y);
@@ -2016,7 +2458,7 @@ export class SyndicateWorkbench {
               const dz = v.mesh.position.z - m.mesh.position.z;
               if (Math.hypot(dx, dz) < 2.2) {
                 const side = dx * -fwdZ + dz * fwdX;
-                dodge = side >= 0 ? -0.78 : 0.78;
+                dodge = side >= 0 ? -0.72 : 0.72;
                 break;
               }
             }
@@ -2026,45 +2468,40 @@ export class SyndicateWorkbench {
           }
         }
 
-        // Stamp glowing world-space fading trail behind Mission Light Cycles!
-        if (m.trailSegments && m.mesh.position.distanceTo(m.lastTrailPos) >= 0.36) {
-          const seg = m.trailSegments[m.trailCursor];
-          m.trailCursor = (m.trailCursor + 1) % m.trailSegments.length;
-          seg.age = 0;
-          seg.mesh.visible = true;
-          seg.mesh.position.set(m.mesh.position.x, 0.26, m.mesh.position.z);
-          seg.mesh.rotation.y = m.mesh.rotation.y + Math.PI / 2;
-          m.lastTrailPos.copy(m.mesh.position);
+        // Continuously weld the 3-layer neon light-ribbon to the Light Cycle's rear wheel (clamped cleanly at 90° corners!)
+        if (m.ribbon) {
+          const fwdX = Math.sin(m.mesh.rotation.y);
+          const fwdZ = Math.cos(m.mesh.rotation.y);
+          const legStart = m.waypoints[Math.min(m.segIdx, m.waypoints.length - 1)];
+          const rearOff = Math.min(0.62, m.mesh.position.distanceTo(legStart));
+          this._updateRibbonTrail(
+            m.ribbon,
+            dt,
+            { x: m.mesh.position.x - fwdX * rearOff, z: m.mesh.position.z - fwdZ * rearOff },
+            true
+          );
         }
       } else {
-        // Hold briefly over target (choppers & drones orbit tightly while spotlight sweeps!), then despawn cleanly
-        m.holdTime += dt;
-        if (m.isAir) {
-          m.mesh.rotation.y += dt * 1.4;
-          m.mesh.position.y += Math.sin(t * 4) * dt * 0.25;
-        }
-        if (m.holdTime >= m.maxHold) {
-          this.root.remove(m.mesh);
-          if (m.trailSegments) {
-            for (const s of m.trailSegments) {
-              this.root.remove(s.mesh);
-              s.mesh.material.dispose();
-            }
+        if (m.ribbon) {
+          // Keep dissolving the glowing neon wall until the very last segment fades out!
+          const stillGlowing = this._updateRibbonTrail(m.ribbon, dt, null, false);
+          if (!stillGlowing) {
+            this.root.remove(m.mesh);
+            this._disposeRibbonTrail(m.ribbon);
+            this.activeMissions.splice(i, 1);
+            continue;
           }
-          this.activeMissions.splice(i, 1);
-          continue;
-        }
-      }
-
-      if (m.trailSegments) {
-        for (const s of m.trailSegments) {
-          if (!s.mesh.visible) continue;
-          s.age += dt * 0.9;
-          if (s.age >= 1) s.mesh.visible = false;
-          else {
-            const life = 1 - s.age;
-            s.mesh.material.opacity = life * life * 0.92;
-            s.mesh.scale.y = 0.25 + life * 0.75;
+        } else {
+          // Hold briefly over target (choppers & drones orbit tightly while spotlight sweeps!), then despawn cleanly
+          m.holdTime += dt;
+          if (m.isAir) {
+            m.mesh.rotation.y += dt * 1.4;
+            m.mesh.position.y += Math.sin(t * 4) * dt * 0.25;
+          }
+          if (m.holdTime >= m.maxHold) {
+            this.root.remove(m.mesh);
+            this.activeMissions.splice(i, 1);
+            continue;
           }
         }
       }
@@ -2211,7 +2648,7 @@ export class SyndicateWorkbench {
       activeVehicles.push({ ref: v, idx, x: vx, z: vz, fx, fz, curSpeed: v.curSpeed ?? v.speed, isMission: false });
     });
     for (const m of this.activeMissions) {
-      if (m.isAir) continue;
+      if (m.isAir || !m.mesh.visible) continue;
       const ang = m.mesh.rotation.y;
       activeVehicles.push({
         ref: m,
@@ -2222,6 +2659,20 @@ export class SyndicateWorkbench {
         fz: Math.cos(ang),
         curSpeed: m.speed,
         isMission: true,
+      });
+    }
+    for (const pc of this.patrolCycles) {
+      if (!pc.mesh.visible) continue;
+      const ang = pc.mesh.rotation.y;
+      activeVehicles.push({
+        ref: pc,
+        idx: -2,
+        x: pc.mesh.position.x,
+        z: pc.mesh.position.z,
+        fx: Math.sin(ang),
+        fz: Math.cos(ang),
+        curSpeed: pc.curSpeed,
+        isMission: true, // Regular civilian cars yield cleanly to fast Syndicate Light Cycles!
       });
     }
 
@@ -2352,47 +2803,69 @@ export class SyndicateWorkbench {
       }
     }
 
-    // Update dynamic world-space fading Light-Cycle ribbons (only when earned cycle is active!)
-    for (const tr of this.cycleTrails) {
-      const vc = tr.vc;
-      if (!vc.mesh.visible || vc._wrapped) {
-        tr.lastStampPos = vc.pos;
-        for (const s of tr.segments) {
-          s.age = 1.0;
-          s.mesh.visible = false;
-        }
-        continue;
-      }
-      const distMoved = Math.abs(vc.pos - tr.lastStampPos);
-      if (distMoved >= 0.34) {
-        const rearOffset = 0.72 * vc.dir;
-        const stampPos = vc.pos - rearOffset;
-        const seg = tr.segments[tr.cursor];
-        tr.cursor = (tr.cursor + 1) % tr.segments.length;
-        seg.age = 0.0;
-        seg.mesh.visible = true;
-        if (vc.axis === "x") {
-          seg.mesh.position.set(stampPos, 0.25, vc.lane);
-          seg.mesh.rotation.y = 0;
-        } else {
-          seg.mesh.position.set(vc.lane, 0.25, stampPos);
-          seg.mesh.rotation.y = Math.PI / 2;
-        }
-        tr.lastStampPos = vc.pos;
-      }
-      for (const s of tr.segments) {
-        if (!s.mesh.visible) continue;
-        s.age += dt * tr.fadeRate;
-        if (s.age >= 1.0) {
-          s.mesh.visible = false;
-        } else {
-          const life = 1.0 - s.age;
-          // Smooth quadratic fade + gentle vertical taper as the trail dissolves in the rain!
-          s.mesh.material.opacity = life * life * 0.88;
-          s.mesh.scale.y = 0.25 + life * 0.75;
-          s.mesh.position.y = 0.05 + (0.20 * (0.25 + life * 0.75));
+    // Animate Earned Multi-Turn Syndicate Light-Cycle Couriers (closed Midtown/Downtown loops + glowing ribbons!)
+    for (const pc of this.patrolCycles) {
+      if (!pc.mesh.visible) continue;
+      const a = pc.loop[pc.segIdx];
+      const b = pc.loop[(pc.segIdx + 1) % pc.loop.length];
+      const segLen = Math.max(0.1, a.distanceTo(b));
+      const fx = (b.x - a.x) / segLen;
+      const fz = (b.z - a.z) / segLen;
+      const px = pc.mesh.position.x;
+      const pz = pc.mesh.position.z;
+
+      // Brake smoothly for crossing pedestrians / agents / directly blocking vehicles
+      let targetSpd = pc.speed;
+      for (const p of activePeople) {
+        const dx = p.x - px;
+        const dz = p.z - pz;
+        const ahead = dx * fx + dz * fz;
+        const lat = Math.abs(dx * -fz + dz * fx);
+        if (ahead > 0.1 && ahead < 3.4 && lat < 1.3) {
+          targetSpd = 0;
+          break;
         }
       }
+      if (targetSpd > 0) {
+        for (const o of activeVehicles) {
+          if (o.ref === pc) continue;
+          const dx = o.x - px;
+          const dz = o.z - pz;
+          const ahead = dx * fx + dz * fz;
+          const lat = Math.abs(dx * -fz + dz * fx);
+          if (ahead > 0.2 && ahead < 3.4 && lat < 1.15) {
+            targetSpd = Math.min(targetSpd, Math.max(0, o.curSpeed * 0.8));
+          }
+        }
+      }
+
+      const rate = targetSpd < pc.curSpeed ? 12.0 : 5.5;
+      pc.curSpeed += (targetSpd - pc.curSpeed) * Math.min(1, dt * rate);
+      if (pc.curSpeed < 0.05 && targetSpd === 0) pc.curSpeed = 0;
+
+      pc.segT += (pc.curSpeed * dt) / segLen;
+      if (pc.segT >= 1.0) {
+        pc.mesh.position.copy(b);
+        this._stampRibbonCorner(pc.ribbon, b.x, b.z);
+        pc.segIdx = (pc.segIdx + 1) % pc.loop.length;
+        pc.segT = 0;
+        const na = pc.loop[pc.segIdx];
+        const nb = pc.loop[(pc.segIdx + 1) % pc.loop.length];
+        pc.mesh.rotation.y = Math.atan2(nb.x - na.x, nb.z - na.z);
+      } else {
+        pc.mesh.position.lerpVectors(a, b, pc.segT);
+        pc.mesh.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+      }
+
+      const yaw = pc.mesh.rotation.y;
+      const curStart = pc.loop[pc.segIdx];
+      const rearOff = Math.min(0.62, pc.mesh.position.distanceTo(curStart));
+      this._updateRibbonTrail(
+        pc.ribbon,
+        dt,
+        { x: pc.mesh.position.x - Math.sin(yaw) * rearOff, z: pc.mesh.position.z - Math.cos(yaw) * rearOff },
+        pc.curSpeed > 0.25
+      );
     }
 
     // 4-Agent Squad movement with smooth vehicle avoidance & pairwise squadmate separation!
