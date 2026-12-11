@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { createSyndicateTextures } from "./textures.js?v=17";
-import { createAssetKit } from "./assets.js?v=17";
+import { createSyndicateTextures } from "./textures.js?v=18";
+import { createAssetKit } from "./assets.js?v=18";
 
 /**
  * Large 8x8 Non-Grid Cyberpunk Metropolis Composer & 36-Piece Asset Kit Gallery (v5).
@@ -1370,7 +1370,7 @@ export class SyndicateWorkbench {
       m.userData.selMat.opacity = b.id === snap.selectedBlockId ? 0.90 : 0.0;
       m.userData.selMat.color.setHex(0xffffff);
       m.userData.warnMat.opacity = intentSet.has(b.id) ? 0.88 : 0.0;
-      m.userData.blackoutDome.material.opacity = b.blackoutTurns > 0 ? 0.42 : 0.0;
+      if (m.userData.blackoutGroup) m.userData.blackoutGroup.visible = b.blackoutTurns > 0;
 
       // Sync visible 3D Rival Enforcer Guards standing on Rival-owned blocks!
       const existingGuard = this.rivalGuards.get(b.id);
@@ -1561,14 +1561,14 @@ export class SyndicateWorkbench {
         this.searchlightSpeed = 1.85;
         this.rainSpeedMult = 1.45;
       } else if (heat >= 40) {
-        this.scene.background.setHex(0x090a16);
-        this.scene.fog.color.setHex(0x090a16);
+        this.scene.background.setHex(0x080b18);
+        this.scene.fog.color.setHex(0x080b18);
         this.sun.color.setHex(0xaad4ff);
         this.sun.intensity = 1.48;
         this.rim.color.setHex(0x38bdf8);
-        this.rim.intensity = 1.22;
-        this.magentaFill.color.setHex(0xf59e0b);
-        this.magentaFill.intensity = 0.42;
+        this.rim.intensity = 1.25;
+        this.magentaFill.color.setHex(0xf43f5e);
+        this.magentaFill.intensity = 0.40;
         this.searchlightSpeed = 1.2;
         this.rainSpeedMult = 1.15;
       } else if (controlPct >= 30) {
@@ -1943,12 +1943,20 @@ export class SyndicateWorkbench {
       if (prop.relay) prop.relay.rotation.y += dt * 1.35;
     }
 
-    // Bob & spin 3D territory holo-diamonds & pulse active selection/warning rings!
+    // Bob & spin 3D territory holo-diamonds, pulse warning rings & animate EMP Blackout plasma rings!
     for (const m of this.territoryMarkers.values()) {
       m.userData.diamond.rotation.y += dt * 1.6;
       m.userData.diamond.position.y = m.userData.baseY + Math.sin(t * 2.4 + m.position.x) * 0.22;
       if (m.userData.warnMat.opacity > 0.01) {
         m.userData.warnMat.opacity = 0.45 + Math.abs(Math.sin(t * 5.0)) * 0.50;
+      }
+      if (m.userData.blackoutGroup && m.userData.blackoutGroup.visible) {
+        const hMax = Math.min(3.4, m.userData.baseY * 0.72);
+        const p1 = (t * 0.55) % 1;
+        const p2 = (t * 0.55 + 0.5) % 1;
+        m.userData.empScan1.position.y = 0.18 + p1 * hMax;
+        m.userData.empScan2.position.y = 0.18 + p2 * hMax;
+        m.userData.empRingMat.opacity = 0.48 + Math.abs(Math.sin(t * 4.2)) * 0.36;
       }
     }
 

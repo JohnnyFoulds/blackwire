@@ -47,24 +47,14 @@ export function createSyndicateTextures() {
   ctxPR.fillStyle = "#989898"; // rain-damp concrete
   ctxPR.fillRect(0, 0, 512, 512);
 
-  // Glossy rain-puddle patches reflecting cyber-cyan & magenta sky light!
-  for (const [px, py, rad, col] of [
-    [140, 180, 105, "rgba(34,211,238,0.16)"],
-    [380, 340, 115, "rgba(244,63,94,0.13)"],
-    [290, 90, 80, "rgba(56,189,248,0.14)"],
-  ]) {
-    const rg = ctxPR.createRadialGradient(px, py, 10, px, py, rad);
-    rg.addColorStop(0, "#141414");
-    rg.addColorStop(0.6, "#3a3a3a");
-    rg.addColorStop(1, "rgba(152,152,152,0)");
-    ctxPR.fillStyle = rg;
-    ctxPR.fillRect(px - rad, py - rad, rad * 2, rad * 2);
-
-    const pg = ctxP.createRadialGradient(px, py, 10, px, py, rad);
-    pg.addColorStop(0, col);
-    pg.addColorStop(1, "rgba(14,20,34,0)");
-    ctxP.fillStyle = pg;
-    ctxP.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+  // Subtle rain-slick architectural sheen variation per stone slab (avoids repeating circular polka-dot puddles!)
+  for (let y = 0; y < 512; y += 64) {
+    for (let x = 0; x < 512; x += 64) {
+      const h = ((x * 17 + y * 31) % 37) / 37;
+      const rVal = Math.round(92 + h * 64);
+      ctxPR.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
+      ctxPR.fillRect(x + 2, y + 2, 60, 60);
+    }
   }
 
   // Crisp futuristic 8x8 architectural titanium-slate paving joints

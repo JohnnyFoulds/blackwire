@@ -2801,20 +2801,35 @@ export function createAssetKit(tex) {
     warnRing.userData.noShadow = true;
     g.add(warnRing);
 
-    // EMP Blackout Dome (dark crackling shroud when sabotaged!)
-    const blackoutDome = new THREE.Mesh(
-      new THREE.CylinderGeometry(w * 0.48, w * 0.48, Math.max(2.6, heightY * 0.72), 12, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: 0x1e3a8a,
-        wireframe: true,
-        transparent: true,
-        opacity: 0.0,
-        depthWrite: false,
-      })
-    );
-    blackoutDome.position.y = Math.max(1.3, heightY * 0.36);
-    blackoutDome.userData.noShadow = true;
-    g.add(blackoutDome);
+    // Sleek Cyberpunk EMP Blackout Effect (2 pulsing electric-blue plasma rings + ground EMP halo — zero debug wireframes!)
+    const blackoutGroup = new THREE.Group();
+    blackoutGroup.visible = false;
+    const empRingMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.78,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const empHaloGeo = new THREE.RingGeometry(w * 0.38, w * 0.48, 32);
+    empHaloGeo.rotateX(-Math.PI / 2);
+    const empHalo = new THREE.Mesh(empHaloGeo, empRingMat);
+    empHalo.position.y = 0.08;
+    empHalo.userData.noShadow = true;
+
+    const empScan1 = new THREE.Mesh(new THREE.TorusGeometry(w * 0.44, 0.045, 6, 32), empRingMat);
+    empScan1.rotation.x = Math.PI / 2;
+    empScan1.position.y = 0.9;
+    empScan1.userData.noShadow = true;
+
+    const empScan2 = new THREE.Mesh(new THREE.TorusGeometry(w * 0.44, 0.035, 6, 32), empRingMat);
+    empScan2.rotation.x = Math.PI / 2;
+    empScan2.position.y = 2.0;
+    empScan2.userData.noShadow = true;
+
+    blackoutGroup.add(empHalo, empScan1, empScan2);
+    g.add(blackoutGroup);
 
     // Invisible click hitbox covering the entire block volume for effortless raycast clicking!
     const hitBox = new THREE.Mesh(
@@ -2825,7 +2840,22 @@ export function createAssetKit(tex) {
     hitBox.userData.noShadow = true;
     g.add(hitBox);
 
-    g.userData = { borderMat, beaconMat, selMat, warnMat, blackoutDome, diamond, hitBox, baseY: heightY, skyBeamMat, tutMat, tutBeam };
+    g.userData = {
+      borderMat,
+      beaconMat,
+      selMat,
+      warnMat,
+      blackoutGroup,
+      empRingMat,
+      empScan1,
+      empScan2,
+      diamond,
+      hitBox,
+      baseY: heightY,
+      skyBeamMat,
+      tutMat,
+      tutBeam,
+    };
     return g;
   }
 
