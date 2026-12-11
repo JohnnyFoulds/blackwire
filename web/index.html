@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#070c18">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@600;700&display=swap">
-  <link rel="stylesheet" href="./css/blackwire_v2.css?v=22">
+  <link rel="stylesheet" href="./css/blackwire_v2.css?v=24">
   <script type="importmap">
     {
       "imports": {
@@ -48,10 +48,11 @@
 
     <div class="hud-actions">
       <button class="cam-btn is-active" data-preset="city" title="[1] Metropolis Skyline">SKY</button>
-      <button class="cam-btn" data-preset="corpo" title="[2] Corpo Downtown">CORPO</button>
+      <button class="cam-btn" data-preset="corpo" title="[2] Corpo Downtown">CORP</button>
       <button class="cam-btn" data-preset="midtown" title="[3] Midtown Market">MID</button>
       <button class="cam-btn" data-preset="residential" title="[4] Hab-Blocks">HAB</button>
-      <button class="cam-btn" data-preset="harbor" title="[5] Canal Harbor">DOCKS</button>
+      <button class="cam-btn" data-preset="harbor" title="[5] Canal Harbor">PORT</button>
+      <button id="btn-style" title="[G] Switch 3D City Architecture Pack (Neon Noir / Obsidian Grid)">NOIR</button>
       <button id="btn-rain" class="is-active" title="[R] Toggle Rain">RAIN</button>
       <button id="btn-music" class="is-active" title="[M] Toggle Adaptive Soundtrack">MUS</button>
       <button id="btn-sfx" class="is-active" title="Toggle Sound Effects & Voice">SFX</button>
@@ -198,6 +199,17 @@
 
       <!-- VIEW A: MAIN MODE SELECT -->
       <div id="menu-main-view">
+        <div class="style-picker" role="group" aria-label="3D City Architecture Pack">
+          <button class="style-pill is-active" data-style="noir">
+            <span class="sp-name">🌆 NEON NOIR METROPOLIS</span>
+            <span class="sp-sub">Rain-slick cyberpunk skyline, neon alleys &amp; outer biomes</span>
+          </button>
+          <button class="style-pill" data-style="grid">
+            <span class="sp-name">◈ OBSIDIAN GRID MATRIX</span>
+            <span class="sp-sub">Black glass monoliths, white/cyan light-spines &amp; laser horizon</span>
+          </button>
+        </div>
+
         <div class="mode-grid">
           <button class="mode-card is-featured" id="btn-mode-tutorial">
             <div class="mode-top">
@@ -296,6 +308,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/game/ui.js?v=23"></script>
+  <script type="module" src="./js/game/ui.js?v=24"></script>
 </body>
 </html>

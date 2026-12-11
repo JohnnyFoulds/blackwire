@@ -109,6 +109,9 @@
       <button id="btn-seed">SEED</button>
       <button id="btn-rain" class="is-active">RAIN</button>
       <span style="width:1px;background:rgba(34,211,238,0.3);margin:0 2px;"></span>
+      <button class="pack-btn is-active" data-style="noir">NOIR PACK</button>
+      <button class="pack-btn" data-style="grid">GRID PACK</button>
+      <span style="width:1px;background:rgba(34,211,238,0.3);margin:0 2px;"></span>
       <button class="mood-btn is-active" data-mood="neon">NEON</button>
       <button class="mood-btn" data-mood="sodium">SODIUM</button>
       <button class="mood-btn" data-mood="industrial">GREEN</button>
@@ -121,12 +124,12 @@
   </div>
 
   <script type="module">
-    import { SyndicateWorkbench } from "./js/kit/city_composer.js";
+    import { SyndicateWorkbench } from "./js/kit/city_composer.js?v=24";
 
     let seed = 2077;
     const statusEl = document.getElementById("status-txt");
-    const wb = new SyndicateWorkbench(document.getElementById("stage"), ({ label, seed: s, mood }) => {
-      statusEl.textContent = `${label} · ${s} · ${mood.toUpperCase()}`;
+    const wb = new SyndicateWorkbench(document.getElementById("stage"), ({ label, seed: s, mood, cityStyle }) => {
+      statusEl.textContent = `${label} · ${s} · ${(cityStyle || "noir").toUpperCase()} · ${mood.toUpperCase()}`;
     });
 
     const viewBtns = document.querySelectorAll(".view-btn");
@@ -156,6 +159,14 @@
     document.getElementById("btn-rain").addEventListener("click", (e) => {
       const on = wb.toggleRain();
       e.currentTarget.classList.toggle("is-active", on);
+    });
+
+    document.querySelectorAll(".pack-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".pack-btn").forEach((b) => b.classList.remove("is-active"));
+        btn.classList.add("is-active");
+        wb.setCityStyle(btn.dataset.style);
+      });
     });
 
     document.querySelectorAll(".mood-btn").forEach((btn) => {

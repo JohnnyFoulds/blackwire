@@ -1,6 +1,7 @@
 import * as THREE from "three";
-import { createSyndicateTextures } from "./textures.js?v=20";
-import { createAssetKit } from "./assets.js?v=20";
+import { createSyndicateTextures, createGridTextures } from "./textures.js?v=24";
+import { createAssetKit } from "./assets.js?v=24";
+import { createGridAssetKit } from "./grid_assets.js?v=24";
 
 /**
  * Large 8x8 Non-Grid Cyberpunk Metropolis Composer & 36-Piece Asset Kit Gallery (v5).
@@ -41,6 +42,19 @@ const MOODS = {
     rimColor: 0x22d3ee,
     rimInt: 1.15,
     warmPylons: true,
+  },
+  grid: {
+    bg: 0x020712,
+    fog: 0x020816,
+    fogDensity: 0.0024,
+    hemiSky: 0xbae6fd,
+    hemiGround: 0x050e1f,
+    hemiInt: 1.18,
+    sunColor: 0xe0f7ff,
+    sunInt: 1.65,
+    rimColor: 0x38e8ff,
+    rimInt: 1.55,
+    warmPylons: false,
   },
   sodium: {
     bg: 0x151114,
@@ -152,8 +166,11 @@ export class SyndicateWorkbench {
     this.magentaFill.position.set(-34, 16, -28);
     this.scene.add(this.magentaFill);
 
-    this.tex = createSyndicateTextures();
-    this.kit = createAssetKit(this.tex);
+    this.packs = {};
+    this.cityStyle = "noir";
+    const initialPack = this._getAssetPack("noir");
+    this.tex = initialPack.tex;
+    this.kit = initialPack.kit;
 
     this.root = new THREE.Group();
     this.scene.add(this.root);
@@ -165,6 +182,8 @@ export class SyndicateWorkbench {
     this.rainEnabled = true;
 
     this.target = new THREE.Vector3(...CAMERA_PRESETS.city.target);
+    this.targetGoal = null;
+    this.frustumGoal = null;
     this.dragging = false;
     this.dragMoved = false;
     this.dragStart = { x: 0, y: 0 };
@@ -291,6 +310,8 @@ export class SyndicateWorkbench {
       this.dragStart = { x: e.clientX, y: e.clientY };
       const scale = this.frustum * 0.0019;
       const cos = Math.SQRT1_2;
+      this.targetGoal = null;
+      this.frustumGoal = null;
       this.target.x -= (dx * cos + dy * cos * 1.45) * scale;
       this.target.z -= (-dx * cos + dy * cos * 1.45) * scale;
       this.target.x = Math.max(-38, Math.min(38, this.target.x));
@@ -311,20 +332,70 @@ export class SyndicateWorkbench {
       "wheel",
       (e) => {
         e.preventDefault();
+        this.frustumGoal = null;
         this._setFrustum(this.frustum + Math.sign(e.deltaY) * 1.6);
       },
       { passive: false }
     );
   }
 
-  setCameraPreset(presetKey) {
+  _getAssetPack(styleKey) {
+    const key = styleKey === "grid" ? "grid" : "noir";
+    if (!this.packs[key]) {
+      const tex = key === "grid" ? createGridTextures() : createSyndicateTextures();
+      const kit = key === "grid" ? createGridAssetKit(tex) : createAssetKit(tex);
+      this.packs[key] = { tex, kit };
+    }
+    return this.packs[key];
+  }
+
+  /** Switch live between "noir" (New Meridian Neon Noir) and "grid" (Obsidian Matrix Grid) city asset packs! */
+  setCityStyle(styleKey, rebuild = true) {
+    const key = styleKey === "grid" ? "grid" : "noir";
+    if (this.cityStyle === key && this.kit) return key;
+    this.cityStyle = key;
+    const pack = this._getAssetPack(key);
+    this.tex = pack.tex;
+    this.kit = pack.kit;
+    if (this.rainLines?.material) {
+      this.rainLines.material.color.setHex(key === "grid" ? 0x67e8f9 : 0x93c5fd);
+      this.rainLines.material.opacity = key === "grid" ? 0.22 : 0.28;
+    }
+    const targetMood = key === "grid" ? "grid" : "neon";
+    const m = MOODS[targetMood];
+    this.mood = targetMood;
+    this.scene.background = new THREE.Color(m.bg);
+    this.scene.fog = new THREE.FogExp2(m.fog, m.fogDensity);
+    this.hemi.color.setHex(m.hemiSky);
+    this.hemi.groundColor.setHex(m.hemiGround);
+    this.hemi.intensity = m.hemiInt;
+    this.sun.color.setHex(m.sunColor);
+    this.sun.intensity = m.sunInt;
+    this.rim.color.setHex(m.rimColor);
+    this.rim.intensity = m.rimInt;
+    this.magentaFill.intensity = key === "grid" ? 0.04 : 0.24;
+    if (rebuild) {
+      if (this.mode === "city") this.buildCity(this.seed);
+      else this.buildGallery();
+    }
+    return key;
+  }
+
+  setCameraPreset(presetKey, immediate = false) {
     const p = CAMERA_PRESETS[presetKey] || CAMERA_PRESETS.city;
     this.activePreset = presetKey;
     if (this.mode !== "city") this.buildCity(this.seed);
-    this.target.set(p.target[0], p.target[1], p.target[2]);
-    this._setFrustum(p.frustum);
+    if (immediate) {
+      this.targetGoal = null;
+      this.frustumGoal = null;
+      this.target.set(p.target[0], p.target[1], p.target[2]);
+      this._setFrustum(p.frustum);
+    } else {
+      this.targetGoal = new THREE.Vector3(p.target[0], p.target[1], p.target[2]);
+      this.frustumGoal = p.frustum;
+    }
     if (this.onHudUpdate) {
-      this.onHudUpdate({ mode: "city", preset: presetKey, label: p.label, seed: this.seed, mood: this.mood });
+      this.onHudUpdate({ mode: "city", preset: presetKey, label: p.label, seed: this.seed, mood: this.mood, cityStyle: this.cityStyle });
     }
   }
 
@@ -818,8 +889,9 @@ export class SyndicateWorkbench {
       }
     }
 
-    // 7. SURROUNDING 360-DEGREE OUTER WORLD BIOMES (Ocean Bay, Obsidian Mountains, Pine Forest, Cyber-Farms & Desert Junkyards!)
-    this._buildOuterBiomes(rng);
+    // 7. SURROUNDING 360-DEGREE OUTER WORLD (Obsidian Laser-Grid Horizon in GRID mode; Natural Biomes in NOIR mode!)
+    if (this.cityStyle === "grid") this._buildGridOuterWorld(rng);
+    else this._buildOuterBiomes(rng);
 
     // 8. CITY INFRASTRUCTURE: Stepped-Stairs Skybridge, Checkpoint Gate, Roadblock, Traffic Signals & Monorail!
     const bridge = this.kit.buildSkybridge(4.2, 1.8, true);
@@ -1100,6 +1172,110 @@ export class SyndicateWorkbench {
     if (this.onHudUpdate) {
       this.onHudUpdate({ mode: "city", preset: this.activePreset, label: preset.label, seed, mood: this.mood });
     }
+  }
+
+  /**
+   * 360-DEGREE OBSIDIAN MATRIX HORIZON WORLD (For "THE GRID" City Pack!)
+   * Endless glossy blue-black laser grid plain, digital mirror ocean, crystalline obsidian
+   * mountains with blazing cyan/white ridges, and distant silhouetted horizon monoliths!
+   */
+  _buildGridOuterWorld(rng) {
+    const outer = new THREE.Group();
+
+    // 1. Endless Glowing Cyan-on-Obsidian Horizon Laser-Grid Floor (360° surrounding the 84x84 city!)
+    const hTex = (this.tex.gridHorizon || this.tex.plaza).clone();
+    hTex.repeat.set(36, 36);
+    hTex.needsUpdate = true;
+    const gridFloorMat = new THREE.MeshStandardMaterial({
+      map: hTex,
+      emissiveMap: hTex,
+      emissive: new THREE.Color(0x0c4a6e),
+      emissiveIntensity: 0.72,
+      roughness: 0.14,
+      metalness: 0.86,
+    });
+    const gridPlane = new THREE.Mesh(new THREE.PlaneGeometry(310, 310), gridFloorMat);
+    gridPlane.rotation.x = -Math.PI / 2;
+    gridPlane.position.set(0, -0.62, 0);
+    outer.add(gridPlane);
+
+    // Glowing pure-white + ice-cyan perimeter circuit frame around the 84x84 core city!
+    const borderCyan = new THREE.MeshBasicMaterial({ color: 0x38e8ff });
+    const borderWhite = new THREE.MeshBasicMaterial({ color: 0xe0fbff });
+    for (const sz of [-42.4, 42.4]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(85.2, 0.14, 0.24), borderCyan);
+      bar.position.set(0, 0.04, sz);
+      outer.add(bar);
+    }
+    for (const sx of [-42.4, 42.4]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 85.2), borderCyan);
+      bar.position.set(sx, 0.04, 0);
+      outer.add(bar);
+    }
+
+    // 2. East Digital Mirror Sea (x = +42.5 .. +155) with shimmering cyan scan-reflections & floating beacons!
+    const oTex = this.tex.canalWater.clone();
+    oTex.repeat.set(16, 36);
+    oTex.needsUpdate = true;
+    this.oceanMat = new THREE.MeshStandardMaterial({
+      map: oTex,
+      color: 0x05182e,
+      emissive: 0x083358,
+      emissiveIntensity: 0.65,
+      roughness: 0.08,
+      metalness: 0.92,
+    });
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(112, 300), this.oceanMat);
+    sea.rotation.x = -Math.PI / 2;
+    sea.position.set(98, -0.52, 0);
+    outer.add(sea);
+
+    for (const [bx, bz, white] of [[52, -30, true], [56, -10, false], [54, 14, true], [60, 34, false], [74, -20, false], [76, 22, true]]) {
+      const pylon = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), white ? borderWhite : borderCyan);
+      pylon.position.set(bx, 0.55, bz);
+      outer.add(pylon);
+    }
+
+    // 3. North & Northwest Faceted Obsidian Crystal Mountains with Glowing White-Cyan Peak Ridges!
+    const rockObsidian = new THREE.MeshStandardMaterial({ color: 0x050b16, roughness: 0.22, metalness: 0.85, flatShading: true });
+    const peaks = [
+      [-86, -68, 22, 17], [-54, -74, 28, 19], [-20, -80, 32, 21],
+      [16, -74, 25, 18], [48, -72, 20, 15], [-92, -34, 18, 14],
+    ];
+    peaks.forEach(([mx, mz, mh, mr]) => {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(mr, mh, 4), rockObsidian);
+      cone.position.set(mx, mh / 2 - 0.6, mz);
+      cone.rotation.y = Math.PI / 4;
+      const wire = new THREE.Mesh(
+        new THREE.ConeGeometry(mr + 0.14, mh + 0.14, 4),
+        new THREE.MeshBasicMaterial({ color: 0x38e8ff, wireframe: true, transparent: true, opacity: 0.28 })
+      );
+      wire.position.copy(cone.position);
+      wire.rotation.y = Math.PI / 4;
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 6), borderWhite);
+      tip.position.set(mx, mh - 0.5, mz);
+      outer.add(cone, wire, tip);
+    });
+
+    // 4. Distant Horizon Silhouette Mega-Monoliths (West & South — echoing the distant Grid skyline!)
+    const monoMat = new THREE.MeshStandardMaterial({ color: 0x040914, roughness: 0.22, metalness: 0.85 });
+    for (let i = 0; i < 22; i++) {
+      const side = i % 2 === 0 ? "west" : "south";
+      const x = side === "west" ? -56 - rng() * 52 : -44 + rng() * 88;
+      const z = side === "west" ? -38 + rng() * 86 : 56 + rng() * 48;
+      const bw = 3.2 + rng() * 4.5;
+      const bd = 3.2 + rng() * 4.5;
+      const bh = 6.0 + rng() * 16.0;
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), monoMat);
+      tower.position.set(x, bh / 2 - 0.6, z);
+      const spine = new THREE.Mesh(new THREE.BoxGeometry(0.14, bh, 0.14), i % 3 === 0 ? borderWhite : borderCyan);
+      spine.position.set(x + bw / 2, bh / 2 - 0.6, z + bd / 2);
+      const crown = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.14, 0.14, bd + 0.14), borderCyan);
+      crown.position.set(x, bh - 0.55, z);
+      outer.add(tower, spine, crown);
+    }
+
+    this.root.add(outer);
   }
 
   /**
@@ -1591,7 +1767,53 @@ export class SyndicateWorkbench {
     }
 
     // 6. Living Atmosphere Evolution (Quiet Night -> Syndicate Rising -> Elevated Alert -> Crackdown Storm -> Victory Dawn!)
-    if (this.mood === "neon") {
+    if (this.mood === "grid") {
+      if (isVictory) {
+        this.scene.background.setHex(0x031124);
+        this.scene.fog.color.setHex(0x031124);
+        this.sun.color.setHex(0xf0fdff);
+        this.sun.intensity = 1.80;
+        this.rim.color.setHex(0x38e8ff);
+        this.rim.intensity = 1.85;
+        this.magentaFill.color.setHex(0x38e8ff);
+        this.magentaFill.intensity = 0.25;
+        this.searchlightSpeed = 0.72;
+        this.rainSpeedMult = 0.65;
+      } else if (isCrackdown) {
+        this.scene.background.setHex(0x0d0614);
+        this.scene.fog.color.setHex(0x0d0614);
+        this.sun.color.setHex(0xcfe8ff);
+        this.sun.intensity = 1.48;
+        this.rim.color.setHex(0xff6a1a);
+        this.rim.intensity = 1.55;
+        this.magentaFill.color.setHex(0xff2255);
+        this.magentaFill.intensity = 0.45;
+        this.searchlightSpeed = 1.85;
+        this.rainSpeedMult = 1.4;
+      } else if (heat >= 40) {
+        this.scene.background.setHex(0x030a18);
+        this.scene.fog.color.setHex(0x030a18);
+        this.sun.color.setHex(0xe0f7ff);
+        this.sun.intensity = 1.62;
+        this.rim.color.setHex(0x38e8ff);
+        this.rim.intensity = 1.55;
+        this.magentaFill.color.setHex(0xff6a1a);
+        this.magentaFill.intensity = 0.22;
+        this.searchlightSpeed = 1.15;
+        this.rainSpeedMult = 1.05;
+      } else {
+        this.scene.background.setHex(0x020712);
+        this.scene.fog.color.setHex(0x020816);
+        this.sun.color.setHex(0xe0f7ff);
+        this.sun.intensity = 1.65;
+        this.rim.color.setHex(0x38e8ff);
+        this.rim.intensity = 1.55;
+        this.magentaFill.color.setHex(0x38e8ff);
+        this.magentaFill.intensity = 0.08;
+        this.searchlightSpeed = 0.58;
+        this.rainSpeedMult = 0.78;
+      }
+    } else if (this.mood === "neon") {
       if (isVictory) {
         this.scene.background.setHex(0x0a1628);
         this.scene.fog.color.setHex(0x0a1628);
@@ -1663,11 +1885,18 @@ export class SyndicateWorkbench {
     }
   }
 
-  focusBlock(blockId, zoom = 14.5) {
+  focusBlock(blockId, zoom = 14.5, immediate = false) {
     const b = this.gameSnapshot?.blocks?.find((x) => x.id === blockId);
     if (!b) return;
-    this.target.set(b.x, 0.8, b.z);
-    if (zoom) this._setFrustum(zoom);
+    if (immediate) {
+      this.targetGoal = null;
+      this.frustumGoal = null;
+      this.target.set(b.x, 0.8, b.z);
+      if (zoom) this._setFrustum(zoom);
+    } else {
+      this.targetGoal = new THREE.Vector3(b.x, 0.8, b.z);
+      if (zoom) this.frustumGoal = zoom;
+    }
   }
 
   setTutorialTarget(blockId) {
@@ -2350,8 +2579,26 @@ export class SyndicateWorkbench {
     if (this.keys.has("w") || this.keys.has("arrowup")) ky -= 1;
     if (this.keys.has("s") || this.keys.has("arrowdown")) ky += 1;
     if (kx || ky) {
+      this.targetGoal = null;
       this.target.x += (kx * cos + ky * cos) * pan;
       this.target.z += (-kx * cos + ky * cos) * pan;
+    } else if (this.targetGoal && !this.titleOrbit) {
+      const k = Math.min(1, dt * 7.8);
+      this.target.lerp(this.targetGoal, k);
+      if (this.target.distanceTo(this.targetGoal) < 0.04) {
+        this.target.copy(this.targetGoal);
+        this.targetGoal = null;
+      }
+    }
+    if (this.frustumGoal !== null && !this.titleOrbit) {
+      const k = Math.min(1, dt * 7.8);
+      const nextF = this.frustum + (this.frustumGoal - this.frustum) * k;
+      if (Math.abs(nextF - this.frustumGoal) < 0.08) {
+        this._setFrustum(this.frustumGoal);
+        this.frustumGoal = null;
+      } else {
+        this._setFrustum(nextF);
+      }
     }
 
     const dist = 62;

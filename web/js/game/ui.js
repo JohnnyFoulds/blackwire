@@ -1,9 +1,10 @@
-import { SyndicateWorkbench } from "../kit/city_composer.js?v=23";
-import { BlackwireGame, AUGMENTS, FACTIONS, SCENARIOS } from "./rules.js?v=23";
-import { sfx } from "./sfx_v2.js?v=23";
+import { SyndicateWorkbench } from "../kit/city_composer.js?v=24";
+import { BlackwireGame, AUGMENTS, FACTIONS, SCENARIOS } from "./rules.js?v=24";
+import { sfx } from "./sfx_v2.js?v=24";
 
 const SAVE_KEY = "blackwire_v2_save";
 const RECORDS_KEY = "blackwire_records_v1";
+const STYLE_KEY = "blackwire_city_style_v1";
 
 function loadSavedGame() {
   try {
@@ -190,6 +191,31 @@ function persistGame() {
 }
 
 const wb = new SyndicateWorkbench(document.getElementById("stage"), () => {});
+let activeCityStyle = (() => {
+  try {
+    return localStorage.getItem(STYLE_KEY) === "grid" ? "grid" : "noir";
+  } catch {
+    return "noir";
+  }
+})();
+
+function applyCityStyle(styleKey, announce = false) {
+  const key = styleKey === "grid" ? "grid" : "noir";
+  activeCityStyle = key;
+  try { localStorage.setItem(STYLE_KEY, key); } catch {}
+  wb.setCityStyle(key, true);
+  const topBtn = document.getElementById("btn-style");
+  if (topBtn) {
+    topBtn.textContent = key === "grid" ? "GRID" : "NOIR";
+    topBtn.classList.toggle("is-grid", key === "grid");
+  }
+  document.querySelectorAll(".style-pill").forEach((p) => {
+    p.classList.toggle("is-active", p.dataset.style === key);
+  });
+  if (announce) {
+    showToast(key === "grid" ? "City Pack: OBSIDIAN GRID MATRIX" : "City Pack: NEON NOIR METROPOLIS");
+  }
+}
 
 const AGENT_SVG = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none">
   <rect x="5" y="2" width="6" height="5" rx="1" fill="#111827"/>
@@ -1171,6 +1197,17 @@ document.querySelectorAll(".cam-btn").forEach((btn) => {
   });
 });
 
+document.getElementById("btn-style")?.addEventListener("click", () => {
+  sfx.camJump();
+  applyCityStyle(activeCityStyle === "grid" ? "noir" : "grid", true);
+});
+document.querySelectorAll(".style-pill").forEach((pill) => {
+  pill.addEventListener("click", () => {
+    sfx.camJump();
+    applyCityStyle(pill.dataset.style, false);
+  });
+});
+
 document.getElementById("btn-rain").addEventListener("click", (e) => {
   sfx.click();
   const on = wb.toggleRain();
@@ -1336,6 +1373,8 @@ window.addEventListener("keydown", (e) => {
     document.getElementById("btn-endturn").click();
   } else if (e.key.toLowerCase() === "r") {
     document.getElementById("btn-rain").click();
+  } else if (e.key.toLowerCase() === "g") {
+    document.getElementById("btn-style")?.click();
   } else if (e.key.toLowerCase() === "m") {
     document.getElementById("btn-music").click();
   }
@@ -1577,6 +1616,7 @@ document.getElementById("btn-outcome-menu").addEventListener("click", () => {
 });
 
 // Boot live orbiting 3D New Meridian behind the Title Command Deck!
+if (activeCityStyle === "grid") applyCityStyle("grid", false);
 wb.attachGame(game.getSnapshot(), (blockId) => selectBlock(blockId, false), handleBlockHover, handleAmbientClick);
-wb.setCameraPreset("city");
+wb.setCameraPreset("city", true);
 renderAll();

@@ -1415,3 +1415,52 @@ button.is-active {
   color: #67e8f9;
 }
 .er-loc-btn:hover { background: rgba(34, 211, 238, 0.22); color: #fff; }
+
+/* === V24 CITY ARCHITECTURE STYLE PICKER (NEON NOIR vs OBSIDIAN GRID) === */
+.style-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+.style-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(12, 19, 36, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  text-align: left;
+  transition: all 0.16s ease;
+}
+.style-pill:hover {
+  border-color: rgba(56, 232, 255, 0.65);
+  background: rgba(14, 42, 68, 0.45);
+}
+.style-pill.is-active {
+  border-color: #38e8ff;
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.34), rgba(8, 20, 42, 0.92));
+  box-shadow: 0 0 18px rgba(56, 232, 255, 0.24), inset 0 1px 0 rgba(224, 251, 255, 0.28);
+}
+.sp-name {
+  font-family: "Rajdhani", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f8fafc;
+}
+.style-pill.is-active .sp-name { color: #67e8f9; }
+.sp-sub {
+  font-size: 8.5px;
+  line-height: 1.3;
+  color: #94a3b8;
+  font-weight: 400;
+}
+#btn-style.is-grid {
+  background: rgba(56, 232, 255, 0.22);
+  border-color: #e0fbff;
+  color: #ffffff;
+  box-shadow: 0 0 10px rgba(56, 232, 255, 0.35);
+}

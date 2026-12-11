@@ -34,6 +34,17 @@ function toTex(canvas, isColor = true) {
   return tex;
 }
 
+function makePool(r, g, b) {
+  const [c, ctx] = makeCanvas(128, 128);
+  const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
+  grad.addColorStop(0, `rgba(${r},${g},${b},0.68)`);
+  grad.addColorStop(0.5, `rgba(${r},${g},${b},0.30)`);
+  grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  return toTex(c, true);
+}
+
 export function createSyndicateTextures() {
   // 1. Futuristic Rain-Slick Midnight Blue-Slate Cyber Plaza (Color + Bump + Glossy Puddle Roughness!)
   const [cPlaza, ctxP] = makeCanvas(512, 512);
@@ -647,17 +658,6 @@ export function createSyndicateTextures() {
   ctxTr.fillRect(0, 0, 64, 64);
 
   // 19. Soft Light Pools (Warm Sodium, Industrial Green, Cyber Cyan, Neon Magenta!)
-  const makePool = (r, g, b) => {
-    const [c, ctx] = makeCanvas(128, 128);
-    const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
-    grad.addColorStop(0, `rgba(${r},${g},${b},0.68)`);
-    grad.addColorStop(0.5, `rgba(${r},${g},${b},0.30)`);
-    grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 128, 128);
-    return toTex(c, true);
-  };
-
   return {
     plaza: toTex(cPlaza, true),
     plazaBump: toTex(cPlazaB, false),
@@ -697,5 +697,265 @@ export function createSyndicateTextures() {
     poolCyan: makePool(56, 189, 248),
     poolMagenta: makePool(244, 63, 94),
     lightTrail: toTex(cTrail, true),
+  };
+}
+
+/**
+ * Dedicated Obsidian Matrix / Cyber-Grid Procedural Texture Pack:
+ * Pitch-black glossy obsidian architecture, blazing electric-cyan & pure-white edge light-lines,
+ * hexagonal wet-mirror roadways, glowing cyan plaza circuits, and high-contrast geometric vector signs.
+ */
+export function createGridTextures() {
+  const base = createSyndicateTextures();
+
+  // 1. Glossy Obsidian Geometric Grid Plaza (deep black-navy tiles + hairline electric-cyan circuit seams!)
+  const [cPlaza, ctxP] = makeCanvas(512, 512);
+  ctxP.fillStyle = "#060d19";
+  ctxP.fillRect(0, 0, 512, 512);
+  for (let y = 0; y < 512; y += 64) {
+    for (let x = 0; x < 512; x += 64) {
+      const shade = ((x * 11 + y * 19) % 17) / 17;
+      ctxP.fillStyle = `rgba(12, 34, 58, ${0.14 + shade * 0.16})`;
+      ctxP.fillRect(x + 3, y + 3, 58, 58);
+    }
+  }
+  ctxP.strokeStyle = "rgba(34, 211, 238, 0.28)";
+  ctxP.lineWidth = 2;
+  for (let i = 0; i <= 512; i += 64) {
+    ctxP.beginPath(); ctxP.moveTo(i, 0); ctxP.lineTo(i, 512); ctxP.stroke();
+    ctxP.beginPath(); ctxP.moveTo(0, i); ctxP.lineTo(512, i); ctxP.stroke();
+  }
+  // Subtle corner circuit micro-nodes at tile intersections
+  ctxP.fillStyle = "rgba(186, 248, 255, 0.42)";
+  for (let y = 0; y <= 512; y += 128) {
+    for (let x = 0; x <= 512; x += 128) {
+      ctxP.fillRect(x - 2, y - 2, 5, 5);
+    }
+  }
+
+  // 2. Mirror-Black Obsidian Hex-Grid Highway with Blazing White-Cyan Curb Rails!
+  const makeGridRoad = (centerCol, curbOuter, curbCore, hexAlpha = 0.24) => {
+    const [c, ctx] = makeCanvas(512, 512);
+    ctx.fillStyle = "#030710";
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Sleek hexagonal grid surface texture on glossy dark road
+    ctx.strokeStyle = `rgba(56, 232, 255, ${hexAlpha})`;
+    ctx.lineWidth = 1.6;
+    const r = 24;
+    const dx = r * 1.5;
+    const dy = r * Math.sqrt(3);
+    for (let col = -1; col < 16; col++) {
+      for (let row = -1; row < 14; row++) {
+        const cx = col * dx;
+        const cy = row * dy + (col % 2 ? dy / 2 : 0);
+        if (cy < 28 || cy > 484) continue;
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const a = (k * Math.PI) / 3;
+          const px = cx + Math.cos(a) * r;
+          const py = cy + Math.sin(a) * r;
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      }
+    }
+
+    // Glowing continuous cyan halo + pure white-hot curb rails on both road edges!
+    for (const edgeY of [18, 494]) {
+      const g = ctx.createLinearGradient(0, edgeY - 22, 0, edgeY + 22);
+      g.addColorStop(0, "rgba(34,211,238,0)");
+      g.addColorStop(0.5, curbOuter);
+      g.addColorStop(1, "rgba(34,211,238,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, edgeY - 22, 512, 44);
+      ctx.fillStyle = curbCore;
+      ctx.fillRect(0, edgeY - 4, 512, 8);
+    }
+
+    // Crisp geometric dashed center energy line
+    ctx.strokeStyle = centerCol;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(48, 250, 152, 12);
+    ctx.strokeRect(304, 250, 152, 12);
+    return toTex(c, true);
+  };
+
+  const gridRoadAsphalt = makeGridRoad("rgba(103, 232, 249, 0.82)", "rgba(34, 211, 238, 0.55)", "#e0fbff", 0.22);
+  const gridRoadBoulevard = makeGridRoad("#ffffff", "rgba(56, 232, 255, 0.72)", "#ffffff", 0.30);
+  const gridRoadInd = makeGridRoad("rgba(255, 138, 43, 0.85)", "rgba(34, 211, 238, 0.55)", "#d8fbff", 0.20);
+
+  // 3. Crisp Geometric Outlined Crosswalk Intersection (matches overhead Grid reference!)
+  const makeGridInter = (hubCol) => {
+    const [c, ctx] = makeCanvas(512, 512);
+    ctx.fillStyle = "#030710";
+    ctx.fillRect(0, 0, 512, 512);
+    // Corner curb light-bars
+    ctx.strokeStyle = "#d8fbff";
+    ctx.lineWidth = 8;
+    for (const [cx, cy, sx, sy] of [[0, 0, 1, 1], [512, 0, -1, 1], [0, 512, 1, -1], [512, 512, -1, -1]]) {
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * 18, cy);
+      ctx.lineTo(cx + sx * 18, cy + sy * 18);
+      ctx.lineTo(cx, cy + sy * 18);
+      ctx.stroke();
+    }
+    // Outlined hollow glowing cyan crosswalk rectangles on all 4 sides!
+    ctx.strokeStyle = "rgba(125, 244, 255, 0.85)";
+    ctx.lineWidth = 3.5;
+    for (let i = 0; i < 6; i++) {
+      const off = 92 + i * 56;
+      ctx.strokeRect(off, 26, 36, 62);
+      ctx.strokeRect(off, 424, 36, 62);
+      ctx.strokeRect(26, off, 62, 36);
+      ctx.strokeRect(424, off, 62, 36);
+    }
+    // Geometric diamond circuit node in center of intersection
+    ctx.strokeStyle = hubCol;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(256, 178); ctx.lineTo(334, 256); ctx.lineTo(256, 334); ctx.lineTo(178, 256); ctx.closePath();
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,0.55)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(230, 230, 52, 52);
+    return toTex(c, true);
+  };
+  const gridInter = makeGridInter("rgba(56, 232, 255, 0.75)");
+  const gridInterInd = makeGridInter("rgba(255, 138, 43, 0.82)");
+
+  // 4. Endless Blue-Black Laser Horizon Grid Texture (for outer world plane!)
+  const [cHoriz, ctxH] = makeCanvas(512, 512);
+  ctxH.fillStyle = "#020712";
+  ctxH.fillRect(0, 0, 512, 512);
+  // Secondary subtle sub-grid
+  ctxH.strokeStyle = "rgba(14, 116, 144, 0.35)";
+  ctxH.lineWidth = 2;
+  for (let i = 0; i <= 512; i += 64) {
+    ctxH.beginPath(); ctxH.moveTo(i, 0); ctxH.lineTo(i, 512); ctxH.stroke();
+    ctxH.beginPath(); ctxH.moveTo(0, i); ctxH.lineTo(512, i); ctxH.stroke();
+  }
+  // Primary blazing cyan major grid lines + white intersection sparks
+  ctxH.strokeStyle = "rgba(56, 232, 255, 0.85)";
+  ctxH.lineWidth = 4;
+  for (const i of [0, 256, 512]) {
+    ctxH.beginPath(); ctxH.moveTo(i, 0); ctxH.lineTo(i, 512); ctxH.stroke();
+    ctxH.beginPath(); ctxH.moveTo(0, i); ctxH.lineTo(512, i); ctxH.stroke();
+  }
+  ctxH.fillStyle = "#e0fbff";
+  for (const x of [0, 256]) {
+    for (const y of [0, 256]) {
+      ctxH.fillRect(x - 4, y - 4, 8, 8);
+    }
+  }
+
+  // 5. Mirror-Black Digital Water with Razor-Sharp Cyan Scan Reflections
+  const [cWater, ctxW] = makeCanvas(256, 256);
+  ctxW.fillStyle = "#020a16";
+  ctxW.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 8) {
+    ctxW.fillStyle = y % 16 === 0 ? "rgba(56, 232, 255, 0.30)" : "rgba(186, 248, 255, 0.10)";
+    ctxW.fillRect(0, y, 256, 2);
+  }
+
+  // 6. Sleek Obsidian-Glass Circuit Wall Cladding & Dark Mirror Roof
+  const [cWall, ctxWl] = makeCanvas(256, 256);
+  ctxWl.fillStyle = "#070e1c";
+  ctxWl.fillRect(0, 0, 256, 256);
+  ctxWl.strokeStyle = "rgba(56, 232, 255, 0.22)";
+  ctxWl.lineWidth = 2;
+  for (let i = 0; i <= 256; i += 32) {
+    ctxWl.beginPath(); ctxWl.moveTo(i, 0); ctxWl.lineTo(i, 256); ctxWl.stroke();
+  }
+  ctxWl.fillStyle = "rgba(186, 248, 255, 0.32)";
+  ctxWl.fillRect(0, 60, 256, 3);
+  ctxWl.fillRect(0, 188, 256, 3);
+
+  // 7. High-Contrast White/Cyan/Orange Vector Grid Signs
+  const makeGridBillboard = (accent, title, sub) => {
+    const [c, ctx] = makeCanvas(384, 160);
+    ctx.fillStyle = "#040a16";
+    ctx.fillRect(0, 0, 384, 160);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(8, 8, 368, 144);
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(16, 16, 352, 128);
+    // Geometric glowing disc emblem on left
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.arc(68, 80, 32, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(68, 80, 16, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 36px monospace";
+    ctx.textAlign = "left";
+    ctx.fillText(title, 122, 78);
+    ctx.fillStyle = accent;
+    ctx.font = "bold 17px monospace";
+    ctx.fillText(sub, 124, 112);
+    return toTex(c, true);
+  };
+
+  const makeGridVertAd = (accent, line1, line2) => {
+    const [c, ctx] = makeCanvas(160, 384);
+    ctx.fillStyle = "#040a16";
+    ctx.fillRect(0, 0, 160, 384);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(6, 6, 148, 372);
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(80, 96, 40, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(80, 96, 22, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 24px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(line1, 80, 210);
+    ctx.fillStyle = accent;
+    ctx.font = "bold 16px monospace";
+    ctx.fillText(line2, 80, 246);
+    for (let y = 285; y < 350; y += 14) {
+      ctx.fillStyle = y % 28 === 0 ? "#ffffff" : accent;
+      ctx.fillRect(28, y, 104, 4);
+    }
+    return toTex(c, true);
+  };
+
+  return {
+    ...base,
+    plaza: toTex(cPlaza, true),
+    roadAsphalt: gridRoadAsphalt,
+    roadBoulevard: gridRoadBoulevard,
+    roadH: gridRoadInd,
+    interZebra: gridInter,
+    roadInter: gridInterInd,
+    canalWater: toTex(cWater, true),
+    brickWall: toTex(cWall, true),
+    concreteWall: toTex(cWall, true),
+    slateWall: toTex(cWall, true),
+    roofGrid: toTex(cWall, true),
+    rustMetal: toTex(cWall, true),
+    gridHorizon: toTex(cHoriz, true),
+    megaBillboards: [
+      makeGridBillboard("#38e8ff", "BLACKWIRE", "GRID PROTOCOL // 09"),
+      makeGridBillboard("#ff6a1a", "NEXUS CORE", "VECTOR OVERDRIVE"),
+      makeGridBillboard("#e0fbff", "AETHER SYS", "LIGHT MATRIX ONLINE"),
+    ],
+    holoWallAds: [
+      makeGridVertAd("#38e8ff", "GRID-09", "UPLINK"),
+      makeGridVertAd("#ff6a1a", "CORE-X", "VECTOR"),
+      makeGridVertAd("#e0fbff", "AETHER", "SYSTEM"),
+    ],
+    poolWarm: makePool(56, 232, 255),
+    poolGreen: makePool(186, 248, 255),
+    poolCyan: makePool(56, 232, 255),
+    poolMagenta: makePool(255, 106, 26),
   };
 }
