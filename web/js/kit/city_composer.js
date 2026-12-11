@@ -1,7 +1,7 @@
 import * as THREE from "../../vendor/three.module.min.js";
-import { createSyndicateTextures, createGridTextures } from "./textures.js?v=27";
-import { createAssetKit } from "./assets.js?v=27";
-import { createGridAssetKit } from "./grid_assets.js?v=27";
+import { createSyndicateTextures, createGridTextures } from "./textures.js?v=28";
+import { createAssetKit } from "./assets.js?v=28";
+import { createGridAssetKit } from "./grid_assets.js?v=28";
 
 /**
  * Large 8x8 Non-Grid Cyberpunk Metropolis Composer & 36-Piece Asset Kit Gallery (v5).
@@ -130,24 +130,34 @@ export class SyndicateWorkbench {
       460
     );
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    const { renderer, fallbackTier } = this._createRenderer();
+    this.renderer = renderer;
     this.renderer.setSize(w, h);
-    // Cap pixel ratio at 1.5x (saves ~44% fragment work on 2x Retina displays while keeping crisp AA!)
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    this.renderer.shadowMap.enabled = true;
+    // Cap pixel ratio at 1.5x (or 1.0x in fallback software/low-power mode) for crisp performance!
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, fallbackTier > 0 ? 1.0 : 1.5));
+    this.renderer.shadowMap.enabled = fallbackTier < 2;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // Update shadow map cleanly on city rebuild + every 3rd frame (~20Hz) instead of 60Hz!
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.14;
+    this.renderer.domElement.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      this._contextLost = true;
+    });
+    this.renderer.domElement.addEventListener("webglcontextrestored", () => {
+      this._contextLost = false;
+      this.renderer.shadowMap.needsUpdate = true;
+    });
     container.appendChild(this.renderer.domElement);
 
     this.hemi = new THREE.HemisphereLight(0x7dd3fc, 0x10182b, 1.05);
     this.scene.add(this.hemi);
 
-    // 2048x2048 orthographic shadow map = 4x fewer shadow pixels than 4096x4096 with razor-sharp shadows!
-    const shadowRes = 2048;
+    // 2048x2048 orthographic shadow map (or 1024x1024 on constrained GPUs)
+    const maxTex = this.renderer.capabilities.maxTextureSize || 2048;
+    const shadowRes = fallbackTier > 0 ? Math.min(1024, maxTex) : Math.min(2048, maxTex);
     this.sun = new THREE.DirectionalLight(0xaad4ff, 1.55);
     this.sun.position.set(-42, 68, 34);
     this.sun.castShadow = true;
@@ -253,6 +263,8 @@ export class SyndicateWorkbench {
     this._fps = 60;
     this._exposePerf();
 
+    this.setMood = this.setMood.bind(this);
+    this._contextLost = false;
     this._bindEvents();
     this._initRain();
     if (this.cityStyle === "grid" && this.rainLines?.material) {
@@ -263,6 +275,29 @@ export class SyndicateWorkbench {
     this._applyMoodLighting(this.mood);
     this.buildCity(this.seed);
     this._animate();
+  }
+
+  /** Progressive 4-tier WebGLRenderer initializer — survives MSAA/high-perf/GPU-blocklist restrictions */
+  _createRenderer() {
+    const tiers = [
+      { antialias: true, powerPreference: "high-performance" },
+      { antialias: false, powerPreference: "default" },
+      { antialias: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: false },
+      { antialias: false, alpha: false, depth: true, stencil: false, failIfMajorPerformanceCaveat: false },
+    ];
+    let lastErr = null;
+    for (let i = 0; i < tiers.length; i++) {
+      try {
+        const canvas = document.createElement("canvas");
+        const renderer = new THREE.WebGLRenderer({ canvas, ...tiers[i] });
+        if (renderer && renderer.getContext()) {
+          return { renderer, fallbackTier: i };
+        }
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr || new Error("Error creating WebGL context.");
   }
 
   _initRain() {
@@ -3498,6 +3533,8 @@ export class SyndicateWorkbench {
       }
     }
 
-    this.renderer.render(this.scene, this.camera);
+    if (!this._contextLost) {
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 }

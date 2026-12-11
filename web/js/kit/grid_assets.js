@@ -1,5 +1,5 @@
 import * as THREE from "../../vendor/three.module.min.js";
-import { createAssetKit } from "./assets.js?v=27";
+import { createAssetKit } from "./assets.js?v=28";
 
 /**
  * OBSIDIAN GRID / MATRIX 3D Architectural Asset Pack (v1)

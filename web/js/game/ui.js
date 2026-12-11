@@ -1,6 +1,6 @@
-import { SyndicateWorkbench } from "../kit/city_composer.js?v=27";
-import { BlackwireGame, AUGMENTS, FACTIONS, SCENARIOS } from "./rules.js?v=27";
-import { sfx } from "./sfx_v2.js?v=27";
+import { SyndicateWorkbench } from "../kit/city_composer.js?v=28";
+import { BlackwireGame, AUGMENTS, FACTIONS, SCENARIOS } from "./rules.js?v=28";
+import { sfx } from "./sfx_v2.js?v=28";
 
 const SAVE_KEY = "blackwire_v2_save";
 const RECORDS_KEY = "blackwire_records_v1";
@@ -204,7 +204,15 @@ let activeCityStyle = (() => {
 function reportBootError(err) {
   const box = document.getElementById("boot-error");
   const msgEl = document.getElementById("boot-error-msg");
-  if (msgEl) msgEl.textContent = err?.message || String(err || "Unknown initialization error");
+  const raw = err?.message || String(err || "Unknown initialization error");
+  if (msgEl) {
+    if (/webgl|context/i.test(raw)) {
+      msgEl.innerHTML =
+        `<b>${raw}</b><br>Your browser blocked 3D WebGL (this happens after a prior heavy GPU crash, too many open 3D tabs, or if Hardware Acceleration is off). <b>Quit &amp; reopen your browser (Cmd+Q)</b> or enable Graphics Acceleration in browser settings, then reload.`;
+    } else {
+      msgEl.textContent = raw;
+    }
+  }
   if (box) box.hidden = false;
   console.error("[BLACKWIRE boot error]", err);
 }
