@@ -638,6 +638,7 @@ button.is-active {
   flex-shrink: 0;
 }
 .pl-row small.voc { background: rgba(244, 63, 94, 0.22); color: #fda4af; }
+.pl-row small.grid { background: rgba(56, 232, 255, 0.18); color: #67e8f9; }
 
 /* 3D LANDMARK HOVER CURSOR TOOLTIP */
 .hover-tip {

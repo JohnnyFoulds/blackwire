@@ -1,19 +1,22 @@
 {
-  "version": 5,
+  "version": 6,
   "provider": "adaptive",
   "directory": "./audio/",
-  "mix_standard": "3-Bus Relative Mix (Voice 0dB, Tactical SFX -3dB, Single-Track Music -12dB + sidechain ducking)",
+  "mix_standard": "3-Bus Relative Mix (Voice 88%, Tactical SFX 68%, Single-Track Theme Soundtrack 34% + sidechain ducking)",
   "installed": [
-    "sfx_cyber_rain.mp3",
-    "midtown_rain_noir.mp3",
-    "midnight_ramen_neon.mp3",
-    "gridline_overture.mp3",
-    "ghost_in_the_mainframe.mp3",
-    "wires_and_gold.mp3",
+    "grid_horizon_overture.mp3",
+    "vector_pursuit.mp3",
+    "obsidian_pulse.mp3",
     "neon_meridian_theme.mp3",
+    "wires_and_gold.mp3",
     "static_in_the_pulse.mp3",
     "chrome_and_sirens.mp3",
     "crown_of_glass.mp3",
+    "gridline_overture.mp3",
+    "ghost_in_the_mainframe.mp3",
+    "midtown_rain_noir.mp3",
+    "midnight_ramen_neon.mp3",
+    "sfx_cyber_rain.mp3",
     "sfx_emp_blackout.mp3",
     "sfx_chopper_pass.mp3",
     "vo_deploy.mp3",
@@ -25,65 +28,171 @@
     "vo_turn_ready.mp3"
   ],
   "playlist": [
-    "midnight_rain_focus",
+    "neon_meridian_theme",
+    "wires_and_gold",
+    "static_in_the_pulse",
+    "chrome_and_sirens",
+    "crown_of_glass",
+    "grid_horizon_overture",
+    "vector_pursuit",
+    "obsidian_pulse",
+    "gridline_overture",
+    "ghost_in_the_mainframe",
+    "midtown_rain_noir",
+    "midnight_ramen_neon",
+    "midnight_rain_focus"
+  ],
+  "focus_playlist": [
+    "obsidian_pulse",
     "midtown_rain_noir",
     "midnight_ramen_neon",
     "gridline_overture",
     "ghost_in_the_mainframe",
-    "wires_and_gold",
-    "neon_meridian_theme",
-    "static_in_the_pulse",
-    "chrome_and_sirens",
-    "crown_of_glass"
+    "vector_pursuit",
+    "midnight_rain_focus"
   ],
-  "focus_playlist": [
-    "midnight_rain_focus",
-    "midtown_rain_noir",
-    "midnight_ramen_neon",
-    "gridline_overture",
-    "ghost_in_the_mainframe"
-  ],
+  "theme_playlists": {
+    "noir": [
+      "neon_meridian_theme",
+      "wires_and_gold",
+      "static_in_the_pulse",
+      "chrome_and_sirens",
+      "crown_of_glass",
+      "gridline_overture",
+      "midtown_rain_noir",
+      "midnight_ramen_neon",
+      "ghost_in_the_mainframe",
+      "midnight_rain_focus"
+    ],
+    "grid": [
+      "grid_horizon_overture",
+      "vector_pursuit",
+      "obsidian_pulse",
+      "gridline_overture",
+      "ghost_in_the_mainframe"
+    ]
+  },
+  "theme_focus_playlists": {
+    "noir": [
+      "midtown_rain_noir",
+      "midnight_ramen_neon",
+      "gridline_overture",
+      "ghost_in_the_mainframe",
+      "midnight_rain_focus"
+    ],
+    "grid": [
+      "obsidian_pulse",
+      "vector_pursuit",
+      "gridline_overture",
+      "ghost_in_the_mainframe"
+    ]
+  },
   "pools": {
-    "title": ["midnight_rain_focus", "gridline_overture", "midtown_rain_noir"],
-    "low_heat": ["midnight_rain_focus", "midtown_rain_noir", "midnight_ramen_neon", "gridline_overture", "wires_and_gold"],
-    "elevated_heat": ["ghost_in_the_mainframe", "gridline_overture", "wires_and_gold", "neon_meridian_theme"],
-    "club": ["static_in_the_pulse", "midnight_ramen_neon", "wires_and_gold"],
-    "crackdown": ["chrome_and_sirens", "ghost_in_the_mainframe", "static_in_the_pulse"],
-    "victory": ["crown_of_glass", "gridline_overture"],
+    "title": ["neon_meridian_theme", "wires_and_gold", "gridline_overture"],
+    "low_heat": ["neon_meridian_theme", "wires_and_gold", "midtown_rain_noir", "midnight_ramen_neon", "gridline_overture"],
+    "elevated_heat": ["wires_and_gold", "static_in_the_pulse", "ghost_in_the_mainframe", "neon_meridian_theme"],
+    "club": ["static_in_the_pulse", "wires_and_gold", "midnight_ramen_neon"],
+    "crackdown": ["chrome_and_sirens", "static_in_the_pulse", "ghost_in_the_mainframe"],
+    "victory": ["crown_of_glass", "neon_meridian_theme"],
     "defeat": ["midtown_rain_noir", "midnight_rain_focus"]
   },
+  "theme_pools": {
+    "noir": {
+      "title": ["neon_meridian_theme", "wires_and_gold", "gridline_overture"],
+      "low_heat": ["neon_meridian_theme", "wires_and_gold", "midtown_rain_noir", "midnight_ramen_neon", "gridline_overture"],
+      "elevated_heat": ["wires_and_gold", "static_in_the_pulse", "ghost_in_the_mainframe", "neon_meridian_theme"],
+      "club": ["static_in_the_pulse", "wires_and_gold", "midnight_ramen_neon"],
+      "crackdown": ["chrome_and_sirens", "static_in_the_pulse", "ghost_in_the_mainframe"],
+      "victory": ["crown_of_glass", "neon_meridian_theme"],
+      "defeat": ["midtown_rain_noir", "midnight_rain_focus"]
+    },
+    "grid": {
+      "title": ["grid_horizon_overture", "obsidian_pulse", "vector_pursuit"],
+      "low_heat": ["grid_horizon_overture", "obsidian_pulse", "gridline_overture"],
+      "elevated_heat": ["vector_pursuit", "grid_horizon_overture", "ghost_in_the_mainframe"],
+      "club": ["vector_pursuit", "grid_horizon_overture"],
+      "crackdown": ["vector_pursuit", "ghost_in_the_mainframe"],
+      "victory": ["grid_horizon_overture", "gridline_overture"],
+      "defeat": ["obsidian_pulse", "gridline_overture"]
+    }
+  },
   "tracks": {
-    "midnight_rain_focus": {
-      "file": "sfx_cyber_rain.mp3",
-      "title": "Midnight Rain (Ambient)",
+    "grid_horizon_overture": {
+      "file": "grid_horizon_overture.mp3",
+      "title": "Grid Horizon Overture",
+      "theme": "grid",
+      "has_vocals": true,
+      "focus": false,
+      "bpm": 134,
+      "trim": 0.94
+    },
+    "vector_pursuit": {
+      "file": "vector_pursuit.mp3",
+      "title": "Vector Pursuit",
+      "theme": "grid",
       "has_vocals": false,
       "focus": true,
-      "seamlessLoop": true,
-      "trimStart": 0.28,
-      "trimEnd": 0.65,
-      "loopCycles": 3,
-      "bpm": 76,
+      "bpm": 132,
+      "trim": 0.92
+    },
+    "obsidian_pulse": {
+      "file": "obsidian_pulse.mp3",
+      "title": "Obsidian Pulse",
+      "theme": "grid",
+      "has_vocals": false,
+      "focus": true,
+      "bpm": 94,
+      "trim": 0.94
+    },
+    "neon_meridian_theme": {
+      "file": "neon_meridian_theme.mp3",
+      "title": "Neon Meridian (Blackwire)",
+      "theme": "noir",
+      "has_vocals": true,
+      "focus": false,
+      "bpm": 98,
+      "trim": 0.92
+    },
+    "wires_and_gold": {
+      "file": "wires_and_gold.mp3",
+      "title": "Wires & Gold",
+      "theme": "noir",
+      "has_vocals": true,
+      "focus": false,
+      "bpm": 102,
+      "trim": 0.92
+    },
+    "static_in_the_pulse": {
+      "file": "static_in_the_pulse.mp3",
+      "title": "Static in the Pulse",
+      "theme": "noir",
+      "has_vocals": true,
+      "focus": false,
+      "bpm": 124,
       "trim": 0.88
     },
-    "midtown_rain_noir": {
-      "file": "midtown_rain_noir.mp3",
-      "title": "Rain Over New Meridian",
-      "has_vocals": false,
-      "focus": true,
-      "bpm": 92,
-      "trim": 0.90
+    "chrome_and_sirens": {
+      "file": "chrome_and_sirens.mp3",
+      "title": "Chrome & Sirens",
+      "theme": "noir",
+      "has_vocals": true,
+      "focus": false,
+      "bpm": 130,
+      "trim": 0.86
     },
-    "midnight_ramen_neon": {
-      "file": "midnight_ramen_neon.mp3",
-      "title": "Midnight Ramen & Neon",
-      "has_vocals": false,
-      "focus": true,
-      "bpm": 84,
-      "trim": 0.90
+    "crown_of_glass": {
+      "file": "crown_of_glass.mp3",
+      "title": "Crown of Glass",
+      "theme": "noir",
+      "has_vocals": true,
+      "focus": false,
+      "bpm": 108,
+      "trim": 0.94
     },
     "gridline_overture": {
       "file": "gridline_overture.mp3",
       "title": "Gridline Overture",
+      "theme": "grid",
       "has_vocals": false,
       "focus": true,
       "bpm": 106,
@@ -92,50 +201,42 @@
     "ghost_in_the_mainframe": {
       "file": "ghost_in_the_mainframe.mp3",
       "title": "Ghost in the Mainframe",
+      "theme": "grid",
       "has_vocals": false,
       "focus": true,
       "bpm": 114,
       "trim": 0.90
     },
-    "wires_and_gold": {
-      "file": "wires_and_gold.mp3",
-      "title": "Wires & Gold",
-      "has_vocals": true,
-      "focus": false,
-      "bpm": 102,
-      "trim": 0.92
-    },
-    "neon_meridian_theme": {
-      "file": "neon_meridian_theme.mp3",
-      "title": "Neon Meridian (Blackwire)",
-      "has_vocals": true,
-      "focus": false,
-      "bpm": 98,
+    "midtown_rain_noir": {
+      "file": "midtown_rain_noir.mp3",
+      "title": "Rain Over New Meridian",
+      "theme": "noir",
+      "has_vocals": false,
+      "focus": true,
+      "bpm": 92,
       "trim": 0.90
     },
-    "static_in_the_pulse": {
-      "file": "static_in_the_pulse.mp3",
-      "title": "Static in the Pulse",
-      "has_vocals": true,
-      "focus": false,
-      "bpm": 124,
-      "trim": 0.86
+    "midnight_ramen_neon": {
+      "file": "midnight_ramen_neon.mp3",
+      "title": "Midnight Ramen & Neon",
+      "theme": "noir",
+      "has_vocals": false,
+      "focus": true,
+      "bpm": 84,
+      "trim": 0.90
     },
-    "chrome_and_sirens": {
-      "file": "chrome_and_sirens.mp3",
-      "title": "Chrome & Sirens",
-      "has_vocals": true,
-      "focus": false,
-      "bpm": 130,
-      "trim": 0.84
-    },
-    "crown_of_glass": {
-      "file": "crown_of_glass.mp3",
-      "title": "Crown of Glass",
-      "has_vocals": true,
-      "focus": false,
-      "bpm": 108,
-      "trim": 0.94
+    "midnight_rain_focus": {
+      "file": "sfx_cyber_rain.mp3",
+      "title": "Midnight Rain (Ambient)",
+      "theme": "noir",
+      "has_vocals": false,
+      "focus": true,
+      "seamlessLoop": true,
+      "trimStart": 0.28,
+      "trimEnd": 0.65,
+      "loopCycles": 3,
+      "bpm": 76,
+      "trim": 0.88
     }
   },
   "sfx": {

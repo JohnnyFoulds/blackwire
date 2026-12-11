@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#070c18">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@600;700&display=swap">
-  <link rel="stylesheet" href="./css/blackwire_v2.css?v=29">
+  <link rel="stylesheet" href="./css/blackwire_v2.css?v=31">
   <script type="importmap">
     {
       "imports": {
@@ -66,12 +66,12 @@
   <div class="mix-popover" id="mix-popover" hidden>
     <div class="mix-head">
       <span>AUDIO MIXER</span>
-      <button id="btn-mix-reset" title="Restore reference mix (Voice 88%, SFX 68%, Music 24%)">RESET</button>
+      <button id="btn-mix-reset" title="Restore reference mix (Voice 88%, SFX 68%, Music 34%)">RESET</button>
     </div>
     <label class="mix-row">
       <span>MUSIC</span>
-      <input type="range" id="mix-music" min="0" max="100" value="24">
-      <b id="mix-music-v">24%</b>
+      <input type="range" id="mix-music" min="0" max="100" value="34">
+      <b id="mix-music-v">34%</b>
     </label>
     <label class="mix-row">
       <span>SFX</span>
@@ -158,7 +158,7 @@
     <!-- COMPACT CYBERPUNK MEDIA PLAYER DECK -->
     <div class="media-deck" id="media-deck">
       <div class="media-meta">
-        <span class="media-title" id="now-playing" title="Now Playing">Gridline Overture</span>
+        <span class="media-title" id="now-playing" title="Now Playing">Neon Meridian (Blackwire)</span>
         <span class="media-time" id="media-time">0:00/0:00</span>
       </div>
       <div class="media-scrub" id="media-scrub" title="Click to seek">
@@ -168,9 +168,9 @@
         <button id="mp-prev" title="Previous Track / Restart">⏮</button>
         <button id="mp-play" class="is-active" title="Play / Pause Soundtrack">⏸</button>
         <button id="mp-next" title="Next Track">⏭</button>
-        <button id="mp-focus" class="is-active" title="Toggle Calm Focus Ambient/Instrumentals vs Full Soundtrack">FOC</button>
+        <button id="mp-focus" title="Toggle Full Vocal/Symphonic Soundtrack (ALL) vs Calm Ambient Only (FOC)">ALL</button>
         <button id="mp-shuffle" class="is-active" title="Toggle Non-Repeating Shuffle vs Album Order">🔀</button>
-        <button id="mp-list" title="Open Adaptive Soundtrack Tracklist">☰</button>
+        <button id="mp-list" title="Open 13-Track Noir & Grid Soundtrack">☰</button>
       </div>
     </div>
   </aside>
@@ -350,6 +350,6 @@
       }, 6500);
     })();
   </script>
-  <script type="module" src="./js/game/ui.js?v=30"></script>
+  <script type="module" src="./js/game/ui.js?v=31"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 import { SyndicateWorkbench } from "../kit/city_composer.js?v=30";
 import { BlackwireGame, AUGMENTS, FACTIONS, SCENARIOS } from "./rules.js?v=29";
-import { sfx } from "./sfx_v2.js?v=28";
+import { sfx } from "./sfx_v2.js?v=31";
 
 const SAVE_KEY = "blackwire_v2_save";
 const RECORDS_KEY = "blackwire_records_v1";
@@ -253,9 +253,15 @@ function applyCityStyle(styleKey, announce = false) {
   activeCityStyle = key;
   try { localStorage.setItem(STYLE_KEY, key); } catch {}
   wb.setCityStyle(key, true);
+  sfx.setCityTheme(key, true);
   syncStyleButtons(key);
+  renderMediaPlayer();
   if (announce) {
-    showToast(key === "grid" ? "City Pack: OBSIDIAN GRID MATRIX" : "City Pack: NEON NOIR METROPOLIS");
+    showToast(
+      key === "grid"
+        ? "OBSIDIAN GRID MATRIX · Symphonic Grid Score"
+        : "NEON NOIR METROPOLIS · Cyberpunk Noir Score"
+    );
   }
 }
 
@@ -1335,7 +1341,7 @@ document.getElementById("btn-mix-reset").addEventListener("click", () => {
   sfx.resetMix();
   syncMixSliders();
   sfx.click();
-  showToast("Restored reference mix (Voice 88% · SFX 68% · Music 24%)");
+  showToast("Restored reference mix (Voice 88% · SFX 68% · Music 34%)");
 });
 
 // Title Menu & Missions Submenu Navigation
@@ -1614,7 +1620,7 @@ function renderMediaPlayer() {
     focBtn.classList.toggle("is-active", st.focusMode);
   }
   if (shufBtn) shufBtn.classList.toggle("is-active", st.shuffleOn);
-  if (plMode) plMode.textContent = `${st.focusMode ? "FOCUS" : "FULL"} · ${st.shuffleOn ? "SHUFFLE" : "ORDER"}`;
+  if (plMode) plMode.textContent = `${(st.theme || "noir").toUpperCase()} · ${st.focusMode ? "FOCUS" : "FULL"}`;
 
   const plPop = document.getElementById("playlist-popover");
   if (plPop && !plPop.hidden) renderPlaylistItems(st.key);
@@ -1628,10 +1634,11 @@ function renderPlaylistItems(activeKey) {
   list.forEach((tr, idx) => {
     const btn = document.createElement("button");
     btn.className = `pl-row${tr.key === activeKey ? " is-current" : ""}`;
-    const tag = tr.seamlessLoop ? "AMB" : tr.has_vocals ? "VOC" : "INST";
+    const thTag = tr.theme === "grid" ? "GRID" : "NOIR";
+    const kindTag = tr.seamlessLoop ? "AMB" : tr.has_vocals ? "VOC" : "INST";
     btn.innerHTML = `
       <span>${tr.key === activeKey ? "▶ " : `${idx + 1}. `}${tr.title}</span>
-      <small class="${tr.has_vocals ? "voc" : ""}">${tag}</small>
+      <small class="${tr.has_vocals ? "voc" : tr.theme === "grid" ? "grid" : ""}">${thTag}·${kindTag}</small>
     `;
     btn.addEventListener("click", () => {
       sfx.playTrackByKey(tr.key);
@@ -1662,7 +1669,7 @@ document.getElementById("mp-next")?.addEventListener("click", () => {
 document.getElementById("mp-focus")?.addEventListener("click", () => {
   const on = sfx.toggleFocusMode();
   renderMediaPlayer();
-  showToast(on ? "Focus Mode ON (calm ambient & instrumentals only)" : "Full Soundtrack (all 10 vocal & instrumental tracks)");
+  showToast(on ? "Focus Mode ON (calm instrumentals & ambient only)" : "Full Soundtrack ON (all vocal & symphonic anthems)");
 });
 document.getElementById("mp-shuffle")?.addEventListener("click", () => {
   const on = sfx.toggleShuffle();
@@ -1695,6 +1702,7 @@ document.getElementById("btn-outcome-menu").addEventListener("click", () => {
 
 // Boot live orbiting 3D New Meridian behind the Title Command Deck!
 try {
+  sfx.setCityTheme(activeCityStyle, false);
   syncStyleButtons(activeCityStyle);
   wb.attachGame(game.getSnapshot(), (blockId) => selectBlock(blockId, false), handleBlockHover, handleAmbientClick);
   wb.setCameraPreset("city", true);

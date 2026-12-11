@@ -17,10 +17,10 @@
  *       and Tactical Alert pings.
  */
 
-const MIX_STORAGE_KEY = "blackwire_audio_mix_v2";
+const MIX_STORAGE_KEY = "blackwire_audio_mix_v3";
 
 const DEFAULT_MIX = {
-  music: 0.24,
+  music: 0.34,
   sfx: 0.68,
   vo: 0.88,
 };
@@ -44,15 +44,19 @@ class BlackwireAudioEngine {
     this.availableSfx = new Map();
     this.playlistKeys = [];
     this.focusKeys = [];
+    this.themePlaylists = {};
+    this.themeFocusPlaylists = {};
     this.pools = {};
+    this.themePools = {};
 
-    // Media player state: FOCUS (calm ambient/instrumentals) vs FULL, plus non-repeating shuffle bag!
-    this.focusMode = true;
+    // Media player state: FULL vocal/anthemic soundtrack ON by default (FOC is 1-click calm ambient toggle!)
+    this.cityTheme = "noir"; // "noir" | "grid"
+    this.focusMode = false;
     this.shuffleOn = true;
     this.shuffleBag = [];
     this.playHistory = [];
     this.currentMood = "title";
-    this.currentTrackKey = "midnight_rain_focus";
+    this.currentTrackKey = "neon_meridian_theme";
     this.manualTrackOverride = false;
     this.ambientCycleCount = 0;
 
@@ -152,8 +156,48 @@ class BlackwireAudioEngine {
   }
 
   _activeKeys() {
+    const themeMap = this.focusMode ? this.themeFocusPlaylists : this.themePlaylists;
+    const themed = themeMap?.[this.cityTheme];
+    if (Array.isArray(themed) && themed.length) return themed;
     const keys = this.focusMode && this.focusKeys.length ? this.focusKeys : this.playlistKeys;
     return keys.length ? keys : this.playlistKeys;
+  }
+
+  _activePools() {
+    return this.themePools?.[this.cityTheme] || this.pools || {};
+  }
+
+  /** Switch soundtrack & tactical SFX palette live between "noir" and "grid" worlds! */
+  setCityTheme(themeKey, crossfadeNow = true) {
+    const key = themeKey === "grid" ? "grid" : "noir";
+    const changed = this.cityTheme !== key;
+    this.cityTheme = key;
+    const active = this._activeKeys();
+    const heroKey =
+      active[0] ||
+      (key === "grid"
+        ? this.focusMode
+          ? "obsidian_pulse"
+          : "grid_horizon_overture"
+        : this.focusMode
+        ? "midtown_rain_noir"
+        : "neon_meridian_theme");
+
+    this._refillShuffleBag(heroKey);
+
+    if (changed || !active.includes(this.currentTrackKey)) {
+      this.manualTrackOverride = false;
+      this.ambientCycleCount = 0;
+      if (crossfadeNow && this.unlocked && this.musicEnabled && this.availableTracks.has(heroKey)) {
+        this._playTrack(heroKey, true, 1400);
+      } else {
+        this.currentTrackKey = this.availableTracks.has(heroKey) ? heroKey : heroKey;
+        this._notifyTrackChange();
+      }
+    } else {
+      this._notifyTrackChange();
+    }
+    return this.cityTheme;
   }
 
   _refillShuffleBag(excludeKey = null) {
@@ -190,7 +234,7 @@ class BlackwireAudioEngine {
 
   async _loadManifest() {
     try {
-      const res = await fetch("./audio/tracks.json?v=23");
+      const res = await fetch("./audio/tracks.json?v=31");
       if (!res.ok) return;
       this.manifest = await res.json();
       const dir = this.manifest.directory || "./audio/";
@@ -211,10 +255,23 @@ class BlackwireAudioEngine {
       this.playlistKeys = rawPlaylist.filter((k) => this.availableTracks.has(k));
       const rawFocus = this.manifest.focus_playlist || this.playlistKeys.filter((k) => this.availableTracks.get(k)?.focus);
       this.focusKeys = rawFocus.filter((k) => this.availableTracks.has(k));
-      this.pools = this.manifest.pools || {};
 
-      if (!this.availableTracks.has(this.currentTrackKey) && this.playlistKeys.length) {
-        this.currentTrackKey = this._activeKeys()[0];
+      this.themePlaylists = {};
+      for (const [tk, arr] of Object.entries(this.manifest.theme_playlists || {})) {
+        this.themePlaylists[tk] = (arr || []).filter((k) => this.availableTracks.has(k));
+      }
+      this.themeFocusPlaylists = {};
+      for (const [tk, arr] of Object.entries(this.manifest.theme_focus_playlists || {})) {
+        this.themeFocusPlaylists[tk] = (arr || []).filter((k) => this.availableTracks.has(k));
+      }
+      this.pools = this.manifest.pools || {};
+      this.themePools = this.manifest.theme_pools || {};
+
+      const active = this._activeKeys();
+      if (!active.includes(this.currentTrackKey) && active.length) {
+        this.currentTrackKey = active[0];
+      } else if (!this.availableTracks.has(this.currentTrackKey) && this.playlistKeys.length) {
+        this.currentTrackKey = this.playlistKeys[0];
       }
       this._refillShuffleBag(this.currentTrackKey);
 
@@ -338,7 +395,8 @@ class BlackwireAudioEngine {
 
     // Never interrupt an active song on routine clicks; only transition on major campaign shifts if not in calm focus lock
     if (urgentSwitch && !this.manualTrackOverride && !this.focusMode) {
-      const targetPool = this.pools[mood] || this._activeKeys();
+      const pools = this._activePools();
+      const targetPool = pools[mood] || this._activeKeys();
       if (!targetPool.includes(this.currentTrackKey)) {
         const nextKey = this._dequeueNextAutoTrack(targetPool);
         if (this.unlocked && this.musicEnabled) this._playTrack(nextKey, true);
@@ -353,7 +411,10 @@ class BlackwireAudioEngine {
   // === FULL MEDIA PLAYER CONTROLS ===
 
   getPlaylist() {
-    return this.playlistKeys.map((k) => this.availableTracks.get(k)).filter(Boolean);
+    // Show active theme's tracks first so the tracklist feels tailored to NOIR vs GRID, with all 13 tracks playable!
+    const primary = this.themePlaylists?.[this.cityTheme] || [];
+    const ordered = [...primary, ...this.playlistKeys.filter((k) => !primary.includes(k))];
+    return ordered.map((k) => this.availableTracks.get(k)).filter(Boolean);
   }
 
   getPlayerState() {
@@ -366,6 +427,7 @@ class BlackwireAudioEngine {
     return {
       key: meta?.key || this.currentTrackKey,
       title: meta?.title || "Loading Tracks...",
+      theme: this.cityTheme,
       hasVocals: Boolean(meta?.has_vocals),
       focusMode: this.focusMode,
       bpm: meta?.bpm || 0,
@@ -536,7 +598,8 @@ class BlackwireAudioEngine {
       if (this.playHistory.length > 20) this.playHistory.shift();
       this.manualTrackOverride = false;
       this.ambientCycleCount = 0;
-      const pool = this.shuffleOn ? (this.pools[this.currentMood] || null) : null;
+      const pools = this._activePools();
+      const pool = this.shuffleOn ? (pools[this.currentMood] || null) : null;
       const freshKey = this._dequeueNextAutoTrack(pool);
       this._playTrack(freshKey, true, 2600, false);
     };
@@ -725,10 +788,16 @@ class BlackwireAudioEngine {
       if (this._playClipOneShot("chopper_flyby", false, 0.56, 3000)) return;
       for (let i = 0; i < 5; i++) this._tone(68, 0.06, "triangle", 0.16, 40, i * 0.09);
     } else if (unit === "cycle") {
-      // Sleek electric Light Cycle turbine whine & acceleration sweep
-      this._tone(190, 0.34, "sawtooth", 0.055, 720, 0);
-      this._tone(380, 0.28, "sine", 0.09, 1180, 0.05);
-      this._noiseBurst(0.24, 1800, 0.045, 0.04);
+      // Sleek electric Light Cycle turbine whine (pure resonant crystalline harmonic sweep in Grid mode!)
+      if (this.cityTheme === "grid") {
+        this._tone(240, 0.36, "sawtooth", 0.045, 960, 0);
+        this._tone(480, 0.34, "sine", 0.095, 1440, 0.03);
+        this._tone(720, 0.28, "triangle", 0.055, 1920, 0.07);
+      } else {
+        this._tone(190, 0.34, "sawtooth", 0.055, 720, 0);
+        this._tone(380, 0.28, "sine", 0.09, 1180, 0.05);
+        this._noiseBurst(0.24, 1800, 0.045, 0.04);
+      }
     } else if (unit === "drone") {
       // High-tech EMP quad-rotor whine
       this._tone(620, 0.26, "sine", 0.075, 1280, 0);
@@ -749,14 +818,24 @@ class BlackwireAudioEngine {
     }
   }
 
-  /** Crisp glass-tech UI click */
+  /** Crisp glass-tech UI click (crystalline harmonic chime in Grid mode) */
   click() {
-    this._tone(840, 0.032, "sine", 0.075, 1080);
+    if (this.cityTheme === "grid") {
+      this._tone(1180, 0.042, "sine", 0.07, 1760);
+      this._tone(1760, 0.038, "triangle", 0.035, 2340, 0.012);
+    } else {
+      this._tone(840, 0.032, "sine", 0.075, 1080);
+    }
   }
   /** Sleek camera / radar district jump */
   camJump() {
-    this._noiseBurst(0.09, 2200, 0.035, 0);
-    this._tone(520, 0.07, "sine", 0.06, 780, 0);
+    if (this.cityTheme === "grid") {
+      this._tone(660, 0.09, "sine", 0.065, 1320, 0);
+      this._tone(990, 0.11, "triangle", 0.04, 1980, 0.025);
+    } else {
+      this._noiseBurst(0.09, 2200, 0.035, 0);
+      this._tone(520, 0.07, "sine", 0.06, 780, 0);
+    }
   }
   /** Cash Siphon cred-chip digital payout cascade */
   siphon() {
@@ -767,9 +846,15 @@ class BlackwireAudioEngine {
   /** Territory captured lock-in confirmation */
   takeover() {
     this.duckMusic(0.66, 1500);
-    this._tone(280, 0.12, "triangle", 0.11, 420, 0.04);
-    this._tone(440, 0.18, "sine", 0.12, 660, 0.12);
-    this._tone(660, 0.22, "sine", 0.10, 880, 0.22);
+    if (this.cityTheme === "grid") {
+      this._tone(330, 0.14, "sine", 0.10, 495, 0.03);
+      this._tone(660, 0.22, "sine", 0.11, 990, 0.10);
+      this._tone(990, 0.28, "triangle", 0.08, 1320, 0.18);
+    } else {
+      this._tone(280, 0.12, "triangle", 0.11, 420, 0.04);
+      this._tone(440, 0.18, "sine", 0.12, 660, 0.12);
+      this._tone(660, 0.22, "sine", 0.10, 880, 0.22);
+    }
   }
   /** Power Substation EMP Blackout discharge */
   blackout() {
@@ -806,8 +891,13 @@ class BlackwireAudioEngine {
   }
   /** End Turn mechanical relay + income ping */
   endTurn() {
-    this._noiseBurst(0.06, 900, 0.05, 0);
-    this._tone(340, 0.10, "sine", 0.085, 510, 0.04);
+    if (this.cityTheme === "grid") {
+      this._tone(440, 0.11, "sine", 0.085, 660, 0.02);
+      this._tone(660, 0.14, "triangle", 0.05, 880, 0.08);
+    } else {
+      this._noiseBurst(0.06, 900, 0.05, 0);
+      this._tone(340, 0.10, "sine", 0.085, 510, 0.04);
+    }
   }
   /** Rival strike / NMPD Crackdown tactical radar alert */
   alert() {

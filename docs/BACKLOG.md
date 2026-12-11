@@ -6,20 +6,17 @@ Status Legend: `[ ]` Planned · `[~]` In Progress · `[x]` Shipped
 
 ---
 
-## P0 — Audio Identity & Theme-Specific Soundtracks (Next Up!)
+## P0 — Audio Identity & Theme-Specific Soundtracks (Shipped in `v31`!)
 
-- [ ] **Full Soundtrack + Vocals ON by Default (`sfx_v2.js`)**
-  - Switch default player mode from `FOC` (quiet ambient rain) → **`FULL` (`ALL`)** starting on hero vocal/anthemic tracks so new players immediately experience the full original soundtrack.
-  - Keep `FOC` as an optional 1-click "Calm / Ambient Only" toggle on the media deck.
-- [ ] **Dedicated Theme-Specific Soundtracks (`NOIR` vs `GRID`)**
-  - **Neon Noir Metropolis:** Cyberpunk dark synthwave, rain-noir ballads, and gritty vocal anthems (existing 10-track catalog).
-  - **Obsidian Grid Matrix:** Symphonic-electronic hybrid score inspired by dark sci-fi trailer energy — massive brass swells, pulsing analog synth arpeggios, driving orchestral strings, and deep sub-bass (3 new bespoke tracks):
-    1. *Grid Horizon Overture* — Epic trailer-style symphonic-electronic hero anthem (with dramatic vocals/choir texture).
-    2. *Vector Pursuit* — High-BPM analog arpeggiator + soaring strings/brass for Light-Cycle chases, high Heat & HQ raids.
-    3. *Obsidian Pulse* — Sleek, reflective orchestral-electronic nocturne for calm Grid Focus mode & low-Heat planning.
-  - **Live Theme Crossfade:** Switching **NOIR ↔ GRID** (`G` key or HUD button) smoothly crossfades the active soundtrack into the matching world's playlist.
-- [ ] **Distinct Theme SFX Signatures**
-  - Subtle audio palette swap between Noir (gritty analog static, wet street chimes, hydraulic clicks) and Grid (crystalline laser chimes, harmonic digital synth sweeps, resonant light-wall hums).
+- [x] **Full Soundtrack + Vocals ON by Default (`sfx_v2.js`)**
+  - Switched default player mode from `FOC` → **`FULL` (`ALL`)** starting on hero vocal/anthemic tracks (`Neon Meridian (Blackwire)` in Noir, `Grid Horizon Overture` in Grid) with `34%` reference music level + auto-ducking.
+  - Kept `FOC` as an optional 1-click "Calm / Ambient Only" toggle on the media deck.
+- [x] **Dedicated Theme-Specific Soundtracks (`NOIR` vs `GRID`)**
+  - **Neon Noir Metropolis:** Cyberpunk dark synthwave, rain-noir ballads, and gritty vocal anthems (10 tracks).
+  - **Obsidian Grid Matrix:** 3 new bespoke symphonic-electronic tracks (*Grid Horizon Overture*, *Vector Pursuit*, *Obsidian Pulse*) + crossover digital tracks, totaling 13 selectable soundtrack tracks.
+  - **Live Theme Crossfade:** Switching **NOIR ↔ GRID** (`G` key or HUD button) smoothly crossfades straight into that world's signature soundtrack.
+- [x] **Distinct Theme SFX Signatures**
+  - Gritty analog cyberpunk clicks/turbines in Noir vs. crystalline harmonic laser/glass chimes and resonant sweeps in Grid.
 
 ---
 
@@ -64,8 +61,9 @@ Status Legend: `[ ]` Planned · `[~]` In Progress · `[x]` Shipped
 
 ---
 
-## Recently Shipped (`v19`–`v30`)
+## Recently Shipped (`v19`–`v31`)
 
+- [x] `v31` — Full vocal soundtrack ON by default (`ALL`), 3 bespoke Obsidian Grid symphonic-electronic tracks (*Grid Horizon Overture*, *Vector Pursuit*, *Obsidian Pulse*), live `NOIR ↔ GRID` soundtrack crossfading & crystalline Grid tactical SFX.
 - [x] `v30` — Dynamic `Box3` skyline clearance for all Choppers, Drones & AVs (aircraft cruise above the tallest Obsidian Grid & Noir spires and hover cleanly over rooftops instead of clipping into high-rises).
 - [x] `v29` — Live `AUG 1/1` (`2/2` w/ Clinic) turn-quota badge, per-agent `+AUG x/4` counters & squad `x/16 AUG` total.
 - [x] `v28` — 4-tier progressive WebGL fallback, context-lost recovery & actionable GPU reset guidance.
