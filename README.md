@@ -4,7 +4,12 @@ An isometric 3D cyberpunk covert-syndicate strategy game inspired by **1993 Bull
 
 ---
 
-## Quick Start
+## Play Online (Live on Vercel)
+
+- **Playable 3D Game:** https://blackwire-game.vercel.app
+- **3D Metropolis & Asset Kit Workbench:** https://blackwire-game.vercel.app/kit.html
+
+## Quick Start (Local)
 
 ```bash
 # Serve the web app (defaults to http://127.0.0.1:8080)
