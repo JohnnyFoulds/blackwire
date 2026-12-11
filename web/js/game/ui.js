@@ -209,7 +209,7 @@ function renderTargetCard(snap) {
       </div>
       <div class="op-sub">
         <span class="cost">₵${op.cost}${op.intelCost ? ` · ◈${op.intelCost}` : ""}</span>
-        <span>${op.stat.toUpperCase()}</span>
+        <span style="color:#67e8f9">${op.unitLabel || op.stat.toUpperCase()}</span>
         ${heatHtml}
       </div>
       <div class="op-desc">${op.desc}</div>
@@ -226,11 +226,26 @@ function renderTargetCard(snap) {
         else if (op.fx === "wiretap") sfx.wiretap();
         else if (op.fx === "persuade") sfx.persuade();
         else sfx.takeover();
-        wb.playOpFx(res.affectedIds, op.fx);
+        // Dispatch the dedicated 3D mission vehicle/aircraft/drone across New Meridian!
+        wb.dispatchActionUnit({
+          fromBlockId: res.fromBlockId,
+          toBlockId: res.toBlockId,
+          unit: res.unit,
+          colorHex: 0x22d3ee,
+          fxType: op.fx,
+          affectedIds: res.affectedIds,
+        });
         showToast(res.summary, false);
       } else {
         sfx.fail();
-        wb.playOpFx([b.id], "rival");
+        wb.dispatchActionUnit({
+          fromBlockId: res.fromBlockId,
+          toBlockId: res.toBlockId,
+          unit: res.unit,
+          colorHex: 0xf43f5e,
+          fxType: "rival",
+          affectedIds: [b.id],
+        });
         showToast(res.summary, true);
       }
       renderAll();
@@ -309,7 +324,16 @@ document.getElementById("btn-endturn").addEventListener("click", () => {
   if (hadAlert) sfx.alert();
   else sfx.endTurn();
   for (const ev of res.events) {
-    if (ev.blockId) wb.playOpFx([ev.blockId], "rival");
+    if (ev.blockId) {
+      wb.dispatchActionUnit({
+        fromBlockId: ev.fromBlockId || ev.blockId,
+        toBlockId: ev.blockId,
+        unit: ev.unit || "av",
+        colorHex: ev.faction === "rival_b" ? 0xf5b02e : ev.type === "lockdown" ? 0x38bdf8 : 0xf43f5e,
+        fxType: "rival",
+        affectedIds: [ev.blockId],
+      });
+    }
   }
   showToast(`Turn ${res.turn} — Collected +₵${res.income.cr} & +◈${res.income.intel}`, hadAlert);
   renderAll();

@@ -178,6 +178,7 @@ export class SyndicateWorkbench {
     this.searchlights = [];
     this.holoProjectors = [];
     this.activeFx = [];
+    this.activeMissions = [];
     this.territoryMarkers = new Map();
     this.blockHitBoxes = [];
     this.heatRoadblocks = [];
@@ -349,6 +350,7 @@ export class SyndicateWorkbench {
     this.searchlights = [];
     this.holoProjectors = [];
     this.activeFx = [];
+    this.activeMissions = [];
     this.territoryMarkers.clear();
     this.blockHitBoxes = [];
     this.heatRoadblocks = [];
@@ -1058,6 +1060,97 @@ export class SyndicateWorkbench {
     if (zoom) this._setFrustum(zoom);
   }
 
+  /**
+   * Dispatch a REAL 3D tactical vehicle/aircraft/drone from origin block -> target block for every gameplay action!
+   * Ground units (Light Cycles, Spinners, APCs) cruise road corridors (leaving fading trails for Light Cycles!),
+   * while aircraft (Stealth Black Helicopters, EMP Drones, Flying AVs) soar directly over the skyline with searchlights!
+   */
+  dispatchActionUnit({ fromBlockId, toBlockId, unit = "spinner", colorHex = 0x22d3ee, fxType = "takeover", affectedIds = [] }) {
+    if (!this.gameSnapshot || this.mode !== "city") return;
+    const dst = this.gameSnapshot.blocks.find((b) => b.id === toBlockId);
+    if (!dst) return;
+    const src = this.gameSnapshot.blocks.find((b) => b.id === fromBlockId) || dst;
+
+    const isAir = unit === "chopper" || unit === "drone" || unit === "av";
+    const cruiseY = unit === "chopper" ? 8.2 : unit === "av" ? 9.6 : unit === "drone" ? 4.4 : 0.04;
+
+    let startX = src.x;
+    let startZ = src.z;
+    if (Math.hypot(dst.x - src.x, dst.z - src.z) < 2.0) {
+      // Launch dramatically from nearby avenue / airspace if acting on the block you're already standing on
+      startX = dst.x - (isAir ? 14 : 11);
+      startZ = dst.z + (isAir ? 9 : 5);
+    }
+
+    let mesh;
+    let trailSegments = null;
+    if (unit === "chopper") {
+      mesh = this.kit.buildBlackHelicopter({ hasSpotlight: true, isParked: false });
+    } else if (unit === "drone") {
+      mesh = this.kit.buildPatrolDrone(colorHex);
+    } else if (unit === "av") {
+      mesh = this.kit.buildFlyingAV(colorHex);
+    } else if (unit === "apc") {
+      mesh = this.kit.buildArmoredAPC(true);
+    } else if (unit === "cycle") {
+      mesh = this.kit.buildLightCycle(colorHex, false);
+      // Pre-allocate dedicated fading trail segments for this mission Light Cycle!
+      const segGeo = new THREE.PlaneGeometry(0.45, 0.46);
+      trailSegments = [];
+      for (let i = 0; i < 18; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: colorHex,
+          map: this.tex.lightTrail,
+          transparent: true,
+          opacity: 0.0,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        });
+        const seg = new THREE.Mesh(segGeo, mat);
+        seg.visible = false;
+        this.root.add(seg);
+        trailSegments.push({ mesh: seg, age: 1.0 });
+      }
+    } else {
+      mesh = this.kit.buildSpinnerCar(colorHex === 0x22d3ee ? 0x3b5978 : 0x6b3a44, colorHex);
+    }
+
+    // Build waypoints: Air units fly direct; Ground units follow realistic 90-degree city street L-path!
+    const waypoints = isAir
+      ? [
+          new THREE.Vector3(startX, cruiseY, startZ),
+          new THREE.Vector3(dst.x, cruiseY, dst.z),
+        ]
+      : [
+          new THREE.Vector3(startX, cruiseY, Math.round(startZ / 10) * 10),
+          new THREE.Vector3(Math.round(dst.x / 10) * 10, cruiseY, Math.round(startZ / 10) * 10),
+          new THREE.Vector3(Math.round(dst.x / 10) * 10, cruiseY, dst.z + 3.0),
+          new THREE.Vector3(dst.x - 1.8, cruiseY, dst.z + 3.0),
+        ];
+
+    mesh.position.copy(waypoints[0]);
+    this.root.add(mesh);
+
+    this.activeMissions.push({
+      mesh,
+      unit,
+      isAir,
+      waypoints,
+      segIdx: 0,
+      segT: 0,
+      speed: unit === "cycle" ? 24 : unit === "av" ? 26 : unit === "chopper" ? 18 : 16,
+      arrived: false,
+      holdTime: 0,
+      maxHold: isAir ? 1.8 : 1.1,
+      fxType,
+      affectedIds: affectedIds.length ? affectedIds : [toBlockId],
+      trailSegments,
+      trailCursor: 0,
+      lastTrailPos: waypoints[0].clone(),
+    });
+  }
+
   /** Play juicy 3D shockwave / EMP / radar-scan / takeover VFX right on the city blocks! */
   playOpFx(blockIds, fxType = "takeover") {
     if (!this.gameSnapshot) return;
@@ -1276,6 +1369,79 @@ export class SyndicateWorkbench {
         fx.mesh.scale.set(sc, sc, 1);
         fx.mesh.material.opacity = (1 - p) * 0.92;
         if (fx.kind === "wiretap") fx.mesh.position.y = 0.2 + p * 6.5;
+      }
+    }
+
+    // Animate Dispatched Tactical Mission Units (Chopper assaults, EMP Drones, Light Cycle runs, APCs, Rival AVs!)
+    for (let i = this.activeMissions.length - 1; i >= 0; i--) {
+      const m = this.activeMissions[i];
+      if (m.mesh.userData.mainRotor) m.mesh.userData.mainRotor.rotation.y += dt * 26.0;
+      if (m.mesh.userData.tailRotor) m.mesh.userData.tailRotor.rotation.x += dt * 34.0;
+      if (m.mesh.userData.sirenRed) {
+        const flash = Math.floor(t * 9) % 2 === 0;
+        m.mesh.userData.sirenRed.visible = flash;
+        m.mesh.userData.sirenBlue.visible = !flash;
+      }
+
+      if (!m.arrived) {
+        const a = m.waypoints[m.segIdx];
+        const b = m.waypoints[m.segIdx + 1];
+        const segLen = Math.max(0.1, a.distanceTo(b));
+        m.segT += (m.speed * dt) / segLen;
+        if (m.segT >= 1.0) {
+          m.mesh.position.copy(b);
+          m.segIdx++;
+          m.segT = 0;
+          if (m.segIdx >= m.waypoints.length - 1) {
+            m.arrived = true;
+            this.playOpFx(m.affectedIds, m.fxType);
+          }
+        } else {
+          m.mesh.position.lerpVectors(a, b, m.segT);
+          m.mesh.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+        }
+
+        // Stamp glowing world-space fading trail behind Mission Light Cycles!
+        if (m.trailSegments && m.mesh.position.distanceTo(m.lastTrailPos) >= 0.36) {
+          const seg = m.trailSegments[m.trailCursor];
+          m.trailCursor = (m.trailCursor + 1) % m.trailSegments.length;
+          seg.age = 0;
+          seg.mesh.visible = true;
+          seg.mesh.position.set(m.mesh.position.x, 0.26, m.mesh.position.z);
+          seg.mesh.rotation.y = m.mesh.rotation.y + Math.PI / 2;
+          m.lastTrailPos.copy(m.mesh.position);
+        }
+      } else {
+        // Hold briefly over target (choppers & drones orbit tightly while spotlight sweeps!), then despawn cleanly
+        m.holdTime += dt;
+        if (m.isAir) {
+          m.mesh.rotation.y += dt * 1.4;
+          m.mesh.position.y += Math.sin(t * 4) * dt * 0.25;
+        }
+        if (m.holdTime >= m.maxHold) {
+          this.root.remove(m.mesh);
+          if (m.trailSegments) {
+            for (const s of m.trailSegments) {
+              this.root.remove(s.mesh);
+              s.mesh.material.dispose();
+            }
+          }
+          this.activeMissions.splice(i, 1);
+          continue;
+        }
+      }
+
+      if (m.trailSegments) {
+        for (const s of m.trailSegments) {
+          if (!s.mesh.visible) continue;
+          s.age += dt * 0.9;
+          if (s.age >= 1) s.mesh.visible = false;
+          else {
+            const life = 1 - s.age;
+            s.mesh.material.opacity = life * life * 0.92;
+            s.mesh.scale.y = 0.25 + life * 0.75;
+          }
+        }
       }
     }
 

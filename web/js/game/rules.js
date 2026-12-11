@@ -224,6 +224,8 @@ export class BlackwireGame {
         heat,
         odds: this.computeOdds(b, stat),
         fx: "takeover",
+        unit: b.isHQ ? "chopper" : isHard ? "apc" : "spinner",
+        unitLabel: b.isHQ ? "BLACK CHOPPER ASSAULT" : isHard ? "ARMORED APC RAID" : "SPINNER SQUAD DROP",
         desc: b.isHQ
           ? `High-security HQ assault (+₵${b.cr}/t, +◈${b.intel}/t · 1 of 3 Victory Towers!).`
           : `Claim block (+₵${b.cr}/t, +◈${b.intel}/t).`,
@@ -240,6 +242,8 @@ export class BlackwireGame {
           heat: Math.max(5, 12 - heatReduction),
           odds: this.computeOdds(b, "net", 10),
           fx: "blackout",
+          unit: "drone",
+          unitLabel: "EMP DRONE STRIKE",
           desc: "Kill power & drones in nearby blocks (-2 Security for 2 turns!).",
         });
       } else if (b.type === "radar" || b.type === "office" || b.type === "megacorp_hq") {
@@ -252,6 +256,8 @@ export class BlackwireGame {
           heat: Math.max(2, 6 - heatReduction),
           odds: this.computeOdds(b, "net", 14),
           fx: "wiretap",
+          unit: "cycle",
+          unitLabel: "LIGHT CYCLE RUNNER",
           desc: "+28 Intel ◈ · Recon target (+12% takeover odds) & exposes Rival plans.",
         });
       } else if (b.type === "police") {
@@ -264,6 +270,8 @@ export class BlackwireGame {
           heat: -35,
           odds: 96,
           fx: "persuade",
+          unit: "av",
+          unitLabel: "EXEC AV COURIER",
           desc: "Drop Police Heat -35% & lift all District Lockdowns immediately.",
         });
       } else if (b.type === "clinic") {
@@ -276,6 +284,8 @@ export class BlackwireGame {
           heat: 0,
           odds: 100,
           fx: "persuade",
+          unit: "chopper",
+          unitLabel: "MEDEVAC CHOPPER",
           desc: "Restore all 4 Agents to 100% HP & revive downed agents.",
         });
       } else if (b.type === "residential" || b.type === "park") {
@@ -288,6 +298,8 @@ export class BlackwireGame {
           heat: -18,
           odds: this.computeOdds(b, "persuade", 18),
           fx: "persuade",
+          unit: "spinner",
+          unitLabel: "FIXER SPINNER",
           desc: "Drop Heat -18%, gain +₵20 street tribute & recon nearby blocks.",
         });
       } else {
@@ -300,6 +312,8 @@ export class BlackwireGame {
           heat: Math.max(3, 8 - heatReduction),
           odds: this.computeOdds(b, "net", 15),
           fx: "wiretap",
+          unit: "cycle",
+          unitLabel: "LIGHT CYCLE COURIER",
           desc: `Quick cash heist (+₵${Math.round(b.cr * 1.9)}) without claiming.`,
         });
       }
@@ -315,6 +329,8 @@ export class BlackwireGame {
           heat: -10,
           odds: 100,
           fx: "persuade",
+          unit: "apc",
+          unitLabel: "SAFEHOUSE CONVOY",
           desc: "+1 Defense, heals squad each turn, drops Heat -10%.",
         });
       }
@@ -328,6 +344,8 @@ export class BlackwireGame {
           heat: 4,
           odds: 100,
           fx: "takeover",
+          unit: "drone",
+          unitLabel: "SECURITY DRONE WING",
           desc: "+2 Security against Rival raids & NMPD crackdowns.",
         });
       }
@@ -341,6 +359,8 @@ export class BlackwireGame {
           heat: 8,
           odds: 96,
           fx: "blackout",
+          unit: "drone",
+          unitLabel: "EMP DRONE STRIKE",
           desc: "Cut power in adjacent rival/neutral blocks (-2 Security for 2 turns!).",
         });
       }
@@ -354,6 +374,8 @@ export class BlackwireGame {
           heat: 0,
           odds: 100,
           fx: "persuade",
+          unit: "chopper",
+          unitLabel: "MEDEVAC CHOPPER",
           desc: "Discounted clinic care: restore all 4 Agents to 100% HP.",
         });
       }
@@ -366,6 +388,8 @@ export class BlackwireGame {
         heat: -20,
         odds: 100,
         fx: "persuade",
+        unit: "cycle",
+        unitLabel: "LIGHT CYCLE FIXER",
         desc: "Work local contacts: drop Police Heat -20% & clear lockdown.",
       });
     }
@@ -389,6 +413,7 @@ export class BlackwireGame {
       return { ok: false, msg: "All agents downed — heal at +CYBERMED Clinic first!" };
     }
 
+    const originBlockId = this.squadBlockId;
     this.credits -= op.cost;
     this.intel -= op.intelCost || 0;
     this.opsLeft -= 1;
@@ -466,7 +491,7 @@ export class BlackwireGame {
 
     this._addLog(success ? "OP" : "WARN", summary);
     this._checkOutcome();
-    return { ok: true, success, fx: op.fx, affectedIds, summary };
+    return { ok: true, success, fx: op.fx, unit: op.unit || "spinner", fromBlockId: originBlockId, toBlockId: b.id, affectedIds, summary };
   }
 
   /** Install a Cyber-Augment on one of the 4 Agents (1 surgery/turn, or 2/turn if you control +CYBERMED!) */
@@ -582,11 +607,19 @@ export class BlackwireGame {
           ? `${rName} seized ${target.name} from your syndicate!`
           : `${rName} expanded into ${target.name}.`;
         this._addLog(wasPlayer ? "ALERT" : "RIVAL", msg);
-        events.push({ type: "rival_capture", blockId: target.id, faction: rivalId, msg });
+        const rivalBase = this.blocks.find((x) => x.owner === rivalId && x.id !== target.id);
+        events.push({
+          type: "rival_capture",
+          fromBlockId: rivalBase ? rivalBase.id : target.id,
+          blockId: target.id,
+          faction: rivalId,
+          unit: rivalId === "rival_a" ? "av" : "chopper",
+          msg,
+        });
       } else if (target.owner === "player") {
         const msg = `Defense held! ${rName} raid on ${target.name} was repelled.`;
         this._addLog("DEF", msg);
-        events.push({ type: "rival_repelled", blockId: target.id, faction: rivalId, msg });
+        events.push({ type: "rival_repelled", blockId: target.id, faction: rivalId, unit: "cycle", msg });
       }
     }
 
@@ -598,7 +631,7 @@ export class BlackwireGame {
         hit.lockdownTurns = 2;
         const msg = `Police locked down ${hit.name} (-50% income, +1 Sec for 2 turns)!`;
         this._addLog("NMPD", msg);
-        events.push({ type: "lockdown", blockId: hit.id, msg });
+        events.push({ type: "lockdown", fromBlockId: "nmpd_precinct", blockId: hit.id, unit: "apc", msg });
       }
     }
     // Natural slight Heat decay each turn (-5)
