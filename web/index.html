@@ -6,7 +6,7 @@
   <title>BLACKWIRE — New Meridian 3D Syndicate Strategy</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@600;700&display=swap">
-  <link rel="stylesheet" href="./css/blackwire_v2.css">
+  <link rel="stylesheet" href="./css/blackwire_v2.css?v=7">
   <script type="importmap">
     {
       "imports": {
@@ -43,14 +43,16 @@
     </div>
 
     <div class="hud-actions">
-      <button class="cam-btn is-active" data-preset="city">SKY</button>
-      <button class="cam-btn" data-preset="corpo">CORPO</button>
-      <button class="cam-btn" data-preset="midtown">MID</button>
-      <button class="cam-btn" data-preset="residential">HAB</button>
-      <button class="cam-btn" data-preset="harbor">DOCKS</button>
-      <button id="btn-rain" class="is-active">RAIN</button>
-      <button id="btn-sfx" class="is-active">SFX</button>
-      <button class="btn-endturn" id="btn-endturn">END TURN ▸</button>
+      <button class="cam-btn is-active" data-preset="city" title="[1] Metropolis Skyline">SKY</button>
+      <button class="cam-btn" data-preset="corpo" title="[2] Corpo Downtown">CORPO</button>
+      <button class="cam-btn" data-preset="midtown" title="[3] Midtown Market">MID</button>
+      <button class="cam-btn" data-preset="residential" title="[4] Hab-Blocks">HAB</button>
+      <button class="cam-btn" data-preset="harbor" title="[5] Canal Harbor">DOCKS</button>
+      <button id="btn-rain" class="is-active" title="[R] Toggle Rain">RAIN</button>
+      <button id="btn-music" class="is-active" title="[M] Toggle Synthwave / Suno Soundtrack">MUS</button>
+      <button id="btn-sfx" class="is-active" title="Toggle Sound Effects">SFX</button>
+      <button id="btn-new" title="Start Fresh Campaign">NEW</button>
+      <button class="btn-endturn" id="btn-endturn" title="[Space] End Turn">END TURN ▸</button>
     </div>
   </header>
 
@@ -82,6 +84,19 @@
   <!-- BOTTOM-LEFT LIVE CITY WIRE TICKER -->
   <footer class="hud-wire" id="hud-wire"></footer>
 
+  <!-- BOTTOM-RIGHT INTERACTIVE NEON RADAR MINIMAP -->
+  <aside class="hud-radar">
+    <div class="radar-head">
+      <span>CITY RADAR</span>
+      <small>CLICK TO JUMP</small>
+    </div>
+    <canvas id="radar-canvas" width="160" height="160"></canvas>
+    <div class="now-playing" id="now-playing">♪ SYNTH · Rain Over Midtown</div>
+  </aside>
+
+  <!-- FLOATING 3D LANDMARK HOVER TOOLTIP -->
+  <div class="hover-tip" id="hover-tip"></div>
+
   <!-- FLOATING ACTION FEEDBACK TOAST -->
   <div class="toast" id="toast"></div>
 
@@ -110,6 +125,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/game/ui.js"></script>
+  <script type="module" src="./js/game/ui.js?v=7"></script>
 </body>
 </html>

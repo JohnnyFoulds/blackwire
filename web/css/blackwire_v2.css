@@ -381,7 +381,69 @@ button.is-active {
 .wire-tag.OP, .wire-tag.WIN { background: rgba(34, 211, 238, 0.22); color: #67e8f9; }
 .wire-tag.ALERT, .wire-tag.NMPD, .wire-tag.WARN, .wire-tag.LOSS { background: rgba(244, 63, 94, 0.24); color: #fda4af; }
 .wire-tag.RIVAL { background: rgba(245, 176, 46, 0.22); color: #fde68a; }
+.wire-tag.WIRE { background: rgba(192, 132, 252, 0.24); color: #e9d5ff; }
 .wire-tag.AUG, .wire-tag.MED, .wire-tag.DEF, .wire-tag.SYS { background: rgba(148, 163, 184, 0.2); color: #e2e8f0; }
+
+/* BOTTOM-RIGHT INTERACTIVE NEON RADAR MINIMAP + NOW PLAYING BADGE */
+.hud-radar {
+  position: fixed;
+  bottom: 10px;
+  right: 10px;
+  width: 174px;
+  background: rgba(9, 13, 24, 0.88);
+  border: 1px solid rgba(34, 211, 238, 0.40);
+  border-radius: 6px;
+  padding: 6px;
+  backdrop-filter: blur(10px);
+  z-index: 15;
+}
+.radar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: "Rajdhani", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #22d3ee;
+  margin-bottom: 4px;
+}
+.radar-head small { font-family: "JetBrains Mono", monospace; font-size: 8px; color: #94a3b8; }
+#radar-canvas {
+  display: block;
+  width: 160px;
+  height: 160px;
+  border-radius: 4px;
+  background: #060a14;
+  border: 1px solid rgba(34, 211, 238, 0.22);
+  cursor: crosshair;
+}
+.now-playing {
+  margin-top: 5px;
+  font-size: 8.5px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 3D LANDMARK HOVER CURSOR TOOLTIP */
+.hover-tip {
+  position: fixed;
+  pointer-events: none;
+  z-index: 35;
+  padding: 5px 9px;
+  border-radius: 4px;
+  background: rgba(9, 13, 24, 0.94);
+  border: 1px solid rgba(34, 211, 238, 0.55);
+  color: #f8fafc;
+  font-size: 10px;
+  line-height: 1.3;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  display: none;
+}
+.hover-tip b { color: #22d3ee; }
+.hover-tip small { display: block; font-size: 9px; color: #cbd5e1; }
 
 /* FLOATING RESULT TOAST */
 .toast {

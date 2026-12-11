@@ -52,7 +52,17 @@ import { BlackwireGame, AUGMENTS } from "../web/js/game/rules.js";
   assert.equal(g.turn, turnBefore + 1);
   assert.equal(g.opsLeft, 2);
   assert.ok(g.credits > crBefore, "Player must earn credits on end turn");
-  console.log("✓ Core rule unit tests passed!");
+
+  // Test Save / Load serialization roundtrip integrity!
+  const saved = g.serialize();
+  const restored = BlackwireGame.fromSave(saved);
+  assert.ok(restored, "Restored save must be valid");
+  assert.equal(restored.turn, g.turn);
+  assert.equal(restored.credits, g.credits);
+  assert.equal(restored.heat, g.heat);
+  assert.equal(restored.agents[0].augments.length, g.agents[0].augments.length);
+  assert.equal(restored.blocks.length, 24);
+  console.log("✓ Core rule & save/load unit tests passed!");
 }
 
 // 2. 100-Game Heuristic Playtest Soak & Balance Check

@@ -37,7 +37,11 @@ make test
   2. Run **2 Operations per Turn** — each op displays exact Credits/Intel cost, honest Success %, Heat impact, and the **3D Tactical Unit** it will dispatch across the city.
   3. Click **`+AUG`** on any agent in the left Bullfrog squad panel to install cyberware (`Optics Mk.II`, `Subdermal Armor`, `Persuadertron`, `Gauss Carbine`).
   4. Hit **`END TURN ▸`** to collect Credits & Intel, resolve Rival Syndicate counter-strikes, and watch NMPD Police Heat react in 3D.
-- **Camera Controls:** Drag or `WASD` / Arrow keys to pan across the 8×8 metropolis, scroll wheel (`+`/`-`) to zoom from full skyline to street level, or use top district jump presets (`SKY`, `CORPO`, `MID`, `HAB`, `DOCKS`).
+- **Camera & Keyboard Controls:**
+  - Drag or `WASD` / Arrow keys to pan across the 8×8 metropolis; scroll wheel (`+`/`-`) to zoom from full skyline to street level.
+  - **`1–5`:** Jump districts (`SKY`, `CORPO`, `MID`, `HAB`, `DOCKS`).
+  - **`Tab`:** Cycle `NEXT ▸` target landmark; **Click any dot on `CITY RADAR`** (bottom-right) to select & focus immediately.
+  - **`Space`:** End Turn · **`R`:** Toggle Rain · **`M`:** Toggle Music (`MUS`) · **`NEW`:** Start a fresh seeded campaign (auto-saves to `localStorage`).
 
 ---
 

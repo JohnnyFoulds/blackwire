@@ -637,6 +637,34 @@ export class BlackwireGame {
     // Natural slight Heat decay each turn (-5)
     this.heat = Math.max(0, this.heat - 5);
 
+    // 4b. Dynamic Cyberpunk City Wire Events arriving on Turns 3, 6, 9, 12...
+    if ((this.turn + 1) % 3 === 0) {
+      const cityEvents = [
+        () => {
+          this.credits += 40;
+          const m = "Midtown Night-Market Boom: street tax bonus +₵40!";
+          this._addLog("WIRE", m);
+          return m;
+        },
+        () => {
+          this.intel += 20;
+          const m = "Intercepted Corpo Burst: decrypted +◈20 Intel from downtown sky-conduits!";
+          this._addLog("WIRE", m);
+          return m;
+        },
+        () => {
+          this.heat = Math.max(0, this.heat - 10);
+          this.credits += 25;
+          const m = "Canal Smuggler Tribute: +₵25 Credits & NMPD distracted (-10% Heat).";
+          this._addLog("WIRE", m);
+          return m;
+        },
+      ];
+      const pick = cityEvents[(Math.floor(this.turn / 3) + this.seed) % cityEvents.length];
+      const evMsg = pick();
+      events.push({ type: "city_event", msg: evMsg });
+    }
+
     // 5. Advance Turn & Recompute Rival Intents
     this.turn += 1;
     this.opsLeft = this.maxOps;
@@ -681,6 +709,59 @@ export class BlackwireGame {
   _addLog(tag, text) {
     this.log.unshift({ turn: this.turn, tag, text });
     if (this.log.length > 24) this.log.length = 24;
+  }
+
+  /** Serialize full campaign state for instant localStorage auto-save */
+  serialize() {
+    return {
+      version: 2,
+      seed: this.seed,
+      turn: this.turn,
+      opsLeft: this.opsLeft,
+      augsThisTurn: this.augsThisTurn,
+      credits: this.credits,
+      intel: this.intel,
+      heat: this.heat,
+      outcome: this.outcome,
+      squadBlockId: this.squadBlockId,
+      selectedBlockId: this.selectedBlockId,
+      agents: this.agents,
+      blocks: this.blocks.map((b) => ({
+        id: b.id,
+        owner: b.owner,
+        fortified: b.fortified,
+        safehouse: b.safehouse,
+        blackoutTurns: b.blackoutTurns,
+        lockdownTurns: b.lockdownTurns,
+        capturedTurn: b.capturedTurn,
+        recon: b.recon,
+      })),
+      log: this.log,
+    };
+  }
+
+  static fromSave(data) {
+    if (!data || data.version !== 2 || !Array.isArray(data.blocks)) return null;
+    const g = new BlackwireGame(data.seed || 2077);
+    g.turn = data.turn || 1;
+    g.opsLeft = typeof data.opsLeft === "number" ? data.opsLeft : 2;
+    g.augsThisTurn = data.augsThisTurn || 0;
+    g.credits = typeof data.credits === "number" ? data.credits : 135;
+    g.intel = typeof data.intel === "number" ? data.intel : 20;
+    g.heat = typeof data.heat === "number" ? data.heat : 0;
+    g.outcome = data.outcome || null;
+    g.squadBlockId = data.squadBlockId || "grand_concourse";
+    g.selectedBlockId = data.selectedBlockId || "neon_pulse";
+    if (Array.isArray(data.agents) && data.agents.length === 4) g.agents = data.agents;
+    if (Array.isArray(data.log) && data.log.length > 0) g.log = data.log;
+    for (const saved of data.blocks) {
+      const b = g.getBlock(saved.id);
+      if (b) Object.assign(b, saved);
+    }
+    // Re-seed PRNG deterministically forward by turn so saves never repeat identical rolls
+    g.rng = mulberry32((g.seed + g.turn * 7919) >>> 0);
+    g._computeRivalIntents();
+    return g;
   }
 
   getSnapshot() {

@@ -179,10 +179,14 @@ export class SyndicateWorkbench {
     this.holoProjectors = [];
     this.activeFx = [];
     this.activeMissions = [];
+    this.steamPuffs = [];
+    this.rivalGuards = new Map();
     this.territoryMarkers = new Map();
     this.blockHitBoxes = [];
     this.heatRoadblocks = [];
     this.onBlockSelect = null;
+    this.onBlockHover = null;
+    this.hoveredBlockId = null;
     this.gameSnapshot = null;
     this.monorailTrain = null;
     this.monorailPos = -32.0;
@@ -254,7 +258,12 @@ export class SyndicateWorkbench {
       this.dragStart = { x: e.clientX, y: e.clientY };
     });
     window.addEventListener("pointermove", (e) => {
-      if (!this.dragging) return;
+      if (!this.dragging) {
+        if (this.onBlockHover && e.target === dom && this.mode === "city") {
+          this._updateHoverLandmark(e.clientX, e.clientY);
+        }
+        return;
+      }
       const dx = e.clientX - this.dragStart.x;
       const dy = e.clientY - this.dragStart.y;
       if (Math.hypot(dx, dy) > 5) this.dragMoved = true;
@@ -351,6 +360,8 @@ export class SyndicateWorkbench {
     this.holoProjectors = [];
     this.activeFx = [];
     this.activeMissions = [];
+    this.steamPuffs = [];
+    this.rivalGuards.clear();
     this.territoryMarkers.clear();
     this.blockHitBoxes = [];
     this.heatRoadblocks = [];
@@ -829,6 +840,26 @@ export class SyndicateWorkbench {
       this.root.add(this.kit.buildSkyDataConduit(x1, y1, z1, x2, y2, z2, col));
     }
 
+    // 8c. RISING STREET-LEVEL STEAM PLUMES (Midtown Noodle Alley, Power Substations & Silos!)
+    const steamVents = [
+      [0, 0.25, 3.0], [0, 0.25, 6.8], [-16.0, 2.9, 24.5], [34.0, 2.9, -5.5], [34.0, 2.6, -25.5],
+    ];
+    const puffGeo = new THREE.SphereGeometry(0.28, 7, 6);
+    for (const [vx, vy, vz] of steamVents) {
+      for (let k = 0; k < 4; k++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: 0xcbd5e1,
+          transparent: true,
+          opacity: 0.16,
+          depthWrite: false,
+        });
+        const puff = new THREE.Mesh(puffGeo, mat);
+        puff.position.set(vx, vy + k * 0.65, vz);
+        this.root.add(puff);
+        this.steamPuffs.push({ mesh: puff, baseX: vx, baseY: vy, baseZ: vz, phase: k * 0.25 + rng() * 0.2 });
+      }
+    }
+
     for (const [ix, iz] of [[-10, -10], [0, -10], [10, -10], [-10, 0], [10, 0], [0, 10], [10, 10]]) {
       const sig = this.kit.buildTrafficSignal();
       sig.position.set(ix + 1.65, 0, iz + 1.65);
@@ -969,8 +1000,9 @@ export class SyndicateWorkbench {
   }
 
   /** Attach live BLACKWIRE gameplay callbacks & render 3D territory markers on all 24 landmarks */
-  attachGame(initialSnapshot, onBlockSelect) {
+  attachGame(initialSnapshot, onBlockSelect, onBlockHover = null) {
     this.onBlockSelect = onBlockSelect;
+    this.onBlockHover = onBlockHover;
     this.gameSnapshot = initialSnapshot;
     if (this.mode === "city") {
       this._buildTerritoryOverlays(initialSnapshot);
@@ -1016,6 +1048,27 @@ export class SyndicateWorkbench {
       m.userData.selMat.color.setHex(0xffffff);
       m.userData.warnMat.opacity = intentSet.has(b.id) ? 0.88 : 0.0;
       m.userData.blackoutDome.material.opacity = b.blackoutTurns > 0 ? 0.42 : 0.0;
+
+      // Sync visible 3D Rival Enforcer Guards standing on Rival-owned blocks!
+      const existingGuard = this.rivalGuards.get(b.id);
+      if (b.owner === "rival_a" || b.owner === "rival_b") {
+        const coatHex = b.owner === "rival_a" ? 0x7f1d2e : 0x784912;
+        if (!existingGuard || existingGuard.userData.faction !== b.owner) {
+          if (existingGuard) this.root.remove(existingGuard);
+          const pair = new THREE.Group();
+          pair.userData.faction = b.owner;
+          for (const [ox, oz] of [[1.9, 2.7], [2.45, 2.7]]) {
+            const gUnit = this.kit.buildPerson({ coatHex, pantsHex: 0x161922, hairHex: 0x1a1410, isAgent: true });
+            gUnit.position.set(b.x + ox, 0, b.z + oz);
+            pair.add(gUnit);
+          }
+          this.root.add(pair);
+          this.rivalGuards.set(b.id, pair);
+        }
+      } else if (existingGuard) {
+        this.root.remove(existingGuard);
+        this.rivalGuards.delete(b.id);
+      }
     }
 
     // Dynamic Heat 3D Response: spawn NMPD roadblocks at Heat >= 40% & lock Black Chopper over squad at Heat >= 70%!
@@ -1182,6 +1235,23 @@ export class SyndicateWorkbench {
     }
   }
 
+  _updateHoverLandmark(clientX, clientY) {
+    if (this.blockHitBoxes.length === 0) return;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const hits = this.raycaster.intersectObjects(this.blockHitBoxes, false);
+    const id = hits.length > 0 ? hits[0].object.userData.blockId : null;
+    this.renderer.domElement.style.cursor = id ? "pointer" : "grab";
+    if (id !== this.hoveredBlockId) {
+      this.hoveredBlockId = id;
+      if (this.onBlockHover) this.onBlockHover(id, clientX, clientY);
+    } else if (id && this.onBlockHover) {
+      this.onBlockHover(id, clientX, clientY);
+    }
+  }
+
   _trySelectLandmarkAt(clientX, clientY) {
     if (this.blockHitBoxes.length === 0) return false;
     const rect = this.renderer.domElement.getBoundingClientRect();
@@ -1337,6 +1407,20 @@ export class SyndicateWorkbench {
     this.camera.lookAt(this.target);
 
     for (const sp of this.spinners) sp.rotation.y += dt * 3.4;
+
+    // Animate rising street-level steam plumes (Noodle Alley, Power Plants, Silos)
+    for (const sp of this.steamPuffs) {
+      sp.phase = (sp.phase + dt * 0.34) % 1.0;
+      const p = sp.phase;
+      sp.mesh.position.set(
+        sp.baseX + Math.sin(t * 1.4 + sp.baseZ) * p * 0.45,
+        sp.baseY + p * 2.6,
+        sp.baseZ + Math.cos(t * 1.1 + sp.baseX) * p * 0.35
+      );
+      const sc = 0.55 + p * 1.65;
+      sp.mesh.scale.set(sc, sc * 0.8, sc);
+      sp.mesh.material.opacity = Math.sin(p * Math.PI) * 0.19;
+    }
 
     // Rotate futuristic floating holographic sky-projections!
     for (let i = 0; i < this.holoProjectors.length; i++) {

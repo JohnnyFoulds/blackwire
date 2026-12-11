@@ -17,7 +17,7 @@ sim:
 	$(PYTHON) tools/simulate.py --games 12
 
 serve-web:
-	$(PYTHON) -m http.server $(PORT) --bind 127.0.0.1 --directory web
+	$(PYTHON) tools/dev_server.py $(PORT)
 
 serve: bundle
-	$(PYTHON) -m http.server $(PORT) --bind 127.0.0.1 --directory web
+	$(PYTHON) tools/dev_server.py $(PORT)

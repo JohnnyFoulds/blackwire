@@ -1,11 +1,34 @@
-import { SyndicateWorkbench } from "../kit/city_composer.js";
-import { BlackwireGame, AUGMENTS, FACTIONS } from "./rules.js";
-import { sfx } from "./sfx_v2.js";
+import { SyndicateWorkbench } from "../kit/city_composer.js?v=7";
+import { BlackwireGame, AUGMENTS, FACTIONS } from "./rules.js?v=7";
+import { sfx } from "./sfx_v2.js?v=7";
 
-let seed = 2077;
-let game = new BlackwireGame(seed);
+const SAVE_KEY = "blackwire_v2_save";
+
+function loadInitialGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const restored = BlackwireGame.fromSave(JSON.parse(raw));
+      if (restored && !restored.outcome) return restored;
+    }
+  } catch {
+    // Ignore corrupted storage
+  }
+  return new BlackwireGame(2077);
+}
+
+let game = loadInitialGame();
+let seed = game.seed;
 let openAugAgentId = null;
 let toastTimer = null;
+
+function persistGame() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(game.serialize()));
+  } catch {
+    // Ignore quota/sandbox errors
+  }
+}
 
 const wb = new SyndicateWorkbench(document.getElementById("stage"), () => {});
 
@@ -285,16 +308,135 @@ function renderOutcome(snap) {
     `Turn ${snap.turn} · City Control ${snap.control.pct}% · Megacorp HQs ${snap.control.playerHQs}/${snap.control.totalHQs} · Credits ₵${snap.credits}`;
 }
 
+const radarCanvas = document.getElementById("radar-canvas");
+const radarCtx = radarCanvas ? radarCanvas.getContext("2d") : null;
+const hoverTip = document.getElementById("hover-tip");
+
+function worldToRadar(x, z) {
+  return {
+    rx: ((x + 42) / 84) * 160,
+    ry: ((z + 42) / 84) * 160,
+  };
+}
+
+function renderRadar(snap) {
+  if (!radarCtx) return;
+  const ctx = radarCtx;
+  ctx.clearRect(0, 0, 160, 160);
+
+  // Dark cyberpunk tactical grid
+  ctx.fillStyle = "#060b16";
+  ctx.fillRect(0, 0, 160, 160);
+  ctx.strokeStyle = "rgba(34, 211, 238, 0.12)";
+  ctx.lineWidth = 1;
+  for (let g = 20; g < 160; g += 20) {
+    ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, 160); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(160, g); ctx.stroke();
+  }
+
+  // East Industrial Waterfront Canal strip (x = +21.2..+28.8)
+  const cx1 = ((21.2 + 42) / 84) * 160;
+  const cw = (7.6 / 84) * 160;
+  ctx.fillStyle = "rgba(14, 116, 144, 0.42)";
+  ctx.fillRect(cx1, 0, cw, 160);
+
+  const intentSet = new Set(Object.values(snap.rivalIntents || {}));
+
+  for (const b of snap.blocks) {
+    const { rx, ry } = worldToRadar(b.x, b.z);
+    const fac = FACTIONS[b.owner] || FACTIONS.neutral;
+
+    if (intentSet.has(b.id)) {
+      ctx.strokeStyle = "#f43f5e";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(rx, ry, 7, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (b.blackoutTurns > 0) {
+      ctx.strokeStyle = "#60a5fa";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(rx, ry, 6.2, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (b.isHQ) {
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(rx, ry, 5.2, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    ctx.fillStyle = fac.color;
+    ctx.beginPath();
+    ctx.arc(rx, ry, b.isHQ ? 3.5 : 2.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (b.id === snap.selectedBlockId) {
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(rx, ry, 5.8, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+
+  // Highlight player 4-Agent Squad position as a crisp cyan diamond
+  const sqB = game.getBlock(snap.squadBlockId);
+  if (sqB) {
+    const { rx, ry } = worldToRadar(sqB.x - 2.6, sqB.z + 3.0);
+    ctx.fillStyle = "#e0f2fe";
+    ctx.beginPath();
+    ctx.moveTo(rx, ry - 4);
+    ctx.lineTo(rx + 4, ry);
+    ctx.lineTo(rx, ry + 4);
+    ctx.lineTo(rx - 4, ry);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+if (radarCanvas) {
+  radarCanvas.addEventListener("click", (e) => {
+    const rect = radarCanvas.getBoundingClientRect();
+    const mx = ((e.clientX - rect.left) / rect.width) * 160;
+    const my = ((e.clientY - rect.top) / rect.height) * 160;
+    let best = null;
+    let bestD = 999;
+    for (const b of game.blocks) {
+      const { rx, ry } = worldToRadar(b.x, b.z);
+      const d = Math.hypot(mx - rx, my - ry);
+      if (d < bestD) { bestD = d; best = b; }
+    }
+    if (best && bestD <= 22) {
+      selectBlock(best.id, true);
+    }
+  });
+}
+
+function handleBlockHover(blockId, clientX, clientY) {
+  if (!hoverTip) return;
+  if (!blockId) {
+    hoverTip.style.display = "none";
+    return;
+  }
+  const b = game.getBlock(blockId);
+  if (!b) return;
+  const fac = FACTIONS[b.owner] || FACTIONS.neutral;
+  const sec = game.effectiveSecurity(b);
+  hoverTip.innerHTML = `<b style="color:${fac.color}">${b.name}</b><small>${fac.name} · SEC ${sec} · +₵${b.cr}/t +◈${b.intel}/t</small>`;
+  hoverTip.style.left = `${Math.min(window.innerWidth - 210, clientX + 14)}px`;
+  hoverTip.style.top = `${Math.min(window.innerHeight - 60, clientY + 14)}px`;
+  hoverTip.style.display = "block";
+}
+
 function renderAll() {
   const snap = game.getSnapshot();
   renderTopBar(snap);
   renderAgents(snap);
   renderTargetCard(snap);
   renderWire(snap);
+  renderRadar(snap);
   renderOutcome(snap);
   wb.syncGameState(snap);
   const selBlock = game.getBlock(snap.selectedBlockId);
   sfx.setMoodState({ heat: snap.heat, selectedType: selBlock?.type || null, outcome: snap.outcome });
+  const npEl = document.getElementById("now-playing");
+  if (npEl) npEl.textContent = `♪ ${sfx.getNowPlayingLabel()}`;
+  persistGame();
 }
 
 // Wire top controls
@@ -314,10 +456,57 @@ document.getElementById("btn-rain").addEventListener("click", (e) => {
   e.currentTarget.classList.toggle("is-active", on);
 });
 
-document.getElementById("btn-sfx").addEventListener("click", (e) => {
-  const on = sfx.toggle();
+document.getElementById("btn-music").addEventListener("click", (e) => {
+  const on = sfx.toggleMusic();
   e.currentTarget.classList.toggle("is-active", on);
   if (on) sfx.click();
+});
+
+document.getElementById("btn-sfx").addEventListener("click", (e) => {
+  const on = sfx.toggleSfx();
+  e.currentTarget.classList.toggle("is-active", on);
+  if (on) sfx.click();
+});
+
+function startFreshCampaign() {
+  sfx.click();
+  seed = Math.floor(1000 + Math.random() * 9000);
+  game = new BlackwireGame(seed);
+  openAugAgentId = null;
+  wb.buildCity(seed);
+  wb.attachGame(game.getSnapshot(), (id) => selectBlock(id, false), handleBlockHover);
+  wb.setCameraPreset("midtown");
+  document.querySelectorAll(".cam-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.preset === "midtown"));
+  showToast(`New Campaign Launched — Seed ${seed}`);
+  renderAll();
+}
+
+document.getElementById("btn-new").addEventListener("click", startFreshCampaign);
+
+// Crisp tactical keyboard shortcuts (1-5 camera presets, Tab next target, Space End Turn, R rain, M music)
+window.addEventListener("keydown", (e) => {
+  const briefOpen = !document.getElementById("modal-brief").hidden;
+  const outOpen = !document.getElementById("modal-outcome").hidden;
+  if (briefOpen || outOpen) return;
+  const presetKeys = { "1": "city", "2": "corpo", "3": "midtown", "4": "residential", "5": "harbor" };
+  if (presetKeys[e.key]) {
+    const preset = presetKeys[e.key];
+    sfx.click();
+    document.querySelectorAll(".cam-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.preset === preset));
+    wb.setCameraPreset(preset);
+  } else if (e.key === "Tab") {
+    e.preventDefault();
+    const idx = game.blocks.findIndex((x) => x.id === game.selectedBlockId);
+    const next = game.blocks[(idx + 1) % game.blocks.length];
+    selectBlock(next.id, true);
+  } else if (e.key === " ") {
+    e.preventDefault();
+    document.getElementById("btn-endturn").click();
+  } else if (e.key.toLowerCase() === "r") {
+    document.getElementById("btn-rain").click();
+  } else if (e.key.toLowerCase() === "m") {
+    document.getElementById("btn-music").click();
+  }
 });
 
 document.getElementById("btn-endturn").addEventListener("click", () => {
@@ -351,17 +540,11 @@ document.getElementById("btn-start-game").addEventListener("click", () => {
   document.querySelectorAll(".cam-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.preset === "midtown"));
 });
 
-document.getElementById("btn-restart").addEventListener("click", () => {
-  sfx.click();
-  seed = Math.floor(1000 + Math.random() * 9000);
-  game = new BlackwireGame(seed);
-  openAugAgentId = null;
-  wb.buildCity(seed);
-  wb.attachGame(game.getSnapshot(), (id) => selectBlock(id, false));
-  wb.setCameraPreset("midtown");
-  renderAll();
-});
+document.getElementById("btn-restart").addEventListener("click", startFreshCampaign);
 
 // Boot live game on the 3D New Meridian Metropolis!
-wb.attachGame(game.getSnapshot(), (blockId) => selectBlock(blockId, false));
+wb.attachGame(game.getSnapshot(), (blockId) => selectBlock(blockId, false), handleBlockHover);
+if (game.turn > 1) {
+  document.getElementById("modal-brief").hidden = true;
+}
 renderAll();
