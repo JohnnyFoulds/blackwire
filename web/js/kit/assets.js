@@ -854,20 +854,33 @@ export function createAssetKit(tex) {
   }
 
   function buildMonorailTrain() {
+    // Sleek Futuristic Mag-Lev Bullet Train with glowing cyan levitation rail & aerodynamic nose/tail!
     const g = new THREE.Group();
-    const matShell = new THREE.MeshStandardMaterial({ color: 0x9aa4b2, roughness: 0.28, metalness: 0.82 });
+    const matShell = new THREE.MeshStandardMaterial({ color: 0x263144, roughness: 0.24, metalness: 0.85 });
+    const matTrim = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.22, metalness: 0.88 });
     for (let c = -1; c <= 1; c++) {
-      const car = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.56, 0.76), matShell);
-      car.position.set(c * 1.94, 0.38, 0);
-      const win = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.22, 0.79), matBrightWin);
-      win.position.set(c * 1.94, 0.44, 0);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.08, 0.68), matDarkSteel);
-      roof.position.set(c * 1.94, 0.68, 0);
-      g.add(car, win, roof);
+      const car = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.54, 0.78), matShell);
+      car.position.set(c * 2.0, 0.40, 0);
+      const win = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.20, 0.81), matCoolWin);
+      win.position.set(c * 2.0, 0.46, 0);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.08, 0.64), matTrim);
+      roof.position.set(c * 2.0, 0.70, 0);
+      const magGlow = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.06, 0.84), matNeonCyan);
+      magGlow.position.set(c * 2.0, 0.14, 0);
+      magGlow.userData.noShadow = true;
+      g.add(car, win, roof, magGlow);
     }
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 0.56), matWarmGlow);
-    nose.position.set(2.84, 0.32, 0);
-    g.add(nose);
+    // Aerodynamic angled bullet nose & glowing cyan/magenta lead/tail bars
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.36, 0.72), matShell);
+    nose.position.set(3.12, 0.32, 0);
+    nose.rotation.z = -0.35;
+    const headGlow = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.16, 0.62), matNeonCyan);
+    headGlow.position.set(3.38, 0.26, 0);
+    headGlow.userData.noShadow = true;
+    const tailGlow = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.16, 0.62), matNeonMagenta);
+    tailGlow.position.set(-3.00, 0.36, 0);
+    tailGlow.userData.noShadow = true;
+    g.add(nose, headGlow, tailGlow);
     return shadowify(g);
   }
 
@@ -2411,6 +2424,157 @@ export function createAssetKit(tex) {
     return shadowify(g);
   }
 
+  /** 41. FUTURISTIC FLOATING HOLOGRAPHIC SKY-PROJECTION (Blade Runner 2049 Spire Holo!) */
+  function buildHoloProjection(colorHex = 0x22d3ee, scale = 1.0) {
+    const g = new THREE.Group();
+    const wireMat = new THREE.MeshBasicMaterial({
+      color: colorHex,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const oct = new THREE.Mesh(new THREE.OctahedronGeometry(0.95 * scale, 0), wireMat);
+    oct.userData.noShadow = true;
+    const inner = new THREE.Mesh(new THREE.OctahedronGeometry(0.62 * scale, 0), coreMat);
+    inner.userData.noShadow = true;
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.32 * scale, 0.035 * scale, 6, 24),
+      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.65, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    ring.rotation.x = Math.PI / 2.2;
+    ring.userData.noShadow = true;
+    g.add(oct, inner, ring);
+    return g;
+  }
+
+  /** 42. ELEVATED FIBER-OPTIC SKY-DATA CONDUIT (Glowing Aerial Energy Beam Between Skyscrapers!) */
+  function buildSkyDataConduit(x1, y1, z1, x2, y2, z2, colorHex = 0x22d3ee) {
+    const p1 = new THREE.Vector3(x1, y1, z1);
+    const p2 = new THREE.Vector3(x2, y2, z2);
+    const mid = p1.clone().lerp(p2, 0.5);
+    mid.y -= 0.75; // subtle architectural catenary sag
+    const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
+    const tube = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 16, 0.055, 6, false),
+      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.78, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    tube.userData.noShadow = true;
+    return tube;
+  }
+
+  /** 43. INTERACTIVE 3D TERRITORY OVERLAY (Ground Corner Frame + Floating Ownership Holo-Beacon!) */
+  function buildTerritoryMarker(w = 6.2, d = 6.2, isHQ = false, heightY = 4.6) {
+    const g = new THREE.Group();
+    const borderMat = new THREE.MeshBasicMaterial({
+      color: 0x64748b,
+      transparent: true,
+      opacity: 0.58,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const thick = 0.14;
+    const f = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, thick), borderMat);
+    f.position.set(0, 0.04, d / 2);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, thick), borderMat);
+    b.position.set(0, 0.04, -d / 2);
+    const l = new THREE.Mesh(new THREE.BoxGeometry(thick, 0.04, d), borderMat);
+    l.position.set(-w / 2, 0.04, 0);
+    const r = new THREE.Mesh(new THREE.BoxGeometry(thick, 0.04, d), borderMat);
+    r.position.set(w / 2, 0.04, 0);
+    for (const m of [f, b, l, r]) { m.userData.noShadow = true; g.add(m); }
+
+    // Selection pulse ring (visible only when block is selected!)
+    const selGeo = new THREE.RingGeometry(Math.max(w, d) * 0.52, Math.max(w, d) * 0.58, 32);
+    selGeo.rotateX(-Math.PI / 2);
+    const selMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const selRing = new THREE.Mesh(selGeo, selMat);
+    selRing.position.y = 0.07;
+    selRing.userData.noShadow = true;
+    g.add(selRing);
+
+    // Floating Ownership Holo-Diamond (Double Crown for Megacorp HQ Victory Towers!)
+    const beaconMat = new THREE.MeshBasicMaterial({
+      color: 0x64748b,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+    });
+    const diamond = new THREE.Mesh(new THREE.OctahedronGeometry(isHQ ? 0.56 : 0.36, 0), beaconMat);
+    diamond.position.y = heightY;
+    diamond.userData.noShadow = true;
+    g.add(diamond);
+
+    if (isHQ) {
+      const hqCrown = new THREE.Mesh(
+        new THREE.TorusGeometry(0.95, 0.06, 8, 24),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.82, depthWrite: false })
+      );
+      hqCrown.rotation.x = Math.PI / 2;
+      hqCrown.position.y = heightY;
+      hqCrown.userData.noShadow = true;
+      g.add(hqCrown);
+    }
+
+    // Rival Intent Warning Ring (flashes red/amber when Intel exposes an incoming rival strike!)
+    const warnGeo = new THREE.RingGeometry(1.1, 1.38, 24);
+    warnGeo.rotateX(-Math.PI / 2);
+    const warnMat = new THREE.MeshBasicMaterial({
+      color: 0xf43f5e,
+      transparent: true,
+      opacity: 0.0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const warnRing = new THREE.Mesh(warnGeo, warnMat);
+    warnRing.position.y = heightY - 0.1;
+    warnRing.userData.noShadow = true;
+    g.add(warnRing);
+
+    // EMP Blackout Dome (dark crackling shroud when sabotaged!)
+    const blackoutDome = new THREE.Mesh(
+      new THREE.CylinderGeometry(w * 0.48, w * 0.48, Math.max(2.6, heightY * 0.72), 12, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x1e3a8a,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false,
+      })
+    );
+    blackoutDome.position.y = Math.max(1.3, heightY * 0.36);
+    blackoutDome.userData.noShadow = true;
+    g.add(blackoutDome);
+
+    // Invisible click hitbox covering the entire block volume for effortless raycast clicking!
+    const hitBox = new THREE.Mesh(
+      new THREE.BoxGeometry(w, Math.max(4.5, heightY), d),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hitBox.position.y = Math.max(2.25, heightY / 2);
+    hitBox.userData.noShadow = true;
+    g.add(hitBox);
+
+    g.userData = { borderMat, beaconMat, selMat, warnMat, blackoutDome, diamond, hitBox, baseY: heightY };
+    return g;
+  }
+
   return {
     buildCorporateBlock,
     buildCorpoSkyscraper,
@@ -2468,5 +2632,8 @@ export function createAssetKit(tex) {
     buildBlackHelicopter,
     buildSearchlightBeam,
     buildPoliceRoadblock,
+    buildHoloProjection,
+    buildSkyDataConduit,
+    buildTerritoryMarker,
   };
 }

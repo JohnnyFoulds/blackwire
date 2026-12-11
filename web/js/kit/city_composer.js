@@ -176,6 +176,13 @@ export class SyndicateWorkbench {
     this.flyingAVs = [];
     this.helicopters = [];
     this.searchlights = [];
+    this.holoProjectors = [];
+    this.activeFx = [];
+    this.territoryMarkers = new Map();
+    this.blockHitBoxes = [];
+    this.heatRoadblocks = [];
+    this.onBlockSelect = null;
+    this.gameSnapshot = null;
     this.monorailTrain = null;
     this.monorailPos = -32.0;
     this.spinners = [];
@@ -260,7 +267,11 @@ export class SyndicateWorkbench {
     });
     window.addEventListener("pointerup", (e) => {
       if (this.dragging && !this.dragMoved && e.target === dom && this.mode === "city") {
-        this._commandSquadAt(e.clientX, e.clientY);
+        if (this.onBlockSelect && this._trySelectLandmarkAt(e.clientX, e.clientY)) {
+          // Selected an interactive 3D game landmark!
+        } else {
+          this._commandSquadAt(e.clientX, e.clientY);
+        }
       }
       this.dragging = false;
     });
@@ -336,6 +347,11 @@ export class SyndicateWorkbench {
     this.flyingAVs = [];
     this.helicopters = [];
     this.searchlights = [];
+    this.holoProjectors = [];
+    this.activeFx = [];
+    this.territoryMarkers.clear();
+    this.blockHitBoxes = [];
+    this.heatRoadblocks = [];
     this.monorailTrain = null;
     this.spinners = [];
     this.agents = [];
@@ -774,6 +790,43 @@ export class SyndicateWorkbench {
     roadblock.position.set(-5.0, 0, 0.0);
     this.root.add(roadblock);
 
+    // Dynamic Heat-triggered extra NMPD Police Roadblocks (appear when Heat >= 40%!)
+    for (const [rx, rz, rot] of [[0, -10, Math.PI / 2], [10, 0, 0], [-10, 10, Math.PI / 2]]) {
+      const rb = this.kit.buildPoliceRoadblock();
+      rb.position.set(rx, 0, rz);
+      rb.rotation.y = rot;
+      rb.visible = false;
+      this.root.add(rb);
+      this.heatRoadblocks.push(rb);
+    }
+
+    // 8b. FUTURISTIC FLOATING HOLO-PROJECTIONS & AERIAL FIBER-OPTIC SKY-DATA CONDUITS!
+    const holoSpots = [
+      { x: -35, y: 10.6, z: -35, col: 0x22d3ee, sc: 1.25 },
+      { x: 5, y: 10.4, z: -35, col: 0xf43f5e, sc: 1.20 },
+      { x: -5, y: 7.2, z: -25, col: 0xc084fc, sc: 0.95 },
+      { x: 5, y: 6.4, z: -15, col: 0x22d3ee, sc: 0.85 },
+      { x: -5, y: 6.2, z: 5, col: 0xf43f5e, sc: 0.90 },
+    ];
+    for (const hs of holoSpots) {
+      const h = this.kit.buildHoloProjection(hs.col, hs.sc);
+      h.position.set(hs.x, hs.y, hs.z);
+      this.root.add(h);
+      this.holoProjectors.push(h);
+    }
+
+    // Aerial Glowing Sky-Data Conduits linking Downtown Corpo towers high over the avenues!
+    const conduits = [
+      [-35, 8.2, -35, -24.4, 8.2, -25, 0x22d3ee],
+      [-15.6, 8.2, -25, -5, 6.2, -25, 0xc084fc],
+      [-5, 6.0, -25, 5, 8.0, -35, 0xf43f5e],
+      [-24.4, 7.6, -25, -35, 6.2, -15, 0x22d3ee],
+      [-5, 5.2, -15, 5, 4.6, -15, 0x22d3ee],
+    ];
+    for (const [x1, y1, z1, x2, y2, z2, col] of conduits) {
+      this.root.add(this.kit.buildSkyDataConduit(x1, y1, z1, x2, y2, z2, col));
+    }
+
     for (const [ix, iz] of [[-10, -10], [0, -10], [10, -10], [-10, 0], [10, 0], [0, 10], [10, 10]]) {
       const sig = this.kit.buildTrafficSignal();
       sig.position.set(ix + 1.65, 0, iz + 1.65);
@@ -904,9 +957,153 @@ export class SyndicateWorkbench {
     }
 
     const preset = CAMERA_PRESETS[this.activePreset] || CAMERA_PRESETS.city;
+    if (this.gameSnapshot) {
+      this._buildTerritoryOverlays(this.gameSnapshot);
+      this.syncGameState(this.gameSnapshot);
+    }
     if (this.onHudUpdate) {
       this.onHudUpdate({ mode: "city", preset: this.activePreset, label: preset.label, seed, mood: this.mood });
     }
+  }
+
+  /** Attach live BLACKWIRE gameplay callbacks & render 3D territory markers on all 24 landmarks */
+  attachGame(initialSnapshot, onBlockSelect) {
+    this.onBlockSelect = onBlockSelect;
+    this.gameSnapshot = initialSnapshot;
+    if (this.mode === "city") {
+      this._buildTerritoryOverlays(initialSnapshot);
+      this.syncGameState(initialSnapshot);
+    }
+  }
+
+  _buildTerritoryOverlays(snap) {
+    for (const m of this.territoryMarkers.values()) this.root.remove(m);
+    this.territoryMarkers.clear();
+    this.blockHitBoxes = [];
+    for (const b of snap.blocks) {
+      const isSuper = b.id === "twin_towers" || b.id === "central_park";
+      const w = isSuper ? 15.2 : 6.4;
+      const d = 6.2;
+      const hY = b.isHQ ? 10.6 : b.zone === "corpo" ? 6.8 : b.type === "residential" ? 5.8 : 4.2;
+      const marker = this.kit.buildTerritoryMarker(w, d, b.isHQ, hY);
+      marker.position.set(b.x, 0, b.z);
+      marker.userData.hitBox.userData.blockId = b.id;
+      this.root.add(marker);
+      this.territoryMarkers.set(b.id, marker);
+      this.blockHitBoxes.push(marker.userData.hitBox);
+    }
+  }
+
+  /** Synchronize 3D city markers, blackouts, rival intent reticles, heat roadblocks & chopper patrol with game state */
+  syncGameState(snap) {
+    this.gameSnapshot = snap;
+    if (this.mode !== "city") return;
+    if (this.territoryMarkers.size === 0) this._buildTerritoryOverlays(snap);
+
+    const factionHex = { player: 0x22d3ee, rival_a: 0xf43f5e, rival_b: 0xf5b02e, neutral: 0x64748b };
+    const intentSet = new Set(Object.values(snap.rivalIntents || {}));
+
+    for (const b of snap.blocks) {
+      const m = this.territoryMarkers.get(b.id);
+      if (!m) continue;
+      const col = factionHex[b.owner] || 0x64748b;
+      m.userData.borderMat.color.setHex(col);
+      m.userData.borderMat.opacity = b.owner === "neutral" ? 0.34 : 0.78;
+      m.userData.beaconMat.color.setHex(col);
+      m.userData.selMat.opacity = b.id === snap.selectedBlockId ? 0.90 : 0.0;
+      m.userData.selMat.color.setHex(0xffffff);
+      m.userData.warnMat.opacity = intentSet.has(b.id) ? 0.88 : 0.0;
+      m.userData.blackoutDome.material.opacity = b.blackoutTurns > 0 ? 0.42 : 0.0;
+    }
+
+    // Dynamic Heat 3D Response: spawn NMPD roadblocks at Heat >= 40% & lock Black Chopper over squad at Heat >= 70%!
+    const showRoadblocks = snap.heat >= 40;
+    for (const rb of this.heatRoadblocks) rb.visible = showRoadblocks;
+
+    const sqBlock = snap.blocks.find((b) => b.id === snap.squadBlockId);
+    if (sqBlock) {
+      this.moveSquadToBlock(sqBlock.id);
+      if (this.helicopters.length > 0) {
+        if (snap.heat >= 70) {
+          this.helicopters[0].cx = sqBlock.x;
+          this.helicopters[0].cz = sqBlock.z;
+          this.helicopters[0].rx = 5.2;
+          this.helicopters[0].rz = 4.5;
+        } else {
+          this.helicopters[0].cx = 1.5;
+          this.helicopters[0].cz = 2.5;
+          this.helicopters[0].rx = 10.5;
+          this.helicopters[0].rz = 8.5;
+        }
+      }
+    }
+  }
+
+  moveSquadToBlock(blockId) {
+    const b = this.gameSnapshot?.blocks?.find((x) => x.id === blockId);
+    if (!b) return;
+    const sx = Math.max(-38, Math.min(38, b.x - 2.6));
+    const sz = Math.max(-38, Math.min(38, b.z + 3.0));
+    this.agentDest.set(sx, 0, sz);
+    if (this.waypointRing) {
+      this.waypointRing.position.set(sx, 0.05, sz);
+      this.waypointRing.material.opacity = 0.95;
+    }
+  }
+
+  focusBlock(blockId, zoom = 14.5) {
+    const b = this.gameSnapshot?.blocks?.find((x) => x.id === blockId);
+    if (!b) return;
+    this.target.set(b.x, 0.8, b.z);
+    if (zoom) this._setFrustum(zoom);
+  }
+
+  /** Play juicy 3D shockwave / EMP / radar-scan / takeover VFX right on the city blocks! */
+  playOpFx(blockIds, fxType = "takeover") {
+    if (!this.gameSnapshot) return;
+    const colorMap = {
+      takeover: 0x22d3ee,
+      blackout: 0x3b82f6,
+      wiretap: 0xa855f7,
+      persuade: 0x34d399,
+      rival: 0xf43f5e,
+    };
+    const col = colorMap[fxType] || 0x22d3ee;
+    for (const id of blockIds) {
+      const b = this.gameSnapshot.blocks.find((x) => x.id === id);
+      if (!b) continue;
+      const ringGeo = new THREE.RingGeometry(0.6, 1.05, 32);
+      ringGeo.rotateX(-Math.PI / 2);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: col,
+        transparent: true,
+        opacity: 0.95,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.position.set(b.x, 0.14, b.z);
+      this.root.add(ring);
+      this.activeFx.push({ mesh: ring, age: 0, maxAge: fxType === "blackout" ? 1.5 : 1.05, kind: fxType });
+    }
+  }
+
+  _trySelectLandmarkAt(clientX, clientY) {
+    if (this.blockHitBoxes.length === 0) return false;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const hits = this.raycaster.intersectObjects(this.blockHitBoxes, false);
+    if (hits.length > 0) {
+      const blockId = hits[0].object.userData.blockId;
+      if (blockId && this.onBlockSelect) {
+        this.onBlockSelect(blockId);
+        return true;
+      }
+    }
+    return false;
   }
 
   /** FULL 36-PIECE CITY ASSET KIT GALLERY */
@@ -1047,6 +1244,40 @@ export class SyndicateWorkbench {
     this.camera.lookAt(this.target);
 
     for (const sp of this.spinners) sp.rotation.y += dt * 3.4;
+
+    // Rotate futuristic floating holographic sky-projections!
+    for (let i = 0; i < this.holoProjectors.length; i++) {
+      const h = this.holoProjectors[i];
+      h.rotation.y += dt * 0.9;
+      h.position.y += Math.sin(t * 1.8 + i * 1.3) * dt * 0.22;
+    }
+
+    // Bob & spin 3D territory holo-diamonds & pulse active selection/warning rings!
+    for (const m of this.territoryMarkers.values()) {
+      m.userData.diamond.rotation.y += dt * 1.6;
+      m.userData.diamond.position.y = m.userData.baseY + Math.sin(t * 2.4 + m.position.x) * 0.22;
+      if (m.userData.warnMat.opacity > 0.01) {
+        m.userData.warnMat.opacity = 0.45 + Math.abs(Math.sin(t * 5.0)) * 0.50;
+      }
+    }
+
+    // Animate 3D Operation VFX shockwaves & rising scan rings
+    for (let i = this.activeFx.length - 1; i >= 0; i--) {
+      const fx = this.activeFx[i];
+      fx.age += dt;
+      const p = fx.age / fx.maxAge;
+      if (p >= 1) {
+        this.root.remove(fx.mesh);
+        fx.mesh.geometry.dispose();
+        fx.mesh.material.dispose();
+        this.activeFx.splice(i, 1);
+      } else {
+        const sc = 1 + p * (fx.kind === "blackout" ? 7.5 : 5.2);
+        fx.mesh.scale.set(sc, sc, 1);
+        fx.mesh.material.opacity = (1 - p) * 0.92;
+        if (fx.kind === "wiretap") fx.mesh.position.y = 0.2 + p * 6.5;
+      }
+    }
 
     // Slowly sweep skyline light-show searchlights!
     for (const sl of this.searchlights) {

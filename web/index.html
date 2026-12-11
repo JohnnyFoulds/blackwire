@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BLACKWIRE — Meridian 2042</title>
+  <title>BLACKWIRE — New Meridian 3D Syndicate Strategy</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Rajdhani:wght@600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@600;700&display=swap">
+  <link rel="stylesheet" href="./css/blackwire_v2.css">
   <script type="importmap">
     {
       "imports": {
@@ -17,182 +17,99 @@
   </script>
 </head>
 <body>
-  <div class="scanlines" aria-hidden="true"></div>
+  <div id="stage"></div>
 
-  <!-- START SCREEN -->
-  <section id="start-screen" class="start">
-    <div class="start__backdrop" aria-hidden="true"></div>
-    <div class="start__card">
-      <div class="start__eyebrow">MERIDIAN METROPOLIS · 2042–2092</div>
-      <h1 class="start__title">BLACKWIRE</h1>
-      <p class="start__lede">
-        Four rival boards. Twenty-eight rain-soaked districts. Bend the Persuasion Grid, run covert 4-agent ops, balance tax against street riots, and lock the Orbital Spire.
-      </p>
-
-      <form id="start-form" class="start__form" autocomplete="off">
-        <div class="form-row">
-          <label class="field">
-            <span>Syndicate Name</span>
-            <input name="playerName" value="Aurelia Wire" maxlength="26">
-          </label>
-          <label class="field">
-            <span>Director</span>
-            <input name="directorName" value="Director Kade" maxlength="26">
-          </label>
+  <!-- SLIM SINGLE-LINE TOP TACTICAL HUD -->
+  <header class="hud-top">
+    <div class="hud-brand">
+      <h1>BLACKWIRE</h1>
+      <div class="res-strip">
+        <div class="res-pill cr" title="Credits — Pays for Ops, Bribes & Cyberware">
+          <b id="val-cr">₵135</b><span class="delta" id="val-cr-d">+75</span>
         </div>
-
-        <fieldset class="doctrine-box">
-          <legend>Starting Corporate Doctrine</legend>
-          <div id="doctrine-sliders" class="slider-grid"></div>
-          <div class="doctrine-preview">
-            Regime: <strong id="regime-preview">Holding Syndicate</strong>
-            <span class="muted">·</span>
-            <span id="doctrine-desc" class="muted">pragmatic</span>
-          </div>
-        </fieldset>
-
-        <div class="form-row form-row--three">
-          <label class="field">
-            <span>Rival Experience</span>
-            <select name="difficulty">
-              <option value="novice">Novice (blank AI)</option>
-              <option value="seasoned" selected>Seasoned (adaptive)</option>
-              <option value="veteran">Veteran (cutthroat)</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>City Seed</span>
-            <input name="seed" value="2042" inputmode="numeric">
-          </label>
-          <label class="field">
-            <span>Syndicate Neon</span>
-            <select name="playerColour">
-              <option value="#22d3ee" selected>Electric Cyan</option>
-              <option value="#38bdf8">Ice Blue</option>
-              <option value="#fbbf24">Sodium Gold</option>
-              <option value="#34d399">Bio-Emerald</option>
-              <option value="#f472b6">Holo Magenta</option>
-            </select>
-          </label>
+        <div class="res-pill intel" title="Intel — Reveals Rival Strikes & Unlocks HQ Assaults">
+          <b id="val-intel">◈20</b><span class="delta" id="val-intel-d">+12</span>
         </div>
-
-        <div class="start__actions">
-          <button type="submit" id="btn-launch" class="btn btn--primary" disabled>INITIALISING GRID...</button>
-          <button type="button" id="btn-continue" class="btn btn--ghost" hidden>CONTINUE LAST RUN</button>
+        <div class="res-pill heat-low" id="pill-heat" title="Police Heat — 40% spawns Roadblocks, 70% triggers NMPD Crackdown">
+          <span>HEAT</span><b id="val-heat">0% LOW</b>
         </div>
-
-        <div class="boot-bar" id="boot-bar">
-          <div class="boot-bar__track"><div class="boot-bar__fill" id="boot-fill"></div></div>
-          <div class="boot-bar__text" id="boot-text">Waking Pyodide simulation kernel...</div>
+        <div class="res-pill goal" title="Victory: 60% City Control OR 3/3 Megacorp HQs">
+          <span>CITY</span><b id="val-ctrl">8%</b><span>· HQ</span><b id="val-hq">0/3</b>
         </div>
-      </form>
-    </div>
-  </section>
-
-  <!-- GAME VIEWPORT -->
-  <section id="game-screen" class="game" hidden>
-    <div id="map-canvas" class="map-canvas"></div>
-    <div id="map-labels" class="map-labels"></div>
-
-    <!-- TOP BAR HUD -->
-    <header class="hud">
-      <div class="hud__brand">
-        <span class="hud__dot" id="hud-dot"></span>
-        <div>
-          <div class="hud__syn" id="hud-syn">Aurelia Wire</div>
-          <div class="hud__sub" id="hud-regime">Holding Syndicate · Grid Era</div>
+        <div class="res-pill ops">
+          <span id="val-turn">T1</span><span>· OPS</span><b id="val-ops">2/2</b>
         </div>
-      </div>
-
-      <div class="hud__clock">
-        <div class="hud__date" id="hud-date">2042 Q1</div>
-        <div class="hud__turn" id="hud-turn">TURN 0 / 100</div>
-      </div>
-
-      <div class="hud__metrics">
-        <div class="metric" title="Liquid Credits & Net Income per Turn">
-          <span class="metric__lbl">CREDITS</span>
-          <span class="metric__val" id="m-credits">160</span>
-          <span class="metric__delta" id="m-credits-net">+20</span>
-        </div>
-        <div class="metric" title="R&D Output per Turn">
-          <span class="metric__lbl">R&amp;D</span>
-          <span class="metric__val" id="m-research">12</span>
-        </div>
-        <div class="metric" title="Persuasion Signal Currency (Steer Doctrine or Mobilise Rush)">
-          <span class="metric__lbl">SIGNAL</span>
-          <span class="metric__val" id="m-signal">25</span>
-        </div>
-        <div class="metric" title="4-Agent Covert Ops Remaining This Turn">
-          <span class="metric__lbl">OPS</span>
-          <span class="metric__val" id="m-ops">2/2</span>
-        </div>
-        <div class="metric" title="Districts Controlled (65% = Hegemony Victory)">
-          <span class="metric__lbl">WARDS</span>
-          <span class="metric__val" id="m-wards">3/28</span>
-        </div>
-        <div class="metric" title="Intelligence Oracle Dominance Forecast">
-          <span class="metric__lbl">ORACLE</span>
-          <span class="metric__val metric__val--cyan" id="m-oracle">20%</span>
-        </div>
-        <div class="metric" title="Global Warming Anomaly (Shared Climate Physics)">
-          <span class="metric__lbl">CLIMATE</span>
-          <span class="metric__val metric__val--amber" id="m-climate">+1.4°C</span>
-        </div>
-      </div>
-
-      <div class="hud__tools">
-        <button id="btn-audio" class="icon-btn" title="Toggle Rain & Cyberpunk Audio">🔇 AUDIO</button>
-        <button id="btn-tech-modal" class="icon-btn" title="Open Full R&D Tree (T)">R&amp;D TREE</button>
-        <button id="btn-save" class="icon-btn" title="Copy Deterministic Replay Save">SAVE</button>
-        <button id="btn-menu" class="icon-btn" title="Return to Start Screen">MENU</button>
-      </div>
-    </header>
-
-    <!-- ALERTS / DOSSIER BANNER -->
-    <div id="alert-strip" class="alert-strip"></div>
-
-    <!-- BOTTOM LEFT LENS BAR & TRANSMISSIONS -->
-    <div class="bottom-left">
-      <div id="transmission-box" class="transmission-box" hidden></div>
-      <div class="lens-bar" role="group" aria-label="Map Lenses">
-        <button class="lens-btn is-active" data-lens="syndicate">SYNDICATES</button>
-        <button class="lens-btn" data-lens="persuasion">PERSUASION GRID</button>
-        <button class="lens-btn" data-lens="unrest">TAX &amp; UNREST</button>
-        <button class="lens-btn" data-lens="smog">SMOG &amp; GRID</button>
       </div>
     </div>
 
-    <!-- RIGHT-HAND SMOKED-GLASS WAR ROOM TERMINAL -->
-    <aside class="terminal">
-      <nav class="terminal__tabs" id="terminal-tabs">
-        <button class="tab-btn is-active" data-tab="ward">WARD</button>
-        <button class="tab-btn" data-tab="rd">R&amp;D</button>
-        <button class="tab-btn" data-tab="board">BOARD</button>
-        <button class="tab-btn" data-tab="rivals">RIVALS</button>
-        <button class="tab-btn" data-tab="wire">WIRE</button>
-      </nav>
-      <div class="terminal__body" id="terminal-body"></div>
-    </aside>
-
-    <!-- BOTTOM RIGHT END TURN -->
-    <div class="turn-dock">
-      <div class="turn-dock__research" id="dock-research">Researching...</div>
-      <button id="btn-end-turn" class="end-turn-btn">
-        <span class="end-turn-btn__top">NEXT QUARTER</span>
-        <span class="end-turn-btn__sub">ENTER</span>
-      </button>
+    <div class="hud-actions">
+      <button class="cam-btn is-active" data-preset="city">SKY</button>
+      <button class="cam-btn" data-preset="corpo">CORPO</button>
+      <button class="cam-btn" data-preset="midtown">MID</button>
+      <button class="cam-btn" data-preset="residential">HAB</button>
+      <button class="cam-btn" data-preset="harbor">DOCKS</button>
+      <button id="btn-rain" class="is-active">RAIN</button>
+      <button id="btn-sfx" class="is-active">SFX</button>
+      <button class="btn-endturn" id="btn-endturn">END TURN ▸</button>
     </div>
-  </section>
+  </header>
 
-  <!-- MODAL OVERLAY (Dossiers, R&D Tree, Victory) -->
-  <div id="modal-backdrop" class="modal-backdrop" hidden>
-    <div id="modal-content" class="modal-card"></div>
+  <!-- LEFT DOCK: CLASSIC BULLFROG 4-AGENT SQUAD PANEL -->
+  <aside class="hud-left">
+    <section class="panel">
+      <div class="panel-head">
+        <span>4-AGENT SQUAD</span>
+        <small id="squad-totals">CMB 8 · NET 7 · PRS 8</small>
+      </div>
+      <div class="agent-grid" id="agent-grid"></div>
+    </section>
+
+    <section class="panel" style="padding:6px 8px;">
+      <div class="legend-row">
+        <span><i class="dot" style="background:#22d3ee"></i>You</span>
+        <span><i class="dot" style="background:#f43f5e"></i>Kinetix</span>
+        <span><i class="dot" style="background:#f5b02e"></i>Iron Veil</span>
+        <span><i class="dot" style="background:#facc15"></i>HQ Tower</span>
+      </div>
+    </section>
+  </aside>
+
+  <!-- RIGHT FLOATING TARGET OPERATION CARD -->
+  <aside class="hud-right">
+    <section class="panel" id="target-card"></section>
+  </aside>
+
+  <!-- BOTTOM-LEFT LIVE CITY WIRE TICKER -->
+  <footer class="hud-wire" id="hud-wire"></footer>
+
+  <!-- FLOATING ACTION FEEDBACK TOAST -->
+  <div class="toast" id="toast"></div>
+
+  <!-- START BRIEFING OVERLAY (Live 3D Neon City Runs Behind!) -->
+  <div class="modal-backdrop" id="modal-brief">
+    <div class="modal-card">
+      <h2>BLACKWIRE // NEW MERIDIAN</h2>
+      <p>Your 4-agent covert syndicate holds one safehouse in Midtown. Outmaneuver <b>Kinetix Corp</b>, <b>Iron Veil</b>, and the <b>NMPD</b> across a living 3D cyberpunk metropolis.</p>
+      <div class="brief-steps">
+        <div><b>1. CLICK ANY 3D LANDMARK</b> — Buildings glow in their owner's color (<span style="color:#22d3ee">Cyan = You</span>, <span style="color:#f43f5e">Crimson = Kinetix</span>, <span style="color:#f5b02e">Amber = Iron Veil</span>).</div>
+        <div><b>2. RUN 2 OPS PER TURN</b> — Seize commercial turf for <b>Credits</b>, wiretap radar grids for <b>Intel</b>, or hit <b>Power Substations</b> to black out adjacent Megacorp Towers before raiding.</div>
+        <div><b>3. UPGRADE YOUR 4 AGENTS</b> — Click <b>+AUG</b> on any agent portrait to install Optics, Armor, Persuadertron chips, or Gauss Carbines. Watch <b>Police Heat</b>!</div>
+        <div><b>VICTORY:</b> Control <b>60% of New Meridian</b> or seize all <b>3 Gold-Crowned Megacorp HQs</b> in Corpo Downtown.</div>
+      </div>
+      <button class="modal-cta" id="btn-start-game">DEPLOY SQUAD TO NEW MERIDIAN ▸</button>
+    </div>
   </div>
 
-  <!-- TOAST FEED -->
-  <div id="toasts" class="toasts"></div>
+  <!-- VICTORY / DEFEAT MODAL -->
+  <div class="modal-backdrop" id="modal-outcome" hidden>
+    <div class="modal-card">
+      <h2 id="outcome-title">SYNDICATE VICTORY</h2>
+      <p id="outcome-reason"></p>
+      <p id="outcome-stats" style="color:#fde68a;font-weight:600;"></p>
+      <button class="modal-cta" id="btn-restart">START NEW CAMPAIGN (NEW SEED) ▸</button>
+    </div>
+  </div>
 
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="./js/game/ui.js"></script>
 </body>
 </html>
