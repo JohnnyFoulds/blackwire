@@ -1,130 +1,154 @@
 {
-  "version": 4,
-  "provider": "suno",
-  "model": "v6",
-  "mcp_endpoint": "https://api.suno.com/mcp",
+  "version": 5,
+  "provider": "adaptive",
   "directory": "./audio/",
-  "mix_standard": "ASWG-R001 / EBU-R128 relative buses (VO 0dB, SFX -3dB, Music -12dB, Rain -20dB + sidechain ducking)",
+  "mix_standard": "3-Bus Relative Mix (Voice 0dB, Tactical SFX -3dB, Single-Track Music -12dB + sidechain ducking)",
   "installed": [
-    "gridline_overture.mp3",
+    "sfx_cyber_rain.mp3",
+    "midtown_rain_noir.mp3",
     "midnight_ramen_neon.mp3",
+    "gridline_overture.mp3",
     "ghost_in_the_mainframe.mp3",
     "wires_and_gold.mp3",
     "neon_meridian_theme.mp3",
-    "midtown_rain_noir.mp3",
     "static_in_the_pulse.mp3",
     "chrome_and_sirens.mp3",
     "crown_of_glass.mp3",
-    "sfx_cyber_rain.mp3",
     "sfx_emp_blackout.mp3",
     "sfx_chopper_pass.mp3",
     "vo_deploy.mp3"
   ],
   "playlist": [
-    "gridline_overture",
-    "wires_and_gold",
-    "midnight_ramen_neon",
-    "neon_meridian_theme",
-    "ghost_in_the_mainframe",
+    "midnight_rain_focus",
     "midtown_rain_noir",
+    "midnight_ramen_neon",
+    "gridline_overture",
+    "ghost_in_the_mainframe",
+    "wires_and_gold",
+    "neon_meridian_theme",
     "static_in_the_pulse",
     "chrome_and_sirens",
     "crown_of_glass"
   ],
+  "focus_playlist": [
+    "midnight_rain_focus",
+    "midtown_rain_noir",
+    "midnight_ramen_neon",
+    "gridline_overture",
+    "ghost_in_the_mainframe"
+  ],
   "pools": {
-    "title": ["gridline_overture", "neon_meridian_theme", "wires_and_gold"],
-    "low_heat": ["gridline_overture", "midnight_ramen_neon", "midtown_rain_noir", "wires_and_gold", "neon_meridian_theme"],
-    "elevated_heat": ["ghost_in_the_mainframe", "wires_and_gold", "neon_meridian_theme", "gridline_overture"],
-    "club": ["static_in_the_pulse", "wires_and_gold"],
+    "title": ["midnight_rain_focus", "gridline_overture", "midtown_rain_noir"],
+    "low_heat": ["midnight_rain_focus", "midtown_rain_noir", "midnight_ramen_neon", "gridline_overture", "wires_and_gold"],
+    "elevated_heat": ["ghost_in_the_mainframe", "gridline_overture", "wires_and_gold", "neon_meridian_theme"],
+    "club": ["static_in_the_pulse", "midnight_ramen_neon", "wires_and_gold"],
     "crackdown": ["chrome_and_sirens", "ghost_in_the_mainframe", "static_in_the_pulse"],
     "victory": ["crown_of_glass", "gridline_overture"],
-    "defeat": ["midtown_rain_noir", "midnight_ramen_neon"]
+    "defeat": ["midtown_rain_noir", "midnight_rain_focus"]
   },
   "tracks": {
-    "gridline_overture": {
-      "file": "gridline_overture.mp3",
-      "title": "Gridline Overture",
+    "midnight_rain_focus": {
+      "file": "sfx_cyber_rain.mp3",
+      "title": "Midnight Rain (Ambient)",
       "has_vocals": false,
-      "bpm": 106,
-      "trim": 0.92
-    },
-    "midnight_ramen_neon": {
-      "file": "midnight_ramen_neon.mp3",
-      "title": "Midnight Ramen & Neon",
-      "has_vocals": false,
-      "bpm": 84,
-      "trim": 0.90
-    },
-    "ghost_in_the_mainframe": {
-      "file": "ghost_in_the_mainframe.mp3",
-      "title": "Ghost in the Mainframe",
-      "has_vocals": false,
-      "bpm": 114,
-      "trim": 0.92
-    },
-    "wires_and_gold": {
-      "file": "wires_and_gold.mp3",
-      "title": "Wires & Gold",
-      "has_vocals": true,
-      "bpm": 102,
-      "trim": 0.95
-    },
-    "neon_meridian_theme": {
-      "file": "neon_meridian_theme.mp3",
-      "title": "Neon Meridian (Blackwire)",
-      "has_vocals": true,
-      "bpm": 98,
-      "trim": 0.92
+      "focus": true,
+      "seamlessLoop": true,
+      "trimStart": 0.28,
+      "trimEnd": 0.65,
+      "loopCycles": 3,
+      "bpm": 76,
+      "trim": 0.88
     },
     "midtown_rain_noir": {
       "file": "midtown_rain_noir.mp3",
       "title": "Rain Over New Meridian",
       "has_vocals": false,
+      "focus": true,
       "bpm": 92,
+      "trim": 0.90
+    },
+    "midnight_ramen_neon": {
+      "file": "midnight_ramen_neon.mp3",
+      "title": "Midnight Ramen & Neon",
+      "has_vocals": false,
+      "focus": true,
+      "bpm": 84,
+      "trim": 0.90
+    },
+    "gridline_overture": {
+      "file": "gridline_overture.mp3",
+      "title": "Gridline Overture",
+      "has_vocals": false,
+      "focus": true,
+      "bpm": 106,
+      "trim": 0.92
+    },
+    "ghost_in_the_mainframe": {
+      "file": "ghost_in_the_mainframe.mp3",
+      "title": "Ghost in the Mainframe",
+      "has_vocals": false,
+      "focus": true,
+      "bpm": 114,
+      "trim": 0.90
+    },
+    "wires_and_gold": {
+      "file": "wires_and_gold.mp3",
+      "title": "Wires & Gold",
+      "has_vocals": true,
+      "focus": false,
+      "bpm": 102,
+      "trim": 0.92
+    },
+    "neon_meridian_theme": {
+      "file": "neon_meridian_theme.mp3",
+      "title": "Neon Meridian (Blackwire)",
+      "has_vocals": true,
+      "focus": false,
+      "bpm": 98,
       "trim": 0.90
     },
     "static_in_the_pulse": {
       "file": "static_in_the_pulse.mp3",
       "title": "Static in the Pulse",
       "has_vocals": true,
+      "focus": false,
       "bpm": 124,
-      "trim": 0.88
+      "trim": 0.86
     },
     "chrome_and_sirens": {
       "file": "chrome_and_sirens.mp3",
       "title": "Chrome & Sirens",
       "has_vocals": true,
+      "focus": false,
       "bpm": 130,
-      "trim": 0.86
+      "trim": 0.84
     },
     "crown_of_glass": {
       "file": "crown_of_glass.mp3",
       "title": "Crown of Glass",
       "has_vocals": true,
+      "focus": false,
       "bpm": 108,
-      "trim": 0.95
+      "trim": 0.94
     }
   },
   "sfx": {
-    "rain_loop": {
-      "file": "sfx_cyber_rain.mp3",
-      "title": "New Meridian Soft Rain Loop",
-      "loop": true,
-      "trim": 1.0
-    },
     "emp_blackout": {
       "file": "sfx_emp_blackout.mp3",
-      "title": "EMP Blackout Pulse",
+      "title": "EMP Blackout Discharge",
+      "maxSec": 3.6,
       "trim": 0.95
     },
     "chopper_flyby": {
       "file": "sfx_chopper_pass.mp3",
-      "title": "Stealth Chopper Flyby",
+      "title": "Tactical Helicopter Flyby",
+      "maxSec": 3.4,
       "trim": 0.88
     },
     "vo_deploy": {
       "file": "vo_deploy.mp3",
-      "title": "Blackwire Deploy Dispatch VO",
+      "title": "Operations Dispatch VO",
+      "maxSec": 17.0,
       "trim": 1.0
     }
   }

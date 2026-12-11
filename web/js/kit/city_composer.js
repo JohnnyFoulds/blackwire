@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { createSyndicateTextures } from "./textures.js?v=15";
-import { createAssetKit } from "./assets.js?v=15";
+import { createSyndicateTextures } from "./textures.js?v=16";
+import { createAssetKit } from "./assets.js?v=16";
 
 /**
  * Large 8x8 Non-Grid Cyberpunk Metropolis Composer & 36-Piece Asset Kit Gallery (v5).

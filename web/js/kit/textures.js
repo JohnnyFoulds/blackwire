@@ -300,7 +300,7 @@ export function createSyndicateTextures() {
   ctxAd.fillStyle = "#f5b02e";
   ctxAd.font = "bold 20px monospace";
   ctxAd.textAlign = "center";
-  ctxAd.fillText("EUROCORP", 64, 42);
+  ctxAd.fillText("MERIDIAN", 64, 42);
   ctxAd.fillStyle = "#7dd3fc";
   ctxAd.fillRect(20, 58, 88, 10);
   ctxAd.fillStyle = "#e2e8f0";
@@ -435,7 +435,7 @@ export function createSyndicateTextures() {
   };
 
   const corpoSigns = [
-    makeSignTex("#111926", "#f5b02e", "EUROCORP", "#fde68a", false),
+    makeSignTex("#111926", "#f5b02e", "MERIDIAN", "#fde68a", false),
     makeSignTex("#121f26", "#22d3ee", "KINETIX", "#cffafe", false),
     makeSignTex("#21121c", "#f43f5e", "OMNITECH", "#ffe4e6", false),
     makeSignTex("#151126", "#c084fc", "BLACKWIRE", "#f3e8ff", false),
@@ -594,7 +594,7 @@ export function createSyndicateTextures() {
     return toTex(c, true);
   };
   const holoWallAds = [
-    makeVertHoloAd("#260a1e", "#f43f5e", "#22d3ee", "CYBER", "2077"),
+    makeVertHoloAd("#260a1e", "#f43f5e", "#22d3ee", "MERIDIAN", "NET-09"),
     makeVertHoloAd("#091e2b", "#22d3ee", "#facc15", "KINETIX", "NEURAL"),
     makeVertHoloAd("#262109", "#facc15", "#f43f5e", "SYNTH-X", "OVERDRIVE"),
   ];
@@ -640,7 +640,7 @@ export function createSyndicateTextures() {
     return toTex(c, true);
   };
   const megaBillboards = [
-    makeMegaAd("#17122b", "#22d3ee", "#f43f5e", "BLACKWIRE", "NEURAL UPLINK // 2077"),
+    makeMegaAd("#17122b", "#22d3ee", "#f43f5e", "BLACKWIRE", "NEURAL UPLINK // LIVE"),
     makeMegaAd("#261218", "#f5b02e", "#e11d48", "SYNTH-X", "PURE ADRENALINE"),
     makeMegaAd("#0d1e2b", "#38bdf8", "#a855f7", "KINETIX", "CYBERWARE AUGMENTS"),
   ];

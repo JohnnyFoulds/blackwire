@@ -6,7 +6,7 @@
   <title>BLACKWIRE — New Meridian 3D Syndicate Strategy</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@600;700&display=swap">
-  <link rel="stylesheet" href="./css/blackwire_v2.css?v=15">
+  <link rel="stylesheet" href="./css/blackwire_v2.css?v=16">
   <script type="importmap">
     {
       "imports": {
@@ -61,29 +61,24 @@
   <div class="mix-popover" id="mix-popover" hidden>
     <div class="mix-head">
       <span>AUDIO MIXER</span>
-      <button id="btn-mix-reset" title="Restore AAA reference mix (VO 0dB, SFX -3dB, Music -12dB, Rain -20dB)">RESET</button>
+      <button id="btn-mix-reset" title="Restore reference mix (Voice 88%, SFX 68%, Music 24%)">RESET</button>
     </div>
     <label class="mix-row">
       <span>MUSIC</span>
-      <input type="range" id="mix-music" min="0" max="100" value="22">
-      <b id="mix-music-v">22%</b>
+      <input type="range" id="mix-music" min="0" max="100" value="24">
+      <b id="mix-music-v">24%</b>
     </label>
     <label class="mix-row">
       <span>SFX</span>
-      <input type="range" id="mix-sfx" min="0" max="100" value="64">
-      <b id="mix-sfx-v">64%</b>
+      <input type="range" id="mix-sfx" min="0" max="100" value="68">
+      <b id="mix-sfx-v">68%</b>
     </label>
     <label class="mix-row">
       <span>VOICE</span>
       <input type="range" id="mix-vo" min="0" max="100" value="88">
       <b id="mix-vo-v">88%</b>
     </label>
-    <label class="mix-row">
-      <span>RAIN</span>
-      <input type="range" id="mix-rain" min="0" max="100" value="9">
-      <b id="mix-rain-v">9%</b>
-    </label>
-    <div class="mix-note">Auto-ducks music during Voice &amp; heavy SFX · 9-track Adaptive Soundtrack</div>
+    <div class="mix-note">Strict single-track music (Focus or Full) · Auto-ducks for Voice &amp; Tactical SFX</div>
   </div>
 
   <!-- GUIDED INTERACTIVE TUTORIAL ADVISOR BANNER (Active during Tutorial Mission) -->
@@ -157,7 +152,8 @@
         <button id="mp-prev" title="Previous Track / Restart">⏮</button>
         <button id="mp-play" class="is-active" title="Play / Pause Soundtrack">⏸</button>
         <button id="mp-next" title="Next Track">⏭</button>
-        <button id="mp-shuffle" class="is-active" title="Toggle Non-Repeating Shuffle vs Sequential Album">🔀</button>
+        <button id="mp-focus" class="is-active" title="Toggle Calm Focus Ambient/Instrumentals vs Full Soundtrack">FOC</button>
+        <button id="mp-shuffle" class="is-active" title="Toggle Non-Repeating Shuffle vs Album Order">🔀</button>
         <button id="mp-list" title="Open Adaptive Soundtrack Tracklist">☰</button>
       </div>
     </div>
@@ -173,7 +169,7 @@
   <div class="modal-backdrop title-backdrop" id="modal-title">
     <div class="title-deck">
       <div class="title-header">
-        <div class="title-kicker">NEW MERIDIAN // 2077 · COVERT SYNDICATE STRATEGY</div>
+        <div class="title-kicker">NEW MERIDIAN // COVERT SYNDICATE STRATEGY</div>
         <h2 class="title-logo">BLACKWIRE</h2>
         <p class="title-sub">Command 4 cyber-augmented agents across a living 3D metropolis. Outmaneuver <b>Kinetix Corp</b>, <b>Iron Veil</b>, and the <b>NMPD</b> with EMP blackouts, stealth choppers, and light-cycle runners.</p>
       </div>
@@ -215,9 +211,9 @@
         </div>
 
         <div class="title-footer">
-          <span>♪ 9-Track Adaptive Soundtrack</span>
+          <span>♪ Adaptive Focus &amp; Full Soundtrack</span>
           <span>·</span>
-          <span>Auto-Ducked Pro Mix (VO &gt; SFX &gt; Music)</span>
+          <span>Gapless Crossfades &amp; Tactical SFX</span>
           <span>·</span>
           <span><a href="./kit.html" target="_blank" style="color:#67e8f9;text-decoration:none;">3D Kit Workbench ↗</a></span>
         </div>
@@ -248,6 +244,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/game/ui.js?v=15"></script>
+  <script type="module" src="./js/game/ui.js?v=16"></script>
 </body>
 </html>

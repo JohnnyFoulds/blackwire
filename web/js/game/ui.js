@@ -1,6 +1,6 @@
-import { SyndicateWorkbench } from "../kit/city_composer.js?v=15";
-import { BlackwireGame, AUGMENTS, FACTIONS, SCENARIOS } from "./rules.js?v=15";
-import { sfx } from "./sfx_v2.js?v=15";
+import { SyndicateWorkbench } from "../kit/city_composer.js?v=16";
+import { BlackwireGame, AUGMENTS, FACTIONS, SCENARIOS } from "./rules.js?v=16";
+import { sfx } from "./sfx_v2.js?v=16";
 
 const SAVE_KEY = "blackwire_v2_save";
 const RECORDS_KEY = "blackwire_records_v1";
@@ -69,7 +69,7 @@ const TUTORIAL_STEPS = [
     isDone: (snap) => snap.selectedBlockId === "neon_pulse",
   },
   {
-    title: "2. Dispatch a Tron Light Cycle (Siphon Cash)",
+    title: "2. Dispatch a Light Cycle (Siphon Cash)",
     body: "In the right Target Card, click <b>Siphon Accounts</b> to send a Light Cycle runner through the neon streets for quick Credits.",
     targetBlockId: "neon_pulse",
     pulseSelector: '.op-btn[data-op="siphon"]',
@@ -84,7 +84,7 @@ const TUTORIAL_STEPS = [
   },
   {
     title: "4. Augment One of Your 4 Cyber-Agents",
-    body: "Click <b>+AUG</b> on any agent in the left <b>4-AGENT SQUAD</b> panel and install cyberware (like <b>Optics Mk.II</b> or <b>Persuadertron</b>) to boost your op odds.",
+    body: "Click <b>+AUG</b> on any agent in the left <b>4-AGENT SQUAD</b> panel and install cyberware (like <b>Optics Mk.II</b> or <b>Neural Persuader</b>) to boost your op odds.",
     targetBlockId: null,
     pulseSelector: ".btn-aug-toggle",
     isDone: (snap) => snap.metrics.augsInstalled >= 1,
@@ -344,6 +344,7 @@ function renderTargetCard(snap) {
       sfx.playUnitDispatch(res.unit);
       if (res.success) {
         if (op.fx === "blackout") sfx.blackout();
+        else if (op.id === "siphon") sfx.siphon();
         else if (op.fx === "wiretap") sfx.wiretap();
         else if (op.fx === "persuade") sfx.persuade();
         else sfx.takeover();
@@ -693,7 +694,7 @@ function renderAll() {
 // Top HUD controls
 document.querySelectorAll(".cam-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
-    sfx.click();
+    sfx.camJump();
     document.querySelectorAll(".cam-btn").forEach((b) => b.classList.remove("is-active"));
     btn.classList.add("is-active");
     wb.setCameraPreset(btn.dataset.preset);
@@ -719,11 +720,11 @@ document.getElementById("btn-sfx").addEventListener("click", (e) => {
   if (on) sfx.click();
 });
 
-// Pro Audio Bus Mixer Popover
+// Pro Audio Bus Mixer Popover (3 Clean Buses: Music / SFX / Voice)
 const mixPop = document.getElementById("mix-popover");
 function syncMixSliders() {
   const lv = sfx.getMixLevels();
-  for (const key of ["music", "sfx", "vo", "rain"]) {
+  for (const key of ["music", "sfx", "vo"]) {
     const pct = Math.round(lv[key] * 100);
     const input = document.getElementById(`mix-${key}`);
     const out = document.getElementById(`mix-${key}-v`);
@@ -738,7 +739,7 @@ document.getElementById("btn-mix").addEventListener("click", (e) => {
   mixPop.hidden = !mixPop.hidden;
   e.currentTarget.classList.toggle("is-active", !mixPop.hidden);
 });
-for (const key of ["music", "sfx", "vo", "rain"]) {
+for (const key of ["music", "sfx", "vo"]) {
   document.getElementById(`mix-${key}`).addEventListener("input", (e) => {
     const pct = Number(e.target.value);
     sfx.setBusLevel(key, pct / 100);
@@ -749,7 +750,7 @@ document.getElementById("btn-mix-reset").addEventListener("click", () => {
   sfx.resetMix();
   syncMixSliders();
   sfx.click();
-  showToast("Restored AAA reference mix (VO 88% · SFX 64% · Music 22% · Rain 9%)");
+  showToast("Restored reference mix (Voice 88% · SFX 68% · Music 24%)");
 });
 
 // Title Menu & Missions Submenu Navigation
@@ -869,13 +870,14 @@ function renderMediaPlayer() {
   const timeEl = document.getElementById("media-time");
   const fillEl = document.getElementById("media-scrub-fill");
   const playBtn = document.getElementById("mp-play");
+  const focBtn = document.getElementById("mp-focus");
   const shufBtn = document.getElementById("mp-shuffle");
   const musBtn = document.getElementById("btn-music");
   const plMode = document.getElementById("pl-mode-label");
 
   if (titleEl) {
     titleEl.textContent = st.title;
-    titleEl.title = `${st.title} (${st.index + 1}/${st.total || 9})`;
+    titleEl.title = `${st.title} (${st.index + 1}/${st.total || 10})`;
   }
   if (timeEl) timeEl.textContent = `${fmtTime(st.currentTime)}/${fmtTime(st.duration)}`;
   if (fillEl) fillEl.style.width = `${Math.round(st.progress * 100)}%`;
@@ -884,8 +886,12 @@ function renderMediaPlayer() {
     playBtn.classList.toggle("is-active", st.musicEnabled);
   }
   if (musBtn) musBtn.classList.toggle("is-active", st.musicEnabled);
+  if (focBtn) {
+    focBtn.textContent = st.focusMode ? "FOC" : "ALL";
+    focBtn.classList.toggle("is-active", st.focusMode);
+  }
   if (shufBtn) shufBtn.classList.toggle("is-active", st.shuffleOn);
-  if (plMode) plMode.textContent = st.shuffleOn ? "SHUFFLE · NO REPEAT" : "ALBUM ORDER";
+  if (plMode) plMode.textContent = `${st.focusMode ? "FOCUS" : "FULL"} · ${st.shuffleOn ? "SHUFFLE" : "ORDER"}`;
 
   const plPop = document.getElementById("playlist-popover");
   if (plPop && !plPop.hidden) renderPlaylistItems(st.key);
@@ -899,9 +905,10 @@ function renderPlaylistItems(activeKey) {
   list.forEach((tr, idx) => {
     const btn = document.createElement("button");
     btn.className = `pl-row${tr.key === activeKey ? " is-current" : ""}`;
+    const tag = tr.seamlessLoop ? "AMB" : tr.has_vocals ? "VOC" : "INST";
     btn.innerHTML = `
       <span>${tr.key === activeKey ? "▶ " : `${idx + 1}. `}${tr.title}</span>
-      <small class="${tr.has_vocals ? "voc" : ""}">${tr.has_vocals ? "VOC" : "INST"}</small>
+      <small class="${tr.has_vocals ? "voc" : ""}">${tag}</small>
     `;
     btn.addEventListener("click", () => {
       sfx.playTrackByKey(tr.key);
@@ -929,10 +936,15 @@ document.getElementById("mp-next")?.addEventListener("click", () => {
   renderMediaPlayer();
   showToast(`⏭ ${st.title}`);
 });
+document.getElementById("mp-focus")?.addEventListener("click", () => {
+  const on = sfx.toggleFocusMode();
+  renderMediaPlayer();
+  showToast(on ? "Focus Mode ON (calm ambient & instrumentals only)" : "Full Soundtrack (all 10 vocal & instrumental tracks)");
+});
 document.getElementById("mp-shuffle")?.addEventListener("click", () => {
   const on = sfx.toggleShuffle();
   renderMediaPlayer();
-  showToast(on ? "Shuffle ON (plays all 9 tracks before repeating)" : "Sequential Album Order");
+  showToast(on ? "Shuffle ON (non-repeating rotation)" : "Sequential Track Order");
 });
 document.getElementById("mp-list")?.addEventListener("click", (e) => {
   sfx.click();

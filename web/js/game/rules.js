@@ -37,7 +37,7 @@ export const FACTIONS = {
 export const AUGMENTS = [
   { id: "optics", name: "Optics Mk.II", cost: 45, stat: "net", bonus: 2, desc: "+2 NET · Boosts Hacks & Blackouts" },
   { id: "armor", name: "Subdermal Armor", cost: 50, stat: "combat", bonus: 2, desc: "+2 COMBAT · Halves raid injury" },
-  { id: "persuader", name: "Persuadertron", cost: 45, stat: "persuade", bonus: 2, desc: "+2 PERSUADE · -4 Heat on ops" },
+  { id: "persuader", name: "Neural Persuader", cost: 45, stat: "persuade", bonus: 2, desc: "+2 PERSUADE · -4 Heat on ops" },
   { id: "gauss", name: "Gauss Carbine", cost: 65, stat: "combat", bonus: 3, desc: "+3 COMBAT · Cracks Megacorp HQs" },
 ];
 
@@ -145,7 +145,7 @@ export const SCENARIOS = {
 export const LANDMARK_SPECS = [
   // CORPO DOWNTOWN (6 blocks — includes the 3 Megacorp HQ Victory Towers!)
   { id: "twin_towers", name: "Twin-Tower Campus", zone: "corpo", type: "megacorp_hq", x: -20, z: -25, sec: 6, cr: 55, intel: 12, isHQ: true, initial: "rival_a", fortified: true },
-  { id: "eurocorp_spire", name: "Eurocorp Spire", zone: "corpo", type: "megacorp_hq", x: -35, z: -35, sec: 5, cr: 45, intel: 10, isHQ: true, initial: "rival_a", fortified: true },
+  { id: "eurocorp_spire", name: "Meridian Spire", zone: "corpo", type: "megacorp_hq", x: -35, z: -35, sec: 5, cr: 45, intel: 10, isHQ: true, initial: "rival_a", fortified: true },
   { id: "kinetix_tower", name: "Kinetix Tower", zone: "corpo", type: "megacorp_hq", x: 5, z: -35, sec: 5, cr: 45, intel: 10, isHQ: true, initial: "rival_b", fortified: true },
   { id: "meridian_exchange", name: "Meridian Office", zone: "corpo", type: "office", x: -5, z: -25, sec: 3, cr: 32, intel: 6, initial: "rival_a" },
   { id: "omnitech_block", name: "Omnitech Plaza", zone: "corpo", type: "office", x: -35, z: -15, sec: 3, cr: 30, intel: 6, initial: "neutral" },
