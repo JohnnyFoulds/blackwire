@@ -2422,27 +2422,36 @@ export function createAssetKit(tex) {
     return shadowify(g);
   }
 
-  /** 36. ELEVATED MONORAIL STATION PLATFORM */
+  /** 36. ELEVATED MONORAIL STATION PLATFORM (Full rain-sheltered canopy spanning both platform & track!) */
   function buildMonorailStation() {
     const g = new THREE.Group();
     const platY = 3.22;
-    const plat = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.24, 2.2), matConcWall);
-    plat.position.set(0, platY, 1.35);
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.14, 2.5), matRoof);
-    canopy.position.set(0, platY + 1.25, 1.35);
-    const neon = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.07, 0.08), matNeonCyan);
-    neon.position.set(0, platY + 1.18, 2.58);
+    const plat = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.24, 2.2), matConcWall);
+    plat.position.set(0, platY, 1.38);
+    // Cantilevered rain-shield canopy spanning cleanly over BOTH the platform AND the mag-lev track (z = -0.88..+2.68)!
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.16, 3.56), matRoof);
+    canopy.position.set(0, platY + 1.46, 0.90);
+    const trackGlow = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.05, 0.14), matWarmGlow);
+    trackGlow.position.set(0, platY + 1.36, 0.0);
+    trackGlow.userData.noShadow = true;
+    const neon = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.07, 0.08), matNeonCyan);
+    neon.position.set(0, platY + 1.38, 2.66);
     neon.userData.noShadow = true;
-    for (const sx of [-2.8, 0, 2.8]) {
+    const trackNeon = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.07, 0.08), matNeonCyan);
+    trackNeon.position.set(0, platY + 1.38, -0.86);
+    trackNeon.userData.noShadow = true;
+    for (const sx of [-3.0, 0, 3.0]) {
       const col = makeLatticePillar(platY - 0.1, 0.46, matDarkSteel);
-      col.position.set(sx, 0, 1.75);
-      const topPost = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.25, 0.10), matDarkSteel);
-      topPost.position.set(sx, platY + 0.62, 2.35);
-      g.add(col, topPost);
+      col.position.set(sx, 0, 1.78);
+      const topPost = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.46, 0.11), matDarkSteel);
+      topPost.position.set(sx, platY + 0.73, 2.38);
+      const truss = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.12, 3.30), matDarkSteel);
+      truss.position.set(sx, platY + 1.36, 0.85);
+      g.add(col, topPost, truss);
     }
-    const r = makeRailing(6.8, 0.34);
-    r.position.set(0, platY + 0.12, 2.40);
-    g.add(plat, canopy, neon, r);
+    const r = makeRailing(7.2, 0.34);
+    r.position.set(0, platY + 0.12, 2.42);
+    g.add(plat, canopy, trackGlow, neon, trackNeon, r);
     return shadowify(g);
   }
 

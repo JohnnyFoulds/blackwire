@@ -1,7 +1,7 @@
 import * as THREE from "../../vendor/three.module.min.js";
 import { createSyndicateTextures, createGridTextures } from "./textures.js?v=28";
-import { createAssetKit } from "./assets.js?v=33";
-import { createGridAssetKit } from "./grid_assets.js?v=33";
+import { createAssetKit } from "./assets.js?v=34";
+import { createGridAssetKit } from "./grid_assets.js?v=34";
 
 /**
  * Large 8x8 Non-Grid Cyberpunk Metropolis Composer & 36-Piece Asset Kit Gallery (v5).
@@ -3178,19 +3178,21 @@ export class SyndicateWorkbench {
       posAttr.needsUpdate = true;
     }
 
-    // Articulated 3-Car Closed-Loop Mag-Lev Bullet Train (smooth rounded corners + boarding stop at all 4 district stations!)
+    // Articulated 3-Car Closed-Loop Mag-Lev Bullet Train (stops dead-center UNDER each rain-sheltered station canopy!)
     if (this.monorailCurve && this.monorailCars.length > 0) {
       this.monorailStationCooldown = Math.max(0, this.monorailStationCooldown - dt);
       const stops = this.monorailStationUs.length ? this.monorailStationUs : [this.monorailStationU];
+      // Align the middle car (center of the 3-car train) with each station canopy center!
+      const trainCenterU = (this.monorailU - 2.04 / this.monorailLen + 1.0) % 1.0;
       let distToStation = 1.0;
       for (const su of stops) {
-        const d = Math.min(Math.abs(this.monorailU - su), 1 - Math.abs(this.monorailU - su));
+        const d = Math.min(Math.abs(trainCenterU - su), 1 - Math.abs(trainCenterU - su));
         if (d < distToStation) distToStation = d;
       }
       if (this.monorailDwell > 0) {
         this.monorailDwell -= dt;
         this.monorailSpeed += (0 - this.monorailSpeed) * Math.min(1, dt * 8);
-      } else if (distToStation < 0.0075 && this.monorailStationCooldown <= 0) {
+      } else if (distToStation < 0.0065 && this.monorailStationCooldown <= 0) {
         this.monorailDwell = 2.2;
         this.monorailStationCooldown = 5.2;
       } else {

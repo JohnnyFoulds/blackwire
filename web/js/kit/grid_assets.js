@@ -1,5 +1,5 @@
 import * as THREE from "../../vendor/three.module.min.js";
-import { createAssetKit } from "./assets.js?v=33";
+import { createAssetKit } from "./assets.js?v=34";
 
 /**
  * OBSIDIAN GRID / MATRIX 3D Architectural Asset Pack (v1)
@@ -816,40 +816,44 @@ export function createGridAssetKit(tex) {
     return shadowify(g);
   }
 
-  /** 17. OBSIDIAN GRID ELEVATED MONORAIL STATION PLATFORM (Sleek Neon Canopy + Glowing Boarding Line!) */
+  /** 17. OBSIDIAN GRID ELEVATED MONORAIL STATION PLATFORM (Full Cantilevered Rain-Shield Canopy Over Train & Platform!) */
   function buildMonorailStation() {
     const g = new THREE.Group();
     const platY = 3.22;
-    const plat = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.24, 2.2), matObsidian);
-    plat.position.set(0, platY, 1.35);
+    const plat = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.24, 2.2), matObsidian);
+    plat.position.set(0, platY, 1.38);
     // Glowing cyan boarding safety strip along the rail-side edge
-    const boardLine = noShad(new THREE.Mesh(new THREE.BoxGeometry(6.7, 0.04, 0.08), matCyan));
-    boardLine.position.set(0, platY + 0.14, 0.34);
-    // Pitch-black cantilevered canopy + translucent cyan skylight core + pure-white front laser trim
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.12, 2.45), matDarkGlass);
-    canopy.position.set(0, platY + 1.28, 1.35);
-    const canopyGlow = noShad(new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.05, 1.35), matCoreCyan));
-    canopyGlow.position.set(0, platY + 1.20, 1.35);
-    const frontTrim = noShad(new THREE.Mesh(new THREE.BoxGeometry(7.04, 0.06, 0.07), matWhite));
-    frontTrim.position.set(0, platY + 1.28, 2.58);
-    const rearTrim = noShad(new THREE.Mesh(new THREE.BoxGeometry(7.04, 0.05, 0.06), matCyan));
-    rearTrim.position.set(0, platY + 1.28, 0.14);
-    const railBar = noShad(new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.05, 0.05), matIceBlue));
-    railBar.position.set(0, platY + 0.44, 2.40);
-    g.add(plat, boardLine, canopy, canopyGlow, frontTrim, rearTrim, railBar);
+    const boardLine = noShad(new THREE.Mesh(new THREE.BoxGeometry(7.1, 0.04, 0.08), matCyan));
+    boardLine.position.set(0, platY + 0.14, 0.36);
+    // Sleek pitch-black cantilevered canopy arching cleanly over BOTH platform & track (z = -0.88..+2.68)!
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.14, 3.56), matDarkGlass);
+    canopy.position.set(0, platY + 1.48, 0.90);
+    const canopyGlow = noShad(new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.05, 2.15), matCoreCyan));
+    canopyGlow.position.set(0, platY + 1.39, 0.78);
+    const frontTrim = noShad(new THREE.Mesh(new THREE.BoxGeometry(7.64, 0.06, 0.07), matWhite));
+    frontTrim.position.set(0, platY + 1.48, 2.68);
+    const trackTrim = noShad(new THREE.Mesh(new THREE.BoxGeometry(7.64, 0.06, 0.07), matWhite));
+    trackTrim.position.set(0, platY + 1.48, -0.88);
+    const railBar = noShad(new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.05, 0.05), matIceBlue));
+    railBar.position.set(0, platY + 0.44, 2.42);
+    g.add(plat, boardLine, canopy, canopyGlow, frontTrim, trackTrim, railBar);
 
-    for (const sx of [-2.8, 0, 2.8]) {
+    for (const sx of [-3.0, 0, 3.0]) {
       const col = new THREE.Mesh(new THREE.BoxGeometry(0.32, platY - 0.1, 0.36), matObsidian);
-      col.position.set(sx, (platY - 0.1) / 2, 1.75);
+      col.position.set(sx, (platY - 0.1) / 2, 1.78);
       const colStrip = noShad(new THREE.Mesh(new THREE.BoxGeometry(0.06, platY - 0.2, 0.38), matCyan));
-      colStrip.position.set(sx, (platY - 0.1) / 2, 1.75);
-      const topPost = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.28, 0.11), matSlateEdge);
-      topPost.position.set(sx, platY + 0.64, 2.36);
+      colStrip.position.set(sx, (platY - 0.1) / 2, 1.78);
+      const topPost = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.48, 0.11), matSlateEdge);
+      topPost.position.set(sx, platY + 0.74, 2.38);
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 3.40), matObsidian);
+      rib.position.set(sx, platY + 1.38, 0.88);
+      const ribGlow = noShad(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 3.30), matCyan));
+      ribGlow.position.set(sx, platY + 1.32, 0.88);
       const foot = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.14, 0.66), matObsidian);
-      foot.position.set(sx, 0.07, 1.75);
+      foot.position.set(sx, 0.07, 1.78);
       const footRim = noShad(new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.04, 0.70), matCyan));
-      footRim.position.set(sx, 0.15, 1.75);
-      g.add(col, colStrip, topPost, foot, footRim);
+      footRim.position.set(sx, 0.15, 1.78);
+      g.add(col, colStrip, topPost, rib, ribGlow, foot, footRim);
     }
     return shadowify(g);
   }
