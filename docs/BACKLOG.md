@@ -62,8 +62,9 @@ Status Legend: `[ ]` Planned · `[~]` In Progress · `[x]` Shipped
 
 ---
 
-## Recently Shipped (`v19`–`v35`)
+## Recently Shipped (`v19`–`v36`)
 
+- [x] `v36` — Re-encoded all 12 music tracks from ~188 kbps VBR to crisp 96 kbps stereo LAME MP3 (`53.07 MB → 26.95 MB`, `-49.2%` per-stream bandwidth for fast mobile & web streaming) + cache-busted audio URLs.
 - [x] `v35` — Specialist Agent Active Abilities (**VEX** Thermal Breach, **KIRA** Ghost Root, **ROOK** Overwatch Shield w/ 3D halo, **NYX** Blackmail Ledger), Interactive 2-Turn City Events (Vault Convoy w/ 3D gold beacon, Cyberware Drop, Grid Surge, Rival Turf War), 3D Floating World-Space Op Popups & Obsidian Grid Monorail Neon Energy Trail.
 - [x] `v34` — Cantilevered rain-sheltered monorail station canopies over both platform & track + 3-car train center alignment under every roof.
 - [x] `v33` — 4-Station District Mag-Lev Ring Line (**Midtown South**, **Corpo Central**, **Westside Hab**, **Harbor Docklands**) with custom Obsidian Grid neon-canopy platforms & multi-stop smooth braking/boarding dwells.

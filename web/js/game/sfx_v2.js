@@ -234,7 +234,7 @@ class BlackwireAudioEngine {
 
   async _loadManifest() {
     try {
-      const res = await fetch("./audio/tracks.json?v=31");
+      const res = await fetch("./audio/tracks.json?v=36");
       if (!res.ok) return;
       this.manifest = await res.json();
       const dir = this.manifest.directory || "./audio/";
@@ -242,7 +242,7 @@ class BlackwireAudioEngine {
 
       for (const [key, meta] of Object.entries(this.manifest.tracks || {})) {
         if (installed.has(meta.file)) {
-          this.availableTracks.set(key, { ...meta, key, url: `${dir}${meta.file}` });
+          this.availableTracks.set(key, { ...meta, key, url: `${dir}${meta.file}?v=36` });
         }
       }
       for (const [key, meta] of Object.entries(this.manifest.sfx || {})) {
