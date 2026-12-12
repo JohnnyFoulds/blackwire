@@ -195,3 +195,49 @@ import { BlackwireGame, AUGMENTS, SCENARIOS } from "../web/js/game/rules.js";
   }
   console.log("✓ Tutorial, Challenge scenarios, Heat cap & Medal scoring tests passed!");
 }
+
+// 5. Specialist Active Agent Abilities (VEX/KIRA/ROOK/NYX), Overwatch Auto-Repel & 2-Turn City Events
+{
+  const g = new BlackwireGame(2077, "freeplay");
+  // VEX Thermal Breach boosts HQ assault odds & ignores Fortified
+  const baseHQOdds = g.getAvailableOps("twin_towers").find((o) => o.id === "takeover").odds;
+  const vexRes = g.useAgentAbility("vex");
+  assert.equal(vexRes.ok, true);
+  assert.equal(g.activeBuffs.breachArmed, true);
+  const breachedHQOdds = g.getAvailableOps("twin_towers").find((o) => o.id === "takeover").odds;
+  assert.ok(breachedHQOdds > baseHQOdds, `VEX Thermal Breach should boost fortified HQ odds (${baseHQOdds} -> ${breachedHQOdds})`);
+
+  // KIRA Ghost Root zeroes Heat on Wiretap & adds +12 bonus Intel
+  const kiraRes = g.useAgentAbility("kira");
+  assert.equal(kiraRes.ok, true);
+  const wtOp = g.getAvailableOps("meridian_exchange").find((o) => o.id === "wiretap");
+  assert.equal(wtOp.heat, 0, "KIRA Ghost Root must zero wiretap Heat");
+  const intelBefore = g.intel;
+  g.executeOp("meridian_exchange", "wiretap");
+  assert.equal(g.activeBuffs.ghostArmed, false, "Ghost Root should be consumed after wiretap");
+  assert.ok(g.intel >= intelBefore + 12, "Ghost Root must grant +12 bonus Intel");
+
+  // NYX Blackmail Ledger drops Heat -22% & clears lockdown
+  g.heat = 50;
+  g.getBlock("grand_concourse").lockdownTurns = 2;
+  const nyxRes = g.useAgentAbility("nyx");
+  assert.equal(nyxRes.ok, true);
+  assert.equal(g.heat, 28, "NYX Blackmail Ledger should drop Heat by 22%");
+  assert.equal(g.getBlock("grand_concourse").lockdownTurns, 0, "NYX Blackmail Ledger should lift 1 lockdown");
+
+  // ROOK Overwatch Shield wards an owned block & auto-repels a Rival attack!
+  const rookRes = g.useAgentAbility("rook", "grand_concourse");
+  assert.equal(rookRes.ok, true);
+  assert.equal(g.getBlock("grand_concourse").wardTurns, 2);
+  g.rivalIntents = { rival_a: "grand_concourse" };
+  const et = g.endTurn();
+  assert.equal(g.getBlock("grand_concourse").owner, "player", "ROOK Overwatch Shield must auto-repel Rival raid");
+  assert.ok(et.events.some((e) => e.type === "rival_repelled" && e.msg.includes("Overwatch")));
+
+  // Cooldowns decrement & serialize/restore cleanly, and Turn 3 triggers a 2-turn City Event
+  const restored = BlackwireGame.fromSave(JSON.parse(JSON.stringify(g.serialize())));
+  assert.equal(restored.agents[0].abilityCd, 2, "Cooldown should decrement after endTurn & persist in save");
+  restored.endTurn(); // advances to Turn 3 -> triggers interactive 2-turn City Event!
+  assert.ok(restored.activeCityEvent && restored.activeCityEvent.turnsLeft === 2, "Turn 3 must spawn a 2-turn City Event");
+  console.log("✓ Specialist Agent Abilities (VEX/KIRA/ROOK/NYX), Overwatch auto-repel & 2-turn City Events passed!");
+}

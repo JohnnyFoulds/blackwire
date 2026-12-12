@@ -22,13 +22,13 @@ Status Legend: `[ ]` Planned · `[~]` In Progress · `[x]` Shipped
 
 ## P1 — Gameplay Depth, Agent Identity & Living Campaigns
 
-- [ ] **Unique Active Agent Abilities (1× per 3–4 turns)**
-  - **VEX (Breacher):** *Thermal Breach* — Ignores Fortified bonus on the next Assault.
-  - **KIRA (Netrunner):** *Ghost Root* — Runs a Wiretap or Blackout with **0% Police Heat**.
-  - **ROOK (Enforcer):** *Overwatch* — Locks down one owned block to automatically repel the next rival raid.
-  - **NYX (Fixer):** *Blackmail Ledger* — Instantly cuts Police Heat by `-25%` from anywhere on the map.
-- [ ] **Interactive Mid-Campaign City Events & Convoys**
-  - Dynamic 2-turn tactical opportunities: *Corporate Armored Vault Convoy* driving across streets (intercept with a Light Cycle for massive `₵` haul), *Black-Market Cyberware Drop*, *NMPD Sweep*, and *Rival Truce / Turf War*.
+- [x] **Unique Active Agent Abilities (0 Ops, 3-turn cooldown — shipped in `v35`!)**
+  - **VEX (Breacher):** `⚡ BREACH` (*Thermal Breach*) — Ignores Fortified (`+2 Sec`) & adds `+18%` odds on your next Takeover/HQ Assault.
+  - **KIRA (Netrunner):** `◈ GHOST` (*Ghost Root*) — Next Wiretap, Blackout, or Siphon generates **0% Police Heat** + instant `+◈12` Intel.
+  - **ROOK (Enforcer):** `🛡 WARD` (*Overwatch Shield*) — 2-turn holographic ward on an owned block that **auto-repels** the next Rival raid.
+  - **NYX (Fixer):** `❖ BRIBE` (*Blackmail Ledger*) — Immediately slashes Police Heat `-22%` & lifts 1 NMPD Lockdown from anywhere.
+- [x] **Interactive Mid-Campaign City Events (shipped in `v35`!)**
+  - Dynamic 2-turn live city moments every 3 turns: *Armored Vault Convoy* (`+₵85` bonus target w/ 3D gold beacon), *Black-Market Cyberware Drop* (`-35%` aug cost), *Grid Power Surge* (`+15%` hack odds & `+◈15` Intel), and *Rival Turf War* (`-25%` rival raids).
 - [ ] **Linked 3-Mission Story Campaign**
   - Persistent 4-Agent Squad carrying over Cyberware Augments, scars, and Syndicate reputation across 3 escalating missions culminating in a Megacorp Citadel finale.
 - [ ] **Rival Syndicate Personalities & Counter-Ops**
@@ -38,13 +38,14 @@ Status Legend: `[ ]` Planned · `[~]` In Progress · `[x]` Shipped
 
 ## P2 — 3D Visual Spectacle & Close-Up Street Life
 
-- [ ] **3D World-Space Op Popups & Micro-Cinematics**
-  - Floating holographic `+₵68`, `+◈28`, `-2 SEC`, and `CAPTURED!` callouts rising directly above target buildings in 3D space when ops land.
+- [x] **3D World-Space Op Popups (shipped in `v35`!)**
+  - Floating glowing neon callouts (`+₵68`, `+◈28 INTEL`, `⚡ -2 SEC`, `CAPTURED!`, `🛡 OVERWATCH SHIELD!`) rising cleanly out of target buildings in 3D space when ops & abilities land.
+- [ ] **3D Combat Micro-Cinematics**
   - Visible laser/EMP data-arcs and rooftop breach flashes during assaults & blackouts.
-- [ ] **Obsidian Grid Visual Signature Upgrades**
-  - Glowing cyan/white energy ribbon trails behind the elevated Monorail train in Grid mode.
-  - Dynamic digital light-pillars & animated circuit pulses running along Grid highways toward captured player blocks.
-  - Optional toggleable **Grid Digital Storm** (vertical neon data-rain + distant horizon lightning flashes).
+- [x] **Obsidian Grid Monorail Neon Energy Trail (shipped in `v35`!)**
+  - Shimmering cyan-white energy ribbon wake trailing behind the elevated mag-lev bullet train in Obsidian Grid mode.
+- [ ] **Obsidian Grid Weather & Highway Pulses**
+  - Animated circuit pulses running along Grid highways toward captured player blocks + toggleable **Grid Digital Storm** (neon data-rain + horizon lightning).
 - [ ] **Richer Zoomed-In Street Life**
   - Animated street-market patrons around Midtown noodle stalls, helicopter rooftop touch-downs on HQ helipads, and dynamic neon billboard ad rotation.
 
@@ -61,8 +62,10 @@ Status Legend: `[ ]` Planned · `[~]` In Progress · `[x]` Shipped
 
 ---
 
-## Recently Shipped (`v19`–`v33`)
+## Recently Shipped (`v19`–`v35`)
 
+- [x] `v35` — Specialist Agent Active Abilities (**VEX** Thermal Breach, **KIRA** Ghost Root, **ROOK** Overwatch Shield w/ 3D halo, **NYX** Blackmail Ledger), Interactive 2-Turn City Events (Vault Convoy w/ 3D gold beacon, Cyberware Drop, Grid Surge, Rival Turf War), 3D Floating World-Space Op Popups & Obsidian Grid Monorail Neon Energy Trail.
+- [x] `v34` — Cantilevered rain-sheltered monorail station canopies over both platform & track + 3-car train center alignment under every roof.
 - [x] `v33` — 4-Station District Mag-Lev Ring Line (**Midtown South**, **Corpo Central**, **Westside Hab**, **Harbor Docklands**) with custom Obsidian Grid neon-canopy platforms & multi-stop smooth braking/boarding dwells.
 - [x] `v32` — Removed lightning spire from Obsidian Grid helipad tower and parked Downtown chopper flush on a glowing cyan `H` landing deck.
 - [x] `v31` — Full vocal soundtrack ON by default (`ALL`), 3 bespoke Obsidian Grid symphonic-electronic tracks (*Grid Horizon Overture*, *Vector Pursuit*, *Obsidian Pulse*), live `NOIR ↔ GRID` soundtrack crossfading & crystalline Grid tactical SFX.

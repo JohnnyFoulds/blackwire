@@ -41,6 +41,42 @@ export const AUGMENTS = [
   { id: "gauss", name: "Gauss Carbine", cost: 65, stat: "combat", bonus: 3, desc: "+3 COMBAT · Cracks Megacorp HQs" },
 ];
 
+/** Unique Tactical Specialist Active Abilities (0 Ops, 3-turn cooldown — makes every agent play differently!) */
+export const AGENT_ABILITIES = {
+  vex: {
+    id: "thermal_breach",
+    short: "⚡ BREACH",
+    name: "Thermal Breach",
+    cooldown: 3,
+    colorHex: 0xfacc15,
+    desc: "Primes breach charges for your next Takeover/Assault: ignores Fortified (+2 Sec) & adds +18% odds!",
+  },
+  kira: {
+    id: "ghost_root",
+    short: "◈ GHOST",
+    name: "Ghost Root",
+    cooldown: 3,
+    colorHex: 0x38e8ff,
+    desc: "Masks your next Wiretap, Blackout, or Siphon: 0% Police Heat + instant +◈12 bonus Intel!",
+  },
+  rook: {
+    id: "overwatch_ward",
+    short: "🛡 WARD",
+    name: "Overwatch Shield",
+    cooldown: 3,
+    colorHex: 0x34d399,
+    desc: "Deploys a 2-turn holographic ward on your selected owned block (or threatened turf) — auto-repels the next Rival raid!",
+  },
+  nyx: {
+    id: "blackmail_ledger",
+    short: "❖ BRIBE",
+    name: "Blackmail Ledger",
+    cooldown: 3,
+    colorHex: 0xc084fc,
+    desc: "Pulls covert strings from anywhere: immediately slashes Police Heat -22% & lifts 1 NMPD Lockdown!",
+  },
+};
+
 export const SCENARIOS = {
   freeplay: {
     id: "freeplay",
@@ -203,11 +239,13 @@ export class BlackwireGame {
     ];
 
     this.agents = [
-      { id: "vex", name: "VEX", role: "Breacher", hp: 100, maxHp: 100, combat: 3, net: 1, persuade: 2, augments: [] },
-      { id: "kira", name: "KIRA", role: "Netrunner", hp: 100, maxHp: 100, combat: 1, net: 3, persuade: 2, augments: [] },
-      { id: "rook", name: "ROOK", role: "Enforcer", hp: 100, maxHp: 100, combat: 3, net: 1, persuade: 1, augments: [] },
-      { id: "nyx", name: "NYX", role: "Fixer", hp: 100, maxHp: 100, combat: 1, net: 2, persuade: 3, augments: [] },
+      { id: "vex", name: "VEX", role: "Breacher", hp: 100, maxHp: 100, combat: 3, net: 1, persuade: 2, augments: [], abilityCd: 0 },
+      { id: "kira", name: "KIRA", role: "Netrunner", hp: 100, maxHp: 100, combat: 1, net: 3, persuade: 2, augments: [], abilityCd: 0 },
+      { id: "rook", name: "ROOK", role: "Enforcer", hp: 100, maxHp: 100, combat: 3, net: 1, persuade: 1, augments: [], abilityCd: 0 },
+      { id: "nyx", name: "NYX", role: "Fixer", hp: 100, maxHp: 100, combat: 1, net: 2, persuade: 3, augments: [], abilityCd: 0 },
     ];
+    this.activeBuffs = { breachArmed: false, ghostArmed: false };
+    this.activeCityEvent = null; // { id, title, desc, turnsLeft, blockId?, augDiscount?, netBonus?, rivalPenalty? }
 
     this.blocks = LANDMARK_SPECS.map((s) => {
       let owner = s.initial;
@@ -224,6 +262,7 @@ export class BlackwireGame {
         safehouse: Boolean(s.safehouse),
         blackoutTurns: 0,
         lockdownTurns: 0,
+        wardTurns: 0,
         capturedTurn: 0,
         recon: owner === "player",
       };
@@ -299,11 +338,12 @@ export class BlackwireGame {
     return { key: "low", label: "LOW", color: "#22d3ee" };
   }
 
-  /** Compute exact deterministic odds (18%–95%) rewarding Footholds, Blackouts, Recon & Cyberware */
-  computeOdds(block, statKey, extraBonus = 0) {
+  /** Compute exact deterministic odds (18%–95%) rewarding Footholds, Blackouts, Recon, Breach & Cyberware */
+  computeOdds(block, statKey, extraBonus = 0, ignoreFortified = false) {
     const sq = this.getSquadStats();
     if (sq.activeAgents === 0) return 0;
-    const sec = this.effectiveSecurity(block);
+    let sec = this.effectiveSecurity(block);
+    if (ignoreFortified && block.fortified) sec = Math.max(1, sec - 2);
     const statVal = sq[statKey] || 6;
     const hasAdjacent = this.getNeighbors(block.id, 24).some((n) => n.owner === "player");
     let pct = 50 + (statVal - sec * 2.5) * 5.8 + extraBonus;
@@ -313,6 +353,13 @@ export class BlackwireGame {
     if (block.recon) pct += 14;
     if (block.lockdownTurns > 0) pct -= 22;
     return Math.max(18, Math.min(95, Math.round(pct)));
+  }
+
+  getAugmentPrice(aug) {
+    const ownsClinic = this.getBlock("cybermed_clinic")?.owner === "player";
+    let mult = ownsClinic ? 0.8 : 1.0;
+    if (this.activeCityEvent?.id === "aug_drop") mult *= 0.65;
+    return Math.max(15, Math.round(aug.cost * mult));
   }
 
   /** Return the 2–4 clean context-sensitive operations for any clicked 3D building */
@@ -330,6 +377,8 @@ export class BlackwireGame {
       const cost = b.isHQ ? 90 : 24;
       const intelCost = b.isHQ ? 25 : 0;
       const heat = Math.max(4, (b.isHQ ? 26 : isHard ? 16 : 10) - heatReduction);
+      const breachOn = Boolean(this.activeBuffs?.breachArmed);
+      const isVault = this.activeCityEvent?.id === "vault_convoy" && this.activeCityEvent.blockId === b.id;
       ops.push({
         id: "takeover",
         label: b.isHQ ? "Assault Megacorp HQ" : isHard ? "Tactical Raid" : "Syndicate Takeover",
@@ -337,14 +386,18 @@ export class BlackwireGame {
         cost,
         intelCost,
         heat,
-        odds: this.computeOdds(b, stat),
+        odds: this.computeOdds(b, stat, breachOn ? 18 : 0, breachOn),
+        buffTag: breachOn ? "⚡ VEX BREACH (+18%, IGNORES FORT)" : isVault ? "💰 VAULT CONVOY (+₵85)" : null,
         fx: "takeover",
         unit: b.isHQ ? "chopper" : isHard ? "apc" : "spinner",
         unitLabel: b.isHQ ? "BLACK CHOPPER ASSAULT" : isHard ? "ARMORED APC RAID" : "SPINNER SQUAD DROP",
         desc: b.isHQ
           ? `High-security HQ assault (+₵${b.cr}/t, +◈${b.intel}/t · 1 of 3 Victory Towers!).`
-          : `Claim block (+₵${b.cr}/t, +◈${b.intel}/t).`,
+          : `Claim block (+₵${b.cr}/t, +◈${b.intel}/t${isVault ? " + ₵85 Vault Bonus!" : ""}).`,
       });
+
+      const ghostOn = Boolean(this.activeBuffs?.ghostArmed);
+      const surgeBonus = this.activeCityEvent?.id === "grid_surge" ? 15 : 0;
 
       // 2. Building-specific specialty operation!
       if (b.type === "power" || b.type === "industrial") {
@@ -354,8 +407,9 @@ export class BlackwireGame {
           stat: "net",
           cost: 15,
           intelCost: 10,
-          heat: Math.max(5, 12 - heatReduction),
-          odds: this.computeOdds(b, "net", 10),
+          heat: ghostOn ? 0 : Math.max(5, 12 - heatReduction),
+          odds: this.computeOdds(b, "net", 10 + surgeBonus),
+          buffTag: ghostOn ? "◈ KIRA GHOST (0 HEAT, +◈12)" : surgeBonus ? "⚡ GRID SURGE (+15%, +◈15)" : null,
           fx: "blackout",
           unit: "drone",
           unitLabel: "EMP DRONE STRIKE",
@@ -368,12 +422,13 @@ export class BlackwireGame {
           stat: "net",
           cost: 10,
           intelCost: 0,
-          heat: Math.max(2, 6 - heatReduction),
-          odds: this.computeOdds(b, "net", 14),
+          heat: ghostOn ? 0 : Math.max(2, 6 - heatReduction),
+          odds: this.computeOdds(b, "net", 14 + surgeBonus),
+          buffTag: ghostOn ? "◈ KIRA GHOST (0 HEAT, +◈12)" : surgeBonus ? "⚡ GRID SURGE (+15%, +◈15)" : null,
           fx: "wiretap",
           unit: "cycle",
           unitLabel: "LIGHT CYCLE RUNNER",
-          desc: "+28 Intel ◈ · Recon target (+12% takeover odds) & exposes Rival plans.",
+          desc: `+${28 + (surgeBonus ? 15 : 0)} Intel ◈ · Recon target (+14% takeover odds) & exposes Rival plans.`,
         });
       } else if (b.type === "police") {
         ops.push({
@@ -418,18 +473,21 @@ export class BlackwireGame {
           desc: "Drop Heat -18%, gain +₵20 street tribute & recon nearby blocks.",
         });
       } else {
+        const isVaultSiphon = this.activeCityEvent?.id === "vault_convoy" && this.activeCityEvent.blockId === b.id;
+        const baseHaul = Math.round(b.cr * 1.9) + (isVaultSiphon ? 85 : 0);
         ops.push({
           id: "siphon",
-          label: "Siphon Accounts",
+          label: isVaultSiphon ? "Intercept Vault Convoy" : "Siphon Accounts",
           stat: "net",
           cost: 5,
           intelCost: 0,
-          heat: Math.max(3, 8 - heatReduction),
+          heat: ghostOn ? 0 : Math.max(3, 8 - heatReduction),
           odds: this.computeOdds(b, "net", 15),
+          buffTag: ghostOn ? "◈ KIRA GHOST (0 HEAT, +◈12)" : isVaultSiphon ? "💰 VAULT CONVOY (+₵85)" : null,
           fx: "wiretap",
           unit: "cycle",
           unitLabel: "LIGHT CYCLE COURIER",
-          desc: `Quick cash heist (+₵${Math.round(b.cr * 1.9)}) without claiming.`,
+          desc: `Quick cash heist (+₵${baseHaul}${isVaultSiphon ? " incl. Vault Bonus!" : ""}) without claiming.`,
         });
       }
     } else {
@@ -543,7 +601,20 @@ export class BlackwireGame {
     if (this.heat > this.metrics.peakHeat) this.metrics.peakHeat = this.heat;
 
     let summary = "";
+    let popupText = "";
     const affectedIds = [b.id];
+
+    // Consume primed specialist buffs when their matching op runs
+    const usedBreach = op.id === "takeover" && this.activeBuffs.breachArmed;
+    if (usedBreach) this.activeBuffs.breachArmed = false;
+    const usedGhost = (op.id === "wiretap" || op.id === "blackout" || op.id === "siphon") && this.activeBuffs.ghostArmed;
+    if (usedGhost) {
+      this.activeBuffs.ghostArmed = false;
+      this.intel += 12;
+    }
+
+    const isVaultHit = this.activeCityEvent?.id === "vault_convoy" && this.activeCityEvent.blockId === b.id;
+    const isGridSurge = this.activeCityEvent?.id === "grid_surge";
 
     if (success) {
       if (op.id === "takeover") {
@@ -553,9 +624,12 @@ export class BlackwireGame {
         b.lockdownTurns = 0;
         b.recon = true;
         b.capturedTurn = this.turn;
-        const loot = Math.round(b.cr * 0.8);
+        const vaultBonus = isVaultHit ? 85 : 0;
+        if (isVaultHit) this.activeCityEvent = null;
+        const loot = Math.round(b.cr * 0.8) + vaultBonus;
         this.credits += loot;
-        summary = `Captured ${b.name} from ${prev}! (+₵${loot} loot, +₵${b.cr}/t)`;
+        popupText = b.isHQ ? `★ HQ SEIZED! +₵${loot}` : vaultBonus ? `CAPTURED! +₵${loot} VAULT` : `CAPTURED! +₵${loot}`;
+        summary = `Captured ${b.name} from ${prev}! (+₵${loot} loot, +₵${b.cr}/t${usedBreach ? " · VEX Breach" : ""})`;
       } else if (op.id === "blackout") {
         this.metrics.blackoutsTriggered += 1;
         const nearby = this.getNeighbors(b.id, 26);
@@ -564,36 +638,49 @@ export class BlackwireGame {
           n.blackoutTurns = 2;
           affectedIds.push(n.id);
         }
+        const surgeIntel = isGridSurge ? 15 : 0;
+        if (surgeIntel) this.intel += surgeIntel;
+        popupText = `⚡ -2 SEC (${affectedIds.length} BLKS)${surgeIntel || usedGhost ? ` +◈${surgeIntel + (usedGhost ? 12 : 0)}` : ""}`;
         summary = `EMP Blackout at ${b.name}! ${affectedIds.length} blocks darkened (-2 Security for 2 turns).`;
       } else if (op.id === "wiretap") {
-        this.intel += 28;
+        const gain = 28 + (isGridSurge ? 15 : 0);
+        this.intel += gain;
         b.recon = true;
         for (const n of this.getNeighbors(b.id, 18)) n.recon = true;
-        summary = `Wiretapped ${b.name}: +◈28 Intel & exposed nearby security grids.`;
+        popupText = `+◈${gain + (usedGhost ? 12 : 0)} INTEL`;
+        summary = `Wiretapped ${b.name}: +◈${gain + (usedGhost ? 12 : 0)} Intel & exposed nearby security grids.`;
       } else if (op.id === "siphon") {
-        const haul = Math.round(b.cr * 1.9);
+        const vaultBonus = isVaultHit ? 85 : 0;
+        if (isVaultHit) this.activeCityEvent = null;
+        const haul = Math.round(b.cr * 1.9) + vaultBonus;
         this.credits += haul;
-        summary = `Siphoned ₵${haul} from ${b.name} accounts.`;
+        popupText = vaultBonus ? `💰 +₵${haul} VAULT!` : `+₵${haul}`;
+        summary = `Siphoned ₵${haul} from ${b.name}${vaultBonus ? " (Vault Convoy Intercepted!)" : " accounts"}.`;
       } else if (op.id === "persuade") {
         this.credits += 20;
         b.lockdownTurns = 0;
         b.recon = true;
+        popupText = `-HEAT · +₵20`;
         summary = `Persuaded locals at ${b.name}: Heat cooled to ${this.heat}%, +₵20 tribute.`;
       } else if (op.id === "bribe") {
         for (const blk of this.blocks) blk.lockdownTurns = 0;
+        popupText = `-35% HEAT · CLEAR`;
         summary = `NMPD bribed — Heat dropped to ${this.heat}%, all lockdowns lifted.`;
       } else if (op.id === "heal_squad") {
         for (const a of this.agents) a.hp = a.maxHp;
+        popupText = `✚ SQUAD 100% HP`;
         summary = `CyberMed patched up all 4 Agents to 100% HP.`;
       } else if (op.id === "safehouse") {
         b.safehouse = true;
+        popupText = `SAFEHOUSE ONLINE`;
         summary = `Established new Safehouse at ${b.name}.`;
       } else if (op.id === "fortify") {
         b.fortified = true;
+        popupText = `+2 SECURITY`;
         summary = `Fortified ${b.name} (+2 Security).`;
       }
     } else {
-      // Failed op: minor squad injury mitigated by Subdermal Armor, +5 extra Heat, recon gained for retry!
+      // Failed op: minor squad injury mitigated by Subdermal Armor, +6 extra Heat, recon gained for retry!
       b.recon = true;
       this.heat = Math.min(100, this.heat + 6);
       const dmgBase = 16 + this.effectiveSecurity(b) * 4;
@@ -604,8 +691,10 @@ export class BlackwireGame {
         const wasAlive = victim.hp > 0;
         victim.hp = Math.max(0, victim.hp - dmg);
         if (wasAlive && victim.hp === 0) this.metrics.agentsDowned += 1;
+        popupText = `REPELLED (-${dmg} HP)`;
         summary = `${op.label} at ${b.name} repelled! ${victim.name} took -${dmg} HP (security mapped for retry).`;
       } else {
+        popupText = `OP FAILED`;
         summary = `${op.label} at ${b.name} failed.`;
       }
       if (this.heat > this.metrics.peakHeat) this.metrics.peakHeat = this.heat;
@@ -613,7 +702,72 @@ export class BlackwireGame {
 
     this._addLog(success ? "OP" : "WARN", summary);
     this._checkOutcome();
-    return { ok: true, success, fx: op.fx, unit: op.unit || "spinner", fromBlockId: originBlockId, toBlockId: b.id, affectedIds, summary };
+    return {
+      ok: true,
+      success,
+      fx: op.fx,
+      unit: op.unit || "spinner",
+      fromBlockId: originBlockId,
+      toBlockId: b.id,
+      affectedIds,
+      popupText,
+      summary,
+    };
+  }
+
+  /** Activate a Specialist Agent's Signature Active Ability (0 Ops cost, 3-turn cooldown!) */
+  useAgentAbility(agentId, preferredBlockId = null) {
+    if (this.outcome) return { ok: false, msg: "Match already concluded." };
+    const agent = this.agents.find((a) => a.id === agentId);
+    const meta = AGENT_ABILITIES[agentId];
+    if (!agent || !meta) return { ok: false, msg: "Unknown agent ability." };
+    if (agent.hp <= 0) return { ok: false, msg: `${agent.name} is incapacitated — heal first!` };
+    if ((agent.abilityCd || 0) > 0) return { ok: false, msg: `${meta.name} recharging (${agent.abilityCd}t left).` };
+
+    let blockId = preferredBlockId || this.selectedBlockId || this.squadBlockId;
+    let popupText = meta.short;
+    let summary = "";
+
+    if (agentId === "vex") {
+      if (this.activeBuffs.breachArmed) return { ok: false, msg: "Thermal Breach is already armed for your next assault!" };
+      this.activeBuffs.breachArmed = true;
+      popupText = "⚡ BREACH ARMED (+18%)";
+      summary = "VEX armed Thermal Breach — next Takeover/HQ Assault ignores Fortified & gains +18% odds!";
+    } else if (agentId === "kira") {
+      if (this.activeBuffs.ghostArmed) return { ok: false, msg: "Ghost Root is already active for your next hack!" };
+      this.activeBuffs.ghostArmed = true;
+      popupText = "◈ GHOST ROOT (0 HEAT)";
+      summary = "KIRA deployed Ghost Root — next Wiretap, Blackout, or Siphon adds 0% Heat & +◈12 bonus Intel!";
+    } else if (agentId === "rook") {
+      const sel = this.getBlock(blockId);
+      const threatened = Object.values(this.rivalIntents || {})
+        .map((id) => this.getBlock(id))
+        .find((b) => b && b.owner === "player" && !b.wardTurns);
+      const target =
+        sel && sel.owner === "player"
+          ? sel
+          : threatened || this.blocks.find((b) => b.owner === "player" && !b.wardTurns) || this.blocks.find((b) => b.owner === "player");
+      if (!target) return { ok: false, msg: "No player-owned block available to shield." };
+      target.wardTurns = 2;
+      blockId = target.id;
+      popupText = "🛡 OVERWATCH SHIELD!";
+      summary = `ROOK deployed Overwatch Shield on ${target.name} (2 turns — auto-repels next Rival raid!).`;
+    } else if (agentId === "nyx") {
+      const prevHeat = this.heat;
+      this.heat = Math.max(0, this.heat - 22);
+      const locked = this.blocks.find((b) => b.owner === "player" && b.lockdownTurns > 0);
+      if (locked) {
+        locked.lockdownTurns = 0;
+        blockId = locked.id;
+      }
+      const drop = prevHeat - this.heat;
+      popupText = locked ? `❖ -${drop}% HEAT · UNLOCKED` : `❖ -${drop}% HEAT`;
+      summary = `NYX activated Blackmail Ledger: Heat dropped -${drop}% to ${this.heat}%${locked ? ` & lifted ${locked.name} lockdown` : ""}.`;
+    }
+
+    agent.abilityCd = meta.cooldown;
+    this._addLog("SKILL", summary);
+    return { ok: true, agentId, ability: meta, blockId, popupText, colorHex: meta.colorHex, summary };
   }
 
   /** Install a Cyber-Augment on one of the 4 Agents (1 surgery/turn, or 2/turn if you control +CYBERMED!) */
@@ -628,7 +782,7 @@ export class BlackwireGame {
     const aug = AUGMENTS.find((x) => x.id === augId);
     if (!agent || !aug) return { ok: false, msg: "Invalid agent or augment." };
     if (agent.augments.includes(augId)) return { ok: false, msg: "Already installed." };
-    const price = ownsClinic ? Math.round(aug.cost * 0.8) : aug.cost;
+    const price = this.getAugmentPrice(aug);
     if (this.credits < price) return { ok: false, msg: `Need ₵${price} Credits.` };
 
     this.credits -= price;
@@ -698,10 +852,17 @@ export class BlackwireGame {
       if (a.hp > 0 && a.hp < a.maxHp) {
         a.hp = Math.min(a.maxHp, a.hp + (nearSafe ? 25 : 10));
       }
+      if ((a.abilityCd || 0) > 0) a.abilityCd--;
     }
     for (const b of this.blocks) {
       if (b.blackoutTurns > 0) b.blackoutTurns--;
       if (b.lockdownTurns > 0) b.lockdownTurns--;
+      if ((b.wardTurns || 0) > 0) b.wardTurns--;
+    }
+    this.activeBuffs = { breachArmed: false, ghostArmed: false };
+    if (this.activeCityEvent) {
+      this.activeCityEvent.turnsLeft -= 1;
+      if (this.activeCityEvent.turnsLeft <= 0) this.activeCityEvent = null;
     }
 
     // 3. Rival Syndicate AI Turns (calmer during Tutorial early turns; 1 move/rival + Counter-Surge every 3rd turn)
@@ -717,10 +878,23 @@ export class BlackwireGame {
       const rName = FACTIONS[rivalId].name;
       if (!target) continue;
 
+      // ROOK's Overwatch Shield guarantees 100% auto-repel against a Rival raid!
+      if (target.owner === "player" && (target.wardTurns || 0) > 0) {
+        target.wardTurns = 0;
+        const msg = `ROOK Overwatch Shield auto-repelled ${rName} raid on ${target.name}!`;
+        this._addLog("DEF", msg);
+        events.push({ type: "rival_repelled", blockId: target.id, faction: rivalId, unit: "drone", popupText: "🛡 WARD REPELLED!", msg });
+        continue;
+      }
+
       // Rivals expand aggressively into neutral blocks and strike back hard at unfortified player HQs!
       const defense = this.effectiveSecurity(target);
       const hqBonus = target.isHQ && target.owner === "player" && !target.fortified ? 0.28 : 0;
-      const attackChance = target.owner === "neutral" ? 0.84 : Math.max(0.28, 0.72 - defense * 0.09 + hqBonus);
+      const clashPenalty = this.activeCityEvent?.id === "rival_clash" ? -0.25 : 0;
+      const attackChance =
+        target.owner === "neutral"
+          ? Math.max(0.45, 0.84 + clashPenalty)
+          : Math.max(0.22, 0.72 - defense * 0.09 + hqBonus + clashPenalty);
       if (this.rng() < attackChance) {
         const wasPlayer = target.owner === "player";
         target.owner = rivalId;
@@ -760,32 +934,61 @@ export class BlackwireGame {
     // Natural slight Heat decay each turn (-5)
     this.heat = Math.max(0, this.heat - 5);
 
-    // 4b. Dynamic Cyberpunk City Wire Events arriving on Turns 3, 6, 9, 12...
+    // 4b. Interactive 2-Turn Live City Wire Events arriving on Turns 3, 6, 9, 12...
     if ((this.turn + 1) % 3 === 0) {
-      const cityEvents = [
+      const vaultPool = this.blocks.filter((b) => b.owner !== "player" && !b.isHQ && (b.zone === "midtown" || b.zone === "harbor"));
+      const vaultTarget = vaultPool.length ? vaultPool[Math.floor(this.rng() * vaultPool.length)] : null;
+      const eventBuilders = [
         () => {
-          this.credits += 40;
-          const m = "Midtown Night-Market Boom: street tax bonus +₵40!";
+          if (!vaultTarget) return null;
+          this.activeCityEvent = {
+            id: "vault_convoy",
+            title: "💰 ARMORED VAULT CONVOY",
+            desc: `Siphon or capture ${vaultTarget.name} within 2 turns for +₵85 bonus haul!`,
+            turnsLeft: 2,
+            blockId: vaultTarget.id,
+          };
+          const m = `Vault Convoy spotted at ${vaultTarget.name} — hit it for +₵85 bonus!`;
           this._addLog("WIRE", m);
-          return m;
+          return { msg: m, blockId: vaultTarget.id };
         },
         () => {
-          this.intel += 20;
-          const m = "Intercepted Corpo Burst: decrypted +◈20 Intel from downtown sky-conduits!";
+          this.activeCityEvent = {
+            id: "aug_drop",
+            title: "⚡ BLACK-MARKET CYBERWARE DROP",
+            desc: "Street ripperdocs slashed all Cyber-Augment prices by -35% for 2 turns!",
+            turnsLeft: 2,
+          };
+          const m = "Black-Market Cyberware Drop: all +AUG upgrades -35% for 2 turns!";
           this._addLog("WIRE", m);
-          return m;
+          return { msg: m, blockId: null };
         },
         () => {
-          this.heat = Math.max(0, this.heat - 10);
-          this.credits += 25;
-          const m = "Canal Smuggler Tribute: +₵25 Credits & NMPD distracted (-10% Heat).";
+          this.activeCityEvent = {
+            id: "grid_surge",
+            title: "◈ GRID POWER SURGE",
+            desc: "Sky-conduits overloaded — Wiretaps & Blackouts get +15% odds & +◈15 Intel for 2 turns!",
+            turnsLeft: 2,
+          };
+          const m = "Grid Power Surge: Wiretaps & Blackouts +15% odds & +◈15 Intel (2t)!";
           this._addLog("WIRE", m);
-          return m;
+          return { msg: m, blockId: null };
+        },
+        () => {
+          this.activeCityEvent = {
+            id: "rival_clash",
+            title: "🔥 RIVAL TURF WAR",
+            desc: "Kinetix & Iron Veil are clashing — Rival attack odds cut -25% for 2 turns!",
+            turnsLeft: 2,
+          };
+          const m = "Rival Turf War: Kinetix & Iron Veil distracted (-25% rival raids for 2t)!";
+          this._addLog("WIRE", m);
+          return { msg: m, blockId: null };
         },
       ];
-      const pick = cityEvents[(Math.floor(this.turn / 3) + this.seed) % cityEvents.length];
-      const evMsg = pick();
-      events.push({ type: "city_event", msg: evMsg });
+      const idx = (Math.floor(this.turn / 3) + this.seed) % eventBuilders.length;
+      const built = eventBuilders[idx]() || eventBuilders[1]();
+      if (built) events.push({ type: "city_event", blockId: built.blockId, msg: built.msg });
     }
 
     // 5. Advance Turn & Recompute Rival Intents
@@ -901,6 +1104,8 @@ export class BlackwireGame {
       metrics: this.metrics,
       squadBlockId: this.squadBlockId,
       selectedBlockId: this.selectedBlockId,
+      activeBuffs: this.activeBuffs,
+      activeCityEvent: this.activeCityEvent,
       agents: this.agents,
       blocks: this.blocks.map((b) => ({
         id: b.id,
@@ -909,6 +1114,7 @@ export class BlackwireGame {
         safehouse: b.safehouse,
         blackoutTurns: b.blackoutTurns,
         lockdownTurns: b.lockdownTurns,
+        wardTurns: b.wardTurns || 0,
         capturedTurn: b.capturedTurn,
         recon: b.recon,
       })),
@@ -929,6 +1135,15 @@ export class BlackwireGame {
     if (data.metrics && typeof data.metrics === "object") g.metrics = { ...g.metrics, ...data.metrics };
     g.squadBlockId = g.getBlock(data.squadBlockId) ? data.squadBlockId : "grand_concourse";
     g.selectedBlockId = g.getBlock(data.selectedBlockId) ? data.selectedBlockId : "neon_pulse";
+    if (data.activeBuffs && typeof data.activeBuffs === "object") {
+      g.activeBuffs = {
+        breachArmed: Boolean(data.activeBuffs.breachArmed),
+        ghostArmed: Boolean(data.activeBuffs.ghostArmed),
+      };
+    }
+    if (data.activeCityEvent && typeof data.activeCityEvent === "object") {
+      g.activeCityEvent = { ...data.activeCityEvent };
+    }
     if (
       Array.isArray(data.agents) &&
       data.agents.length === 4 &&
@@ -938,6 +1153,7 @@ export class BlackwireGame {
         ...g.agents[idx],
         ...a,
         augments: Array.isArray(a.augments) ? a.augments : [],
+        abilityCd: Number.isFinite(a.abilityCd) ? Math.max(0, a.abilityCd) : 0,
       }));
     }
     if (Array.isArray(data.log) && data.log.length > 0) g.log = data.log;
@@ -951,6 +1167,7 @@ export class BlackwireGame {
       if (typeof saved.safehouse === "boolean") b.safehouse = saved.safehouse;
       if (Number.isFinite(saved.blackoutTurns)) b.blackoutTurns = saved.blackoutTurns;
       if (Number.isFinite(saved.lockdownTurns)) b.lockdownTurns = saved.lockdownTurns;
+      if (Number.isFinite(saved.wardTurns)) b.wardTurns = saved.wardTurns;
       if (Number.isFinite(saved.capturedTurn)) b.capturedTurn = saved.capturedTurn;
       if (typeof saved.recon === "boolean") b.recon = saved.recon;
     }
@@ -975,6 +1192,8 @@ export class BlackwireGame {
       augsThisTurn: this.augsThisTurn,
       maxAugsPerTurn,
       augsLeft,
+      activeBuffs: { ...this.activeBuffs },
+      activeCityEvent: this.activeCityEvent ? { ...this.activeCityEvent } : null,
       credits: this.credits,
       intel: this.intel,
       heat: this.heat,

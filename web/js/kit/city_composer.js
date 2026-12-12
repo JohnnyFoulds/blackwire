@@ -214,6 +214,11 @@ export class SyndicateWorkbench {
     this.searchlights = [];
     this.holoProjectors = [];
     this.activeFx = [];
+    for (const fp of this.floatingPopups || []) {
+      if (fp.tex) fp.tex.dispose();
+      if (fp.mat) fp.mat.dispose();
+    }
+    this.floatingPopups = [];
     this.activeMissions = [];
     this.steamPuffs = [];
     this.rivalGuards = new Map();
@@ -240,6 +245,7 @@ export class SyndicateWorkbench {
     this.monorailStationU = 0;
     this.monorailStationUs = [];
     this.monorailCars = [];
+    this.monorailTrail = null;
     this.monorailU = 0.0;
     this.monorailSpeed = 7.4;
     this.monorailDwell = 0;
@@ -540,6 +546,11 @@ export class SyndicateWorkbench {
     this.searchlights = [];
     this.holoProjectors = [];
     this.activeFx = [];
+    for (const fp of this.floatingPopups || []) {
+      if (fp.tex) fp.tex.dispose();
+      if (fp.mat) fp.mat.dispose();
+    }
+    this.floatingPopups = [];
     this.activeMissions = [];
     this.steamPuffs = [];
     this.rivalGuards.clear();
@@ -555,6 +566,8 @@ export class SyndicateWorkbench {
     this.monorailCurve = null;
     this.monorailStationUs = [];
     this.monorailCars = [];
+    if (this.monorailTrail) this._disposeRibbonTrail(this.monorailTrail);
+    this.monorailTrail = null;
     this.monorailU = 0.0;
     this.monorailDwell = 0;
     this.monorailStationCooldown = 0;
@@ -1120,6 +1133,11 @@ export class SyndicateWorkbench {
     for (const car of this.monorailCars) {
       this.root.add(car);
     }
+    if (this.cityStyle === "grid") {
+      // Sleek glowing cyan-white energy wake trailing behind the mag-lev bullet train in Obsidian Grid!
+      this.monorailTrail = this._createRibbonTrail(0x38e8ff, 1.45, 96);
+      this.monorailTrail.group.position.y = 3.46;
+    }
 
     // 9. INTENTIONAL, MEANINGFUL SKY-LIFE (Quiet Opening -> Escalates with Security, Heat & City Evolution!)
     // Patrol drones are NOT random ambient noise: they are spawned dynamically in syncGameState()
@@ -1316,6 +1334,7 @@ export class SyndicateWorkbench {
     for (const a of this.agents) markDyn(a.mesh);
     for (const c of this.civilians) markDyn(c.mesh);
     for (const mc of this.monorailCars) markDyn(mc);
+    if (this.monorailTrail?.group) markDyn(this.monorailTrail.group);
     for (const av of this.flyingAVs) markDyn(av.mesh);
     for (const h of this.helicopters) markDyn(h.mesh);
     markDyn(this.parkedChopper);
@@ -1948,9 +1967,10 @@ export class SyndicateWorkbench {
       }
     }
 
-    // 2. Block-level Physical Visual Evolution (Player Holo-Relays on captured turf + Lockdown Police Barricades!)
+    // 2. Block-level Physical Visual Evolution (Player Holo-Relays, Lockdown Barricades, ROOK Ward & Vault Convoy!)
+    const vaultBlockId = snap.activeCityEvent?.id === "vault_convoy" ? snap.activeCityEvent.blockId : null;
     for (const b of snap.blocks) {
-      const sig = `${b.owner === "player" && !b.isHQ ? "P" : ""}${b.safehouse ? "S" : ""}${b.lockdownTurns > 0 ? "L" : ""}`;
+      const sig = `${b.owner === "player" && !b.isHQ ? "P" : ""}${b.safehouse ? "S" : ""}${b.lockdownTurns > 0 ? "L" : ""}${(b.wardTurns || 0) > 0 ? "W" : ""}${b.id === vaultBlockId ? "V" : ""}`;
       const prev = this.blockEvolutionProps.get(b.id);
       if (prev && prev.sig === sig) continue;
       if (prev) {
@@ -1963,8 +1983,8 @@ export class SyndicateWorkbench {
       if (b.owner === "player" && !b.isHQ) {
         // Captured non-HQ blocks sprout a sleek glowing BLACKWIRE Rooftop Holo-Relay!
         relay = this.kit.buildHoloProjection(b.safehouse ? 0x34d399 : 0x22d3ee, b.safehouse ? 0.72 : 0.56);
-        const topY = b.zone === "corpo" ? 6.0 : b.type === "residential" ? 5.2 : 3.8;
-        relay.position.set(b.x, topY, b.z);
+        const topY = this._getPlotHeight(b.x, b.z, b.zone === "corpo" ? 6.0 : b.type === "residential" ? 5.2 : 3.8);
+        relay.position.set(b.x, topY + 0.35, b.z);
         grp.add(relay);
       }
       let barPos = null;
@@ -1975,6 +1995,35 @@ export class SyndicateWorkbench {
         bar.position.set(b.x, 0, bz);
         grp.add(bar);
         barPos = { x: b.x, z: bz };
+      }
+      if ((b.wardTurns || 0) > 0) {
+        // ROOK's Overwatch Shield: glowing emerald-cyan protective energy halo!
+        const wardGeo = new THREE.TorusGeometry(3.45, 0.08, 8, 32);
+        wardGeo.rotateX(Math.PI / 2);
+        const wardMat = new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.78 });
+        wardMat.userData.perBuild = true;
+        const w1 = new THREE.Mesh(wardGeo, wardMat);
+        w1.position.set(b.x, 1.4, b.z);
+        const w2 = new THREE.Mesh(wardGeo.clone(), wardMat);
+        w2.position.set(b.x, 3.2, b.z);
+        w2.scale.set(0.86, 1, 0.86);
+        grp.add(w1, w2);
+      }
+      if (b.id === vaultBlockId) {
+        // Armored Vault Convoy live gold beacon (+₵85 bonus haul!)
+        const vBeamGeo = new THREE.CylinderGeometry(0.42, 0.72, 16, 12, 1, true);
+        const vBeamMat = new THREE.MeshBasicMaterial({
+          color: 0xfacc15,
+          transparent: true,
+          opacity: 0.24,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        });
+        vBeamMat.userData.perBuild = true;
+        const vBeam = new THREE.Mesh(vBeamGeo, vBeamMat);
+        vBeam.position.set(b.x, 8.0, b.z);
+        grp.add(vBeam);
       }
       this.root.add(grp);
       this.blockEvolutionProps.set(b.id, { sig, group: grp, relay, barPos });
@@ -2591,7 +2640,7 @@ export class SyndicateWorkbench {
     return fallback;
   }
 
-  dispatchActionUnit({ fromBlockId, toBlockId, unit = "spinner", colorHex = 0x22d3ee, fxType = "takeover", affectedIds = [] }) {
+  dispatchActionUnit({ fromBlockId, toBlockId, unit = "spinner", colorHex = 0x22d3ee, fxType = "takeover", affectedIds = [], popupText = "" }) {
     if (!this.gameSnapshot || this.mode !== "city") return;
     const dst = this.gameSnapshot.blocks.find((b) => b.id === toBlockId);
     if (!dst) return;
@@ -2694,8 +2743,69 @@ export class SyndicateWorkbench {
       maxHold: isAir ? 1.8 : unit === "cycle" ? 0.0 : 1.0,
       fxType,
       affectedIds: affectedIds.length ? affectedIds : [toBlockId],
+      toBlockId,
+      colorHex,
+      popupText,
       ribbon,
     });
+  }
+
+  /** Spawn a crisp 3D holographic floating world-space callout above any target building! */
+  spawnFloatingPopup(blockId, text, colorHex = 0x22d3ee) {
+    if (!text || !this.gameSnapshot || this.mode !== "city") return;
+    const b = this.gameSnapshot.blocks.find((x) => x.id === blockId);
+    if (!b) return;
+
+    const hexStr = `#${(colorHex & 0xffffff).toString(16).padStart(6, "0")}`;
+    const c = document.createElement("canvas");
+    c.width = 420;
+    c.height = 88;
+    const ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, c.width, c.height);
+
+    // Sleek dark obsidian pill with glowing neon perimeter (standard path for 100% Safari/Chrome support!)
+    const x = 10, y = 12, w = c.width - 20, h = c.height - 24, r = 14;
+    ctx.fillStyle = "rgba(6, 11, 24, 0.92)";
+    ctx.strokeStyle = hexStr;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = '700 30px "JetBrains Mono", monospace';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = hexStr;
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillText(String(text).slice(0, 22), c.width / 2, c.height / 2 + 1);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      opacity: 1.0,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const sprite = new THREE.Sprite(mat);
+    const baseY = this._getPlotHeight(b.x, b.z, b.isHQ ? 11.0 : 5.5) + 2.4;
+    sprite.position.set(b.x, baseY, b.z);
+    sprite.scale.set(6.4, 1.34, 1);
+    sprite.renderOrder = 999;
+    this.root.add(sprite);
+    this.floatingPopups.push({ sprite, tex, mat, age: 0, maxAge: 2.15, startY: baseY });
   }
 
   /** Play juicy 3D shockwave / EMP / radar-scan / takeover VFX right on the city blocks! */
@@ -3012,16 +3122,18 @@ export class SyndicateWorkbench {
           if (m.ribbon) this._stampRibbonCorner(m.ribbon, b.x, b.z);
           m.segIdx++;
           m.segT = 0;
-          // Trigger target op shockwave right as the Light Cycle / unit hits the target block!
+          // Trigger target op shockwave & 3D floating popup right as the unit hits the target block!
           if (!m.fxFired && m.segIdx >= m.fxTriggerIdx) {
             m.fxFired = true;
             this.playOpFx(m.affectedIds, m.fxType);
+            if (m.popupText) this.spawnFloatingPopup(m.toBlockId, m.popupText, m.colorHex || 0x22d3ee);
           }
           if (m.segIdx >= m.waypoints.length - 1) {
             m.arrived = true;
             if (!m.fxFired) {
               m.fxFired = true;
               this.playOpFx(m.affectedIds, m.fxType);
+              if (m.popupText) this.spawnFloatingPopup(m.toBlockId, m.popupText, m.colorHex || 0x22d3ee);
             }
             if (m.ribbon) {
               // Bike finishes getaway run and slips off-grid while its glowing ribbon lingers & fades cleanly!
@@ -3213,6 +3325,13 @@ export class SyndicateWorkbench {
         const car = this.monorailCars[ci];
         car.position.set((front.x + rear.x) * 0.5, front.y + 0.14, (front.z + rear.z) * 0.5);
         car.rotation.y = Math.atan2(front.x - rear.x, front.z - rear.z);
+      }
+      // Sleek Obsidian Grid elevated neon energy wake trailing behind the tail car!
+      if (this.monorailTrail) {
+        const tailS = headS - (this.monorailCars.length - 1) * carSpacing - 0.95;
+        const tailPt = this.monorailCurve.evalAtDist(tailS);
+        const emitWake = this.monorailSpeed > 1.4;
+        this._updateRibbonTrail(this.monorailTrail, dt, emitWake ? { x: tailPt.x, z: tailPt.z } : null, emitWake);
       }
     } else if (this.monorailTrain) {
       this.monorailPos += dt * 5.2;
@@ -3602,6 +3721,22 @@ export class SyndicateWorkbench {
     this._frameCount++;
     if (this._frameCount % 3 === 0) {
       this.renderer.shadowMap.needsUpdate = true;
+    }
+
+    // Animate & cleanly dispose 3D World-Space Floating Op Popups!
+    for (let i = this.floatingPopups.length - 1; i >= 0; i--) {
+      const fp = this.floatingPopups[i];
+      fp.age += dt;
+      const p = Math.min(1, fp.age / fp.maxAge);
+      fp.sprite.position.y = fp.startY + p * 3.8;
+      const fade = p < 0.65 ? 1.0 : Math.max(0, 1 - (p - 0.65) / 0.35);
+      fp.mat.opacity = fade;
+      if (p >= 1) {
+        this.root.remove(fp.sprite);
+        fp.tex.dispose();
+        fp.mat.dispose();
+        this.floatingPopups.splice(i, 1);
+      }
     }
 
     // Track rolling 1-second FPS for window.__bwPerf() telemetry

@@ -1,5 +1,5 @@
-import { SyndicateWorkbench } from "../kit/city_composer.js?v=34";
-import { BlackwireGame, AUGMENTS, FACTIONS, SCENARIOS } from "./rules.js?v=29";
+import { SyndicateWorkbench } from "../kit/city_composer.js?v=35";
+import { BlackwireGame, AUGMENTS, AGENT_ABILITIES, FACTIONS, SCENARIOS } from "./rules.js?v=35";
 import { sfx } from "./sfx_v2.js?v=31";
 
 const SAVE_KEY = "blackwire_v2_save";
@@ -234,6 +234,7 @@ try {
     focusBlock: () => {},
     toggleRain: () => false,
     dispatchActionUnit: () => {},
+    spawnFloatingPopup: () => {},
   };
 }
 
@@ -337,7 +338,8 @@ function renderAgents(snap) {
   const maxAugs = snap.maxAugsPerTurn ?? (ownsClinic ? 2 : 1);
   const augsLeft = snap.augsLeft ?? Math.max(0, maxAugs - (snap.augsThisTurn || 0));
   const totalInstalled = snap.agents.reduce((s, a) => s + a.augments.length, 0);
-  const cheapestAug = Math.min(...AUGMENTS.map((x) => (ownsClinic ? Math.round(x.cost * 0.8) : x.cost)));
+  const cheapestAug = Math.min(...AUGMENTS.map((x) => game.getAugmentPrice(x)));
+  const augSaleOn = snap.activeCityEvent?.id === "aug_drop";
 
   const quotaEl = document.getElementById("squad-aug-quota");
   if (quotaEl) {
@@ -378,6 +380,15 @@ function renderAgents(snap) {
       .join(" ");
     const augBtnLabel = isMaxed ? `MAX ${AUGMENTS.length}/${AUGMENTS.length}` : `+AUG ${a.augments.length}/${AUGMENTS.length}`;
 
+    const ab = AGENT_ABILITIES[a.id];
+    const cd = a.abilityCd || 0;
+    const isArmed =
+      (a.id === "vex" && snap.activeBuffs?.breachArmed) ||
+      (a.id === "kira" && snap.activeBuffs?.ghostArmed);
+    const canUseAb = Boolean(ab) && a.hp > 0 && cd === 0 && !isArmed && !snap.outcome;
+    const abLabel = isArmed ? `${ab.short} · ARMED` : cd > 0 ? `${ab.short} · ${cd}t` : `${ab.short} · READY`;
+    const abCls = `btn-ability${isArmed ? " is-armed" : canUseAb ? " is-ready" : " is-cd"}`;
+
     card.innerHTML = `
       <div class="agent-row">
         <div class="agent-id">
@@ -399,6 +410,7 @@ function renderAgents(snap) {
         <span>PRS <b>${a.persuade}</b></span>
         <span>HP <b>${a.hp}</b></span>
       </div>
+      ${ab ? `<button class="${abCls}" data-ability-agent="${a.id}" ${!canUseAb && !isArmed ? "disabled" : ""} title="${ab.name}: ${ab.desc} (0 Ops · ${ab.cooldown}-turn cooldown)">${abLabel}</button>` : ""}
       ${augTags ? `<div class="agent-aug-tags">${augTags}</div>` : ""}
     `;
 
@@ -407,15 +419,16 @@ function renderAgents(snap) {
       drawer.className = "aug-drawer";
       const note = document.createElement("div");
       note.className = `aug-drawer-note${augsLeft > 0 ? " is-ready" : ""}`;
+      const discTag = [ownsClinic ? "-20% Clinic" : "", augSaleOn ? "-35% Drop" : ""].filter(Boolean).join(" · ");
       note.textContent =
         augsLeft > 0
-          ? `${augsLeft}/${maxAugs} upgrade${augsLeft > 1 ? "s" : ""} left this turn${ownsClinic ? " · -20% Clinic" : ""}`
+          ? `${augsLeft}/${maxAugs} upgrade${augsLeft > 1 ? "s" : ""} left this turn${discTag ? ` · ${discTag}` : ""}`
           : `0/${maxAugs} left this turn — resets on END TURN ▸`;
       drawer.appendChild(note);
 
       for (const aug of AUGMENTS) {
         const has = a.augments.includes(aug.id);
-        const price = ownsClinic ? Math.round(aug.cost * 0.8) : aug.cost;
+        const price = game.getAugmentPrice(aug);
         const btn = document.createElement("button");
         btn.className = "aug-btn";
         btn.disabled = has || augsLeft <= 0 || snap.credits < price || Boolean(snap.outcome);
@@ -444,6 +457,23 @@ function renderAgents(snap) {
       sfx.click();
       openAugAgentId = openAugAgentId === b.dataset.agent ? null : b.dataset.agent;
       renderAgents(game.getSnapshot());
+    });
+  });
+
+  host.querySelectorAll(".btn-ability").forEach((b) => {
+    b.addEventListener("click", () => {
+      const r = game.useAgentAbility(b.dataset.abilityAgent, game.selectedBlockId);
+      if (r.ok) {
+        if (r.agentId === "nyx") sfx.persuade();
+        else if (r.agentId === "kira") sfx.wiretap();
+        else sfx.augment();
+        if (r.blockId) wb.spawnFloatingPopup(r.blockId, r.popupText, r.colorHex || 0x22d3ee);
+        showToast(r.summary);
+        renderAll();
+      } else {
+        sfx.fail();
+        showToast(r.msg, true);
+      }
     });
   });
 
@@ -477,8 +507,12 @@ function renderTargetCard(snap) {
   if (b.isHQ) badges.push(`<span class="badge hq">★ MEGACORP HQ</span>`);
   if (b.safehouse) badges.push(`<span class="badge safe">SAFEHOUSE</span>`);
   if (b.fortified) badges.push(`<span class="badge">FORTIFIED</span>`);
+  if ((b.wardTurns || 0) > 0) badges.push(`<span class="badge safe">🛡 WARDED (${b.wardTurns}t)</span>`);
   if (b.blackoutTurns > 0) badges.push(`<span class="badge blackout">⚡ BLACKOUT (${b.blackoutTurns}t)</span>`);
   if (b.lockdownTurns > 0) badges.push(`<span class="badge lockdown">NMPD LOCKDOWN</span>`);
+  if (snap.activeCityEvent?.id === "vault_convoy" && snap.activeCityEvent.blockId === b.id) {
+    badges.push(`<span class="badge hq">💰 VAULT CONVOY (+₵85)</span>`);
+  }
   if (isRivalTarget) badges.push(`<span class="badge warn">🎯 RIVAL TARGET</span>`);
 
   const role = BUILDING_ROLES[b.type] || { tag: b.type.toUpperCase(), desc: "Strategic landmark block." };
@@ -556,6 +590,7 @@ function renderTargetCard(snap) {
         ${heatHtml}
       </div>
       <div class="op-desc">${op.desc}</div>
+      ${op.buffTag ? `<div class="op-buff-tag">${op.buffTag}</div>` : ""}
       ${lowOddsHtml}
       ${lockHtml}
     `;
@@ -580,6 +615,7 @@ function renderTargetCard(snap) {
           colorHex: 0x22d3ee,
           fxType: op.fx,
           affectedIds: res.affectedIds,
+          popupText: res.popupText,
         });
         showToast(res.summary, false);
       } else {
@@ -591,6 +627,7 @@ function renderTargetCard(snap) {
           colorHex: 0xf43f5e,
           fxType: "rival",
           affectedIds: [b.id],
+          popupText: res.popupText,
         });
         showToast(res.summary, true);
       }
@@ -1227,6 +1264,14 @@ function renderMissionTracker(snap) {
     )
     .join("");
 
+  const ev = snap.activeCityEvent;
+  const eventHtml = ev
+    ? `<button class="mt-event-card" data-target="${ev.blockId || ""}" title="${ev.blockId ? "Click to focus live City Event target" : "Live 2-turn New Meridian event"}">
+         <div class="mt-event-top"><span>${ev.title}</span><b>${ev.turnsLeft}t</b></div>
+         <div class="mt-event-desc">${ev.desc}</div>
+       </button>`
+    : "";
+
   host.innerHTML = `
     <div class="mt-head">
       <span class="mt-title">MISSION PROGRESS</span>
@@ -1234,9 +1279,10 @@ function renderMissionTracker(snap) {
     </div>
     <div class="mt-bars">${barsHtml}</div>
     <div class="mt-checklist">${stepsHtml}</div>
+    ${eventHtml}
   `;
 
-  host.querySelectorAll(".mt-step").forEach((btn) => {
+  host.querySelectorAll(".mt-step, .mt-event-card").forEach((btn) => {
     btn.addEventListener("click", () => {
       const tid = btn.dataset.target;
       if (tid && game.getBlock(tid)) {
@@ -1574,9 +1620,10 @@ document.getElementById("btn-endturn").addEventListener("click", () => {
         fromBlockId: ev.fromBlockId || ev.blockId,
         toBlockId: ev.blockId,
         unit: ev.unit || "av",
-        colorHex: ev.faction === "rival_b" ? 0xf5b02e : ev.type === "lockdown" ? 0x38bdf8 : 0xf43f5e,
-        fxType: "rival",
+        colorHex: ev.type === "rival_repelled" ? 0x34d399 : ev.faction === "rival_b" ? 0xf5b02e : ev.type === "lockdown" ? 0x38bdf8 : 0xf43f5e,
+        fxType: ev.type === "rival_repelled" ? "persuade" : "rival",
         affectedIds: [ev.blockId],
+        popupText: ev.popupText || (ev.type === "lockdown" ? "NMPD LOCKDOWN" : ev.type === "rival_repelled" ? "DEFENDED!" : ev.type === "rival_capture" ? "RIVAL CAPTURE" : ""),
       });
     }
   }

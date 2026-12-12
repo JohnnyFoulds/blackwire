@@ -225,6 +225,88 @@ button.is-active {
   color: #a5f3fc;
 }
 
+/* SPECIALIST AGENT ACTIVE ABILITY PILLS */
+.btn-ability {
+  width: 100%;
+  margin-top: 4px;
+  padding: 2.5px 6px;
+  font-size: 8.5px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  border-radius: 3px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #94a3b8;
+}
+.btn-ability.is-ready {
+  border-color: rgba(250, 204, 21, 0.62);
+  background: linear-gradient(90deg, rgba(250, 204, 21, 0.14), rgba(34, 211, 238, 0.12));
+  color: #fde68a;
+}
+.btn-ability.is-ready:hover {
+  border-color: #fde047;
+  background: linear-gradient(90deg, rgba(250, 204, 21, 0.26), rgba(34, 211, 238, 0.22));
+  color: #fff;
+}
+.btn-ability.is-armed {
+  border-color: #38e8ff;
+  background: rgba(34, 211, 238, 0.24);
+  color: #e0fbff;
+  box-shadow: 0 0 10px rgba(56, 232, 255, 0.32);
+}
+.btn-ability.is-cd {
+  opacity: 0.52;
+}
+
+.op-buff-tag {
+  margin-top: 4px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fde047;
+}
+
+/* LIVE 2-TURN CITY EVENT CARD */
+.mt-event-card {
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px 7px;
+  border-radius: 4px;
+  text-align: left;
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.14), rgba(14, 116, 144, 0.20));
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.14);
+}
+.mt-event-card:hover {
+  border-color: #fde047;
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.22), rgba(14, 116, 144, 0.28));
+}
+.mt-event-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #fde047;
+  margin-bottom: 2px;
+}
+.mt-event-top b {
+  padding: 0 4px;
+  border-radius: 2px;
+  background: rgba(250, 204, 21, 0.22);
+  color: #fef08a;
+}
+.mt-event-desc {
+  font-size: 8.5px;
+  line-height: 1.32;
+  color: #e2e8f0;
+  font-weight: 400;
+}
+
 .agent-grid {
   display: flex;
   flex-direction: column;
