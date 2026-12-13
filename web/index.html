@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <title>BLACKWIRE — New Meridian 3D Syndicate Strategy</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=22">
   <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png?v=22">
@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#070c18">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@600;700&display=swap">
-  <link rel="stylesheet" href="./css/blackwire_v2.css?v=35">
+  <link rel="stylesheet" href="./css/blackwire_v2.css?v=37">
   <script type="importmap">
     {
       "imports": {
@@ -187,6 +187,14 @@
     <div class="er-list" id="er-list"></div>
   </div>
 
+  <!-- MOBILE-ONLY BOTTOM TAB BAR (hidden on desktop; opens Squad / Mission / Target / Radar sheets) -->
+  <nav class="mobile-tabs" id="mobile-tabs" hidden>
+    <button class="m-tab" data-sheet="squad"><b>SQUAD</b><small id="m-sub-squad">AUG 1/1</small></button>
+    <button class="m-tab" data-sheet="mission"><b>MISSION</b><small id="m-sub-mission">8%</small></button>
+    <button class="m-tab" data-sheet="target"><b>TARGET</b><small id="m-sub-target">&mdash;</small></button>
+    <button class="m-tab" data-sheet="radar"><b>RADAR</b><small id="m-sub-radar">MAP &middot; &#9835;</small></button>
+  </nav>
+
   <!-- FLOATING ACTION FEEDBACK TOAST -->
   <div class="toast" id="toast"></div>
 
@@ -350,6 +358,6 @@
       }, 6500);
     })();
   </script>
-  <script type="module" src="./js/game/ui.js?v=36"></script></script>
+  <script type="module" src="./js/game/ui.js?v=37"></script></script>
 </body>
 </html>

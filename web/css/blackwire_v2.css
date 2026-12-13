@@ -1642,3 +1642,227 @@ button.is-active {
   color: #fff;
   background: rgba(190, 18, 60, 0.55);
 }
+
+/* ======================================================================
+   ADAPTIVE MOBILE UI (v37) — every rule is scoped to body.is-mobile,
+   so the desktop layout above is completely untouched.
+   ====================================================================== */
+#stage canvas { touch-action: none; }
+.mobile-tabs { display: none; }
+
+body.is-mobile {
+  --m-tabs-h: calc(56px + env(safe-area-inset-bottom, 0px));
+  --m-top-h: calc(80px + env(safe-area-inset-top, 0px));
+}
+body.is-mobile button { touch-action: manipulation; }
+
+/* Bottom tab bar */
+body.is-mobile .mobile-tabs:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 32;
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: rgba(5, 9, 20, 0.95);
+  border-top: 1px solid rgba(34, 211, 238, 0.45);
+  backdrop-filter: blur(12px);
+}
+.m-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 44px;
+  padding: 4px 2px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+.m-tab b {
+  font-family: "Rajdhani", sans-serif;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  color: #e2e8f0;
+}
+.m-tab small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 8.5px;
+  color: #94a3b8;
+}
+.m-tab.is-active {
+  border-color: #22d3ee;
+  background: rgba(34, 211, 238, 0.18);
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.25);
+}
+.m-tab.is-active b { color: #67e8f9; }
+.m-tab.has-alert::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #facc15;
+  box-shadow: 0 0 8px #facc15;
+}
+
+/* Compact 2-row top HUD (resources row + scrollable action row) */
+body.is-mobile .hud-top {
+  top: calc(4px + env(safe-area-inset-top, 0px));
+  left: 4px;
+  right: 4px;
+  height: auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 5px 6px;
+}
+body.is-mobile .hud-brand,
+body.is-mobile .hud-actions {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+body.is-mobile .hud-brand::-webkit-scrollbar,
+body.is-mobile .hud-actions::-webkit-scrollbar { display: none; }
+body.is-mobile .hud-brand { gap: 6px; }
+body.is-mobile .hud-brand h1 { display: block; font-size: 14px; letter-spacing: 0.08em; flex-shrink: 0; }
+body.is-mobile .res-strip { gap: 3px; font-size: 9.5px; flex-wrap: nowrap; }
+body.is-mobile .res-pill { padding: 2px 5px; flex-shrink: 0; }
+body.is-mobile .res-pill .delta { display: none; }
+body.is-mobile .hud-actions { gap: 4px; justify-content: flex-start; }
+body.is-mobile .hud-actions button {
+  flex-shrink: 0;
+  min-height: 30px;
+  padding: 5px 8px;
+  font-size: 10px;
+}
+body.is-mobile .hud-actions .btn-endturn { order: -2; padding: 5px 12px !important; font-size: 11px !important; }
+body.is-mobile .hud-actions #btn-menu { order: -1; }
+body.is-mobile .hud-actions #btn-rain,
+body.is-mobile .hud-actions #btn-sfx { display: none; }
+
+/* Bottom sheets: Squad / Mission (hud-left), Target (hud-right), Radar + player (hud-radar) */
+body.is-mobile .hud-left,
+body.is-mobile .hud-right,
+body.is-mobile .hud-radar {
+  position: fixed;
+  top: auto;
+  left: 6px;
+  right: 6px;
+  bottom: calc(var(--m-tabs-h) + 6px);
+  width: auto;
+  max-height: min(56dvh, 540px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  z-index: 28;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(calc(100% + 90px));
+  transition: transform 0.22s ease, opacity 0.18s ease;
+}
+body.is-mobile.m-sheet-squad .hud-left,
+body.is-mobile.m-sheet-mission .hud-left,
+body.is-mobile.m-sheet-target .hud-right,
+body.is-mobile.m-sheet-radar .hud-radar {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+body.is-mobile.m-sheet-squad #mission-tracker,
+body.is-mobile.m-sheet-squad .hud-left > .panel:last-child,
+body.is-mobile.m-sheet-mission .hud-left > .panel:first-child { display: none; }
+
+body.is-mobile .agent-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+body.is-mobile .btn-ability,
+body.is-mobile .btn-aug-toggle,
+body.is-mobile .btn-heal { min-height: 28px; font-size: 10px; }
+body.is-mobile .aug-btn { min-height: 30px; }
+body.is-mobile .op-btn { padding: 10px; }
+body.is-mobile .op-name { font-size: 12.5px; }
+body.is-mobile .op-desc,
+body.is-mobile .op-sub { font-size: 10px; }
+body.is-mobile .mt-step { padding: 8px 7px; font-size: 10px; }
+body.is-mobile .target-title { font-size: 18px; }
+
+body.is-mobile .hud-radar { display: flex; flex-direction: column; align-items: center; padding: 8px; }
+body.is-mobile #radar-canvas { width: min(230px, 62vw); height: auto; aspect-ratio: 1; }
+body.is-mobile .media-deck { width: 100%; }
+body.is-mobile .media-controls button { min-height: 32px; font-size: 12px; }
+body.is-mobile .playlist-popover { position: static; width: 100%; margin: 6px 0 0; }
+body.is-mobile .radar-head { width: 100%; }
+
+/* Mission advisor sits under the top HUD, full width */
+body.is-mobile .tutorial-bar {
+  top: var(--m-top-h);
+  left: 6px;
+  right: 6px;
+  width: auto;
+  max-width: none;
+  min-width: 0;
+  transform: none;
+  padding: 7px 9px;
+}
+body.is-mobile .tut-title { font-size: 14px; }
+body.is-mobile .tut-body { font-size: 10px; max-height: 20dvh; overflow-y: auto; }
+body.is-mobile .tut-btns button { min-height: 28px; padding: 4px 8px; }
+
+/* Desktop-only chrome hidden on phones; floating banners re-anchored above tab bar */
+body.is-mobile .hud-wire,
+body.is-mobile .hover-tip { display: none !important; }
+body.is-mobile .enemy-report {
+  left: 6px;
+  right: 6px;
+  bottom: calc(var(--m-tabs-h) + 8px);
+  width: auto;
+  max-width: none;
+  min-width: 0;
+  max-height: 40dvh;
+  overflow-y: auto;
+  transform: none;
+  z-index: 30;
+}
+body.is-mobile .toast {
+  bottom: calc(var(--m-tabs-h) + 10px);
+  max-width: calc(100vw - 24px);
+  white-space: normal;
+  text-align: center;
+  z-index: 33;
+}
+body.is-mobile .mix-popover { top: var(--m-top-h); left: 6px; right: 6px; width: auto; }
+
+/* Title deck & modals */
+body.is-mobile .title-deck { padding: 14px 14px 12px; max-height: calc(100dvh - 20px); }
+body.is-mobile .title-logo { font-size: 30px; }
+body.is-mobile .title-sub { font-size: 10.5px; }
+body.is-mobile .style-picker { grid-template-columns: 1fr; }
+body.is-mobile .mode-card { padding: 10px 11px; }
+body.is-mobile .mode-name { font-size: 14px; }
+body.is-mobile .mode-tag { white-space: nowrap; flex-shrink: 0; font-size: 8px; }
+body.is-mobile .modal-card { padding: 16px; max-height: calc(100dvh - 24px); overflow-y: auto; }
+
+/* Phone held sideways: sheets slide in from the right instead of the bottom */
+@media (orientation: landscape) {
+  body.is-mobile .hud-left,
+  body.is-mobile .hud-right,
+  body.is-mobile .hud-radar {
+    top: var(--m-top-h);
+    left: auto;
+    right: 6px;
+    width: min(46vw, 400px);
+    max-height: none;
+    transform: translateX(calc(100% + 24px));
+  }
+  body.is-mobile .tutorial-bar { right: auto; width: min(50vw, 460px); }
+  body.is-mobile .enemy-report { right: auto; width: min(58vw, 480px); }
+}

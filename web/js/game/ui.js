@@ -1,4 +1,4 @@
-import { SyndicateWorkbench } from "../kit/city_composer.js?v=35";
+import { SyndicateWorkbench } from "../kit/city_composer.js?v=37";
 import { BlackwireGame, AUGMENTS, AGENT_ABILITIES, FACTIONS, SCENARIOS } from "./rules.js?v=35";
 import { sfx } from "./sfx_v2.js?v=36";
 
@@ -283,6 +283,7 @@ function showToast(msg, isWarn = false) {
 
 function selectBlock(blockId, shouldFocus = false) {
   game.selectedBlockId = blockId;
+  if (isMobileUI() && !inTitleMenu) setMobileSheet("target");
   sfx.click();
   if (shouldFocus) wb.focusBlock(blockId, 14.5);
   renderAll();
@@ -601,6 +602,7 @@ function renderTargetCard(snap) {
         showToast(res.msg, true);
         return;
       }
+      if (isMobileUI()) setMobileSheet(null); // close the sheet so the 3D op plays out in full view
       sfx.playUnitDispatch(res.unit);
       if (res.success) {
         if (op.fx === "blackout") sfx.blackout();
@@ -1111,6 +1113,11 @@ if (radarCanvas) {
 
 function handleAmbientClick() {
   if (inTitleMenu) return;
+  if (isMobileUI()) {
+    setMobileSheet(null);
+    showToast("Tap a building with a floating ◆ Diamond (or use RADAR) to run ops.");
+    return;
+  }
   showToast("Ambient city block — click buildings with a floating ◆ Diamond (or dots on the City Radar) to run ops.");
 }
 
@@ -1314,6 +1321,7 @@ function renderAll() {
     inMenu: inTitleMenu,
   });
   renderMediaPlayer();
+  renderMobileTabs(snap);
   persistGame();
 }
 
@@ -1745,6 +1753,57 @@ document.getElementById("btn-outcome-menu").addEventListener("click", () => {
   document.getElementById("menu-missions-view").hidden = false;
   document.getElementById("menu-main-view").hidden = true;
   renderAll();
+});
+
+// === ADAPTIVE MOBILE UI (phones & small touch screens — desktop layout untouched) ===
+const MOBILE_MQ = window.matchMedia("(max-width: 820px), (pointer: coarse) and (max-height: 540px)");
+let mobileSheet = null;
+
+function isMobileUI() {
+  return document.body.classList.contains("is-mobile");
+}
+
+function setMobileSheet(name) {
+  mobileSheet = name || null;
+  for (const k of ["squad", "mission", "target", "radar"]) {
+    document.body.classList.toggle(`m-sheet-${k}`, mobileSheet === k);
+  }
+  document.querySelectorAll(".m-tab").forEach((t) => t.classList.toggle("is-active", t.dataset.sheet === mobileSheet));
+}
+
+function applyMobileMode() {
+  const on = MOBILE_MQ.matches;
+  document.body.classList.toggle("is-mobile", on);
+  if (!on) setMobileSheet(null);
+}
+
+function renderMobileTabs(snap) {
+  const bar = document.getElementById("mobile-tabs");
+  if (!bar) return;
+  bar.hidden = inTitleMenu;
+  if (inTitleMenu && mobileSheet) setMobileSheet(null);
+  const set = (id, txt) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = txt;
+  };
+  const readyAb = snap.agents.filter((a) => a.hp > 0 && !((a.abilityCd || 0) > 0)).length;
+  set("m-sub-squad", `AUG ${snap.augsLeft ?? 0}/${snap.maxAugsPerTurn ?? 1} · ${readyAb}⚡`);
+  set(
+    "m-sub-mission",
+    snap.scenario?.winBlocks ? `${snap.control.counts.player}/${snap.scenario.winBlocks} BLOCKS` : `${snap.control.pct}% CITY`
+  );
+  const sb = game.getBlock(snap.selectedBlockId);
+  set("m-sub-target", sb ? sb.name : "—");
+  document.querySelector('.m-tab[data-sheet="mission"]')?.classList.toggle("has-alert", Boolean(snap.activeCityEvent));
+}
+
+MOBILE_MQ.addEventListener?.("change", applyMobileMode);
+applyMobileMode();
+document.querySelectorAll(".m-tab").forEach((t) => {
+  t.addEventListener("click", () => {
+    sfx.click();
+    setMobileSheet(mobileSheet === t.dataset.sheet ? null : t.dataset.sheet);
+  });
 });
 
 // Boot live orbiting 3D New Meridian behind the Title Command Deck!

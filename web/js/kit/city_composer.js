@@ -133,8 +133,13 @@ export class SyndicateWorkbench {
     const { renderer, fallbackTier } = this._createRenderer();
     this.renderer = renderer;
     this.renderer.setSize(w, h);
-    // Cap pixel ratio at 1.5x (or 1.0x in fallback software/low-power mode) for crisp performance!
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, fallbackTier > 0 ? 1.0 : 1.5));
+    // Phones / small touch screens get a lighter render budget (sharp enough on high-DPI, much cooler GPU)
+    this.isMobileDevice =
+      Boolean(window.matchMedia?.("(pointer: coarse)").matches) &&
+      Math.min(window.screen?.width || 9999, window.screen?.height || 9999) <= 900;
+    // Cap pixel ratio at 1.5x desktop / 1.25x phones (or 1.0x in fallback software/low-power mode)
+    const dprCap = fallbackTier > 0 ? 1.0 : this.isMobileDevice ? 1.25 : 1.5;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
     this.renderer.shadowMap.enabled = fallbackTier < 2;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // Update shadow map cleanly on city rebuild + every 3rd frame (~20Hz) instead of 60Hz!
@@ -157,7 +162,7 @@ export class SyndicateWorkbench {
 
     // 2048x2048 orthographic shadow map (or 1024x1024 on constrained GPUs)
     const maxTex = this.renderer.capabilities.maxTextureSize || 2048;
-    const shadowRes = fallbackTier > 0 ? Math.min(1024, maxTex) : Math.min(2048, maxTex);
+    const shadowRes = fallbackTier > 0 || this.isMobileDevice ? Math.min(1024, maxTex) : Math.min(2048, maxTex);
     this.sun = new THREE.DirectionalLight(0xaad4ff, 1.55);
     this.sun.position.set(-42, 68, 34);
     this.sun.castShadow = true;
@@ -350,12 +355,40 @@ export class SyndicateWorkbench {
     });
     window.addEventListener("keyup", (e) => this.keys.delete(e.key.toLowerCase()));
 
+    dom.style.touchAction = "none";
+    this.activePointers = new Map();
+    this.pinchStartDist = 0;
+    this.pinchStartFrustum = this.frustum;
+    this.dragOrigin = { x: 0, y: 0 };
+    this.tapSlop = 5;
+
     dom.addEventListener("pointerdown", (e) => {
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.activePointers.size === 2) {
+        // Two fingers = pinch zoom (never counts as a tap)
+        const [a, b] = [...this.activePointers.values()];
+        this.pinchStartDist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+        this.pinchStartFrustum = this.frustum;
+        this.dragging = false;
+        this.dragMoved = true;
+        return;
+      }
       this.dragging = true;
       this.dragMoved = false;
       this.dragStart = { x: e.clientX, y: e.clientY };
+      this.dragOrigin = { x: e.clientX, y: e.clientY };
+      this.tapSlop = e.pointerType === "touch" ? 12 : 5;
     });
     window.addEventListener("pointermove", (e) => {
+      if (this.activePointers.has(e.pointerId)) this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.activePointers.size >= 2) {
+        const [a, b] = [...this.activePointers.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+        this.targetGoal = null;
+        this.frustumGoal = null;
+        this._setFrustum(this.pinchStartFrustum * (this.pinchStartDist / d));
+        return;
+      }
       if (!this.dragging) {
         if (this.onBlockHover && e.target === dom && this.mode === "city") {
           this._updateHoverLandmark(e.clientX, e.clientY);
@@ -364,9 +397,9 @@ export class SyndicateWorkbench {
       }
       const dx = e.clientX - this.dragStart.x;
       const dy = e.clientY - this.dragStart.y;
-      if (Math.hypot(dx, dy) > 5) this.dragMoved = true;
+      if (Math.hypot(e.clientX - this.dragOrigin.x, e.clientY - this.dragOrigin.y) > this.tapSlop) this.dragMoved = true;
       this.dragStart = { x: e.clientX, y: e.clientY };
-      const scale = this.frustum * 0.0019;
+      const scale = this.frustum * (this._viewMult || 1) * 0.0019;
       const cos = Math.SQRT1_2;
       this.targetGoal = null;
       this.frustumGoal = null;
@@ -376,6 +409,19 @@ export class SyndicateWorkbench {
       this.target.z = Math.max(-38, Math.min(38, this.target.z));
     });
     window.addEventListener("pointerup", (e) => {
+      const wasMulti = this.activePointers.size >= 2;
+      this.activePointers.delete(e.pointerId);
+      if (wasMulti) {
+        // Lifting one finger after a pinch: keep panning with the remaining finger, no accidental tap
+        if (this.activePointers.size === 1) {
+          const [r] = [...this.activePointers.values()];
+          this.dragStart = { ...r };
+          this.dragOrigin = { ...r };
+          this.dragging = true;
+          this.dragMoved = true;
+        }
+        return;
+      }
       if (this.dragging && !this.dragMoved && e.target === dom && this.mode === "city") {
         if (this.onBlockSelect && this._trySelectLandmarkAt(e.clientX, e.clientY)) {
           // Selected an interactive 3D game landmark!
@@ -384,6 +430,10 @@ export class SyndicateWorkbench {
           if (this.onAmbientClick) this.onAmbientClick();
         }
       }
+      this.dragging = false;
+    });
+    window.addEventListener("pointercancel", (e) => {
+      this.activePointers.delete(e.pointerId);
       this.dragging = false;
     });
     dom.addEventListener(
@@ -480,10 +530,13 @@ export class SyndicateWorkbench {
 
   _setFrustum(v) {
     this.frustum = Math.max(this.minFrustum, Math.min(this.maxFrustum, v));
-    this.camera.left = (-this.frustum * this.aspect) / 2;
-    this.camera.right = (this.frustum * this.aspect) / 2;
-    this.camera.top = this.frustum / 2;
-    this.camera.bottom = -this.frustum / 2;
+    // Portrait phones: widen the vertical span so the horizontal view isn't a narrow slit
+    this._viewMult = this.aspect < 1 ? Math.min(1.9, 0.9 / this.aspect) : 1;
+    const f = this.frustum * this._viewMult;
+    this.camera.left = (-f * this.aspect) / 2;
+    this.camera.right = (f * this.aspect) / 2;
+    this.camera.top = f / 2;
+    this.camera.bottom = -f / 2;
     this.camera.updateProjectionMatrix();
   }
 

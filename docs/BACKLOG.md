@@ -62,8 +62,9 @@ Status Legend: `[ ]` Planned · `[~]` In Progress · `[x]` Shipped
 
 ---
 
-## Recently Shipped (`v19`–`v36`)
+## Recently Shipped (`v19`–`v37`)
 
+- [x] `v37` — Adaptive mobile UI (desktop untouched): compact 2-row top HUD, bottom tab bar (SQUAD / MISSION / TARGET / RADAR) with slide-up sheets (side sheets in landscape), auto-open Target sheet on tap & auto-close on op dispatch, touch pan + two-finger pinch zoom with tap slop, portrait camera widening, and lighter phone render budget (1.25× DPR, 1024px shadows).
 - [x] `v36` — Re-encoded all 12 music tracks from ~188 kbps VBR to crisp 96 kbps stereo LAME MP3 (`53.07 MB → 26.95 MB`, `-49.2%` per-stream bandwidth for fast mobile & web streaming) + cache-busted audio URLs.
 - [x] `v35` — Specialist Agent Active Abilities (**VEX** Thermal Breach, **KIRA** Ghost Root, **ROOK** Overwatch Shield w/ 3D halo, **NYX** Blackmail Ledger), Interactive 2-Turn City Events (Vault Convoy w/ 3D gold beacon, Cyberware Drop, Grid Surge, Rival Turf War), 3D Floating World-Space Op Popups & Obsidian Grid Monorail Neon Energy Trail.
 - [x] `v34` — Cantilevered rain-sheltered monorail station canopies over both platform & track + 3-car train center alignment under every roof.
